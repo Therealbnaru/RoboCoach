@@ -4,6 +4,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RoboCoach Video Review</title>
 <link rel="stylesheet" href="./styles.css?v=fullscreen-2">
+<style>
+.scout-rating { min-width: 0; margin: 0; padding: 0; border: 0; }
+.scout-rating legend { margin-bottom: .4rem; }
+.scout-rating-buttons { display: flex; flex-wrap: wrap; gap: .35rem; }
+.scout-rating-buttons button { min-inline-size: 2.5rem; min-block-size: 2.5rem; padding: .25rem; }
+.scout-rating-buttons button[aria-pressed="true"] { background: #b6ee78; color: #17220d; border-color: #b6ee78; font-weight: 700; }
+</style>
 <main>
 <header><nav class="tools" aria-label="RoboCoach views"><button id="reviewView" aria-pressed="true">Video Review</button><button id="scoutView" aria-pressed="false">Scouting View</button><button id="teamsView" aria-pressed="false">Teams</button><button id="profileView" aria-pressed="false">Profile</button></nav><label class="open" for="file">Open video</label><input id="file" type="file" accept="video/*" multiple hidden></header>
 <aside class="library" aria-label="Match library">
@@ -77,10 +84,10 @@
 <label>Event<select name="event"><option value="">No event</option></select><input id="newScoutEvent" aria-label="New event name" placeholder="New event name" maxlength="100" hidden></label>
 <label>Scout<input name="scout" maxlength="80"></label><label>Robot type<input name="robotType" maxlength="100"></label>
 <label id="matchFields">Match # / alliance color<input name="match"></label>
-<label>Scoring / 10<input name="scoring" type="number" min="1" max="10" step="1"></label>
-<label>Game sense / driving / 10<input name="driving" type="number" min="1" max="10" step="1"></label>
-<label>Autonomous / 10<input name="autonomous" type="number" min="1" max="10" step="1"></label>
-<label>Compatibility / 10<input name="compatibility" type="number" min="1" max="10" step="1"></label>
+<fieldset class="scout-rating wide"><legend>Scoring / 10</legend><select name="scoring" hidden aria-label="Scoring rating"><option value=""></option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select><div class="scout-rating-buttons"><button type="button" aria-pressed="false" aria-label="1 out of 10">1</button><button type="button" aria-pressed="false" aria-label="2 out of 10">2</button><button type="button" aria-pressed="false" aria-label="3 out of 10">3</button><button type="button" aria-pressed="false" aria-label="4 out of 10">4</button><button type="button" aria-pressed="false" aria-label="5 out of 10">5</button><button type="button" aria-pressed="false" aria-label="6 out of 10">6</button><button type="button" aria-pressed="false" aria-label="7 out of 10">7</button><button type="button" aria-pressed="false" aria-label="8 out of 10">8</button><button type="button" aria-pressed="false" aria-label="9 out of 10">9</button><button type="button" aria-pressed="false" aria-label="10 out of 10">10</button></div></fieldset>
+<fieldset class="scout-rating wide"><legend>Game sense / driving / 10</legend><select name="driving" hidden aria-label="Game sense / driving rating"><option value=""></option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select><div class="scout-rating-buttons"><button type="button" aria-pressed="false" aria-label="1 out of 10">1</button><button type="button" aria-pressed="false" aria-label="2 out of 10">2</button><button type="button" aria-pressed="false" aria-label="3 out of 10">3</button><button type="button" aria-pressed="false" aria-label="4 out of 10">4</button><button type="button" aria-pressed="false" aria-label="5 out of 10">5</button><button type="button" aria-pressed="false" aria-label="6 out of 10">6</button><button type="button" aria-pressed="false" aria-label="7 out of 10">7</button><button type="button" aria-pressed="false" aria-label="8 out of 10">8</button><button type="button" aria-pressed="false" aria-label="9 out of 10">9</button><button type="button" aria-pressed="false" aria-label="10 out of 10">10</button></div></fieldset>
+<fieldset class="scout-rating wide"><legend>Autonomous / 10</legend><select name="autonomous" hidden aria-label="Autonomous rating"><option value=""></option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select><div class="scout-rating-buttons"><button type="button" aria-pressed="false" aria-label="1 out of 10">1</button><button type="button" aria-pressed="false" aria-label="2 out of 10">2</button><button type="button" aria-pressed="false" aria-label="3 out of 10">3</button><button type="button" aria-pressed="false" aria-label="4 out of 10">4</button><button type="button" aria-pressed="false" aria-label="5 out of 10">5</button><button type="button" aria-pressed="false" aria-label="6 out of 10">6</button><button type="button" aria-pressed="false" aria-label="7 out of 10">7</button><button type="button" aria-pressed="false" aria-label="8 out of 10">8</button><button type="button" aria-pressed="false" aria-label="9 out of 10">9</button><button type="button" aria-pressed="false" aria-label="10 out of 10">10</button></div></fieldset>
+<fieldset class="scout-rating wide"><legend>Compatibility / 10</legend><select name="compatibility" hidden aria-label="Compatibility rating"><option value=""></option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select><div class="scout-rating-buttons"><button type="button" aria-pressed="false" aria-label="1 out of 10">1</button><button type="button" aria-pressed="false" aria-label="2 out of 10">2</button><button type="button" aria-pressed="false" aria-label="3 out of 10">3</button><button type="button" aria-pressed="false" aria-label="4 out of 10">4</button><button type="button" aria-pressed="false" aria-label="5 out of 10">5</button><button type="button" aria-pressed="false" aria-label="6 out of 10">6</button><button type="button" aria-pressed="false" aria-label="7 out of 10">7</button><button type="button" aria-pressed="false" aria-label="8 out of 10">8</button><button type="button" aria-pressed="false" aria-label="9 out of 10">9</button><button type="button" aria-pressed="false" aria-label="10 out of 10">10</button></div></fieldset>
 <label class="wide">Notes<textarea name="notes" rows="3"></textarea></label>
 
 <details class="auto-select"><summary>Autos to run with them</summary><div id="autosWith"></div></details>
@@ -156,7 +163,7 @@
 </form></div>
 </section></main>
 <script src="./override-scoring.js?v=1"></script>
-<script src="./app.js?v=teams-1"></script>
+<script src="./app.js?v=scouting-ratings-1"></script>
 <script src="./teams.js?v=1"></script>
 <script src="./vision-model.js?v=1"></script>
 </html>

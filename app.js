@@ -719,6 +719,24 @@ let scoutingEntries = [];
 let editingScoutId;
 let scoutBusy = false;
 const scoutControls = [...scoutForm.querySelectorAll('[name]')];
+const scoutRatings = [...scoutForm.querySelectorAll('.scout-rating')].map(group => {
+  const select = group.querySelector('select');
+  const buttons = [...group.querySelectorAll('button')];
+  buttons.forEach(button => {
+    button.addEventListener('click', () => {
+      select.value = select.value === button.textContent ? '' : button.textContent;
+      syncScoutRatings();
+    });
+  });
+  return {select, buttons};
+});
+function syncScoutRatings() {
+  for (const {select, buttons} of scoutRatings) {
+    for (const button of buttons) {
+      button.setAttribute('aria-pressed', String(button.textContent === select.value));
+    }
+  }
+}
 
 function showView(view) {
   if (view === 'scout' || view === 'profile') mountRoutePlanner(view);
@@ -1691,6 +1709,7 @@ function resetScoutForm() {
   const {event, scout} = scoutForm.elements;
   const context = [event.value, scout.value];
   scoutForm.reset();
+  syncScoutRatings();
   renderAutoChoices({});
   setScoutRoutes();
 
@@ -1901,6 +1920,7 @@ function renderScoutRows() {
         renderAutoChoices(entry);
 
         for (const control of scoutControls) control.value = scoutRating(entry, control.name);
+        syncScoutRatings();
         newEvent.hidden = true;
         updateScoutFields();
         byId('saveScout').textContent = 'Update entry';
