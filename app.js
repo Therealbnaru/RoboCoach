@@ -744,9 +744,10 @@ function showView(view) {
   byId('scouting').hidden = view !== 'scout';
   byId('profile').hidden = view !== 'profile';
   byId('teams').hidden = view !== 'teams';
+  byId('competition').hidden = view !== 'comp';
   document.querySelector('main').classList.toggle('scouting-active', view !== 'review');
   document.querySelector('header .open').hidden = view !== 'review';
-  for (const name of ['review', 'scout', 'teams', 'profile']) {
+  for (const name of ['review', 'scout', 'teams', 'comp', 'profile']) {
     byId(name + 'View').setAttribute('aria-pressed', String(name === view));
   }
   if (view !== 'review') {
@@ -760,7 +761,7 @@ function showView(view) {
     renderRouteTabs();
   }
 }
-for (const view of ['review', 'scout', 'teams', 'profile']) {
+for (const view of ['review', 'scout', 'teams', 'comp', 'profile']) {
   byId(view + 'View').onclick = () => showView(view);
 }
 const volume = byId('reviewVolume');

@@ -12,7 +12,7 @@
 .scout-rating-buttons button[aria-pressed="true"] { background: #b6ee78; color: #17220d; border-color: #b6ee78; font-weight: 700; }
 </style>
 <main>
-<header><nav class="tools" aria-label="RoboCoach views"><button id="reviewView" aria-pressed="true">Video Review</button><button id="scoutView" aria-pressed="false">Scouting View</button><button id="teamsView" aria-pressed="false">Teams</button><button id="profileView" aria-pressed="false">Profile</button></nav><label class="open" for="file">Open video</label><input id="file" type="file" accept="video/*" multiple hidden></header>
+<header><nav class="tools" aria-label="RoboCoach views"><button id="reviewView" aria-pressed="true">Video Review</button><button id="scoutView" aria-pressed="false">Scouting View</button><button id="teamsView" aria-pressed="false">Teams</button><button id="compView" aria-pressed="false">Comp View</button><button id="profileView" aria-pressed="false">Profile</button></nav><label class="open" for="file">Open video</label><input id="file" type="file" accept="video/*" multiple hidden></header>
 <aside class="library" aria-label="Match library">
 <div class="explorer-title"><h2>Explorer</h2><button id="newFolder" title="New folder" aria-label="New folder">＋</button></div><div class="explorer-root">⌄ &nbsp; ROBOCOACH</div>
 <div class="tools">
@@ -130,6 +130,21 @@
 </section>
 </div>
 </section>
+<section class="review" id="competition" hidden aria-labelledby="compTitle">
+<h1 id="compTitle">Comp View</h1>
+<form id="compForm" class="scout-form">
+<label>Competition name or event code<input name="event" required maxlength="160"></label>
+<label>Team numbers<input name="teams" placeholder="16921A, 11111Y, 86800X" required></label>
+<label>Division<input name="division" placeholder="Optional for single-division events" maxlength="80"></label>
+<div class="tools"><a id="compSource" href="https://openscout.ing/events" target="_blank" rel="noopener noreferrer">Find event on OpenScout</a></div>
+<label class="wide">Match results<textarea name="results" rows="4" placeholder="Copy and paste the match table from OpenScout Results"></textarea></label>
+<div class="tools wide"><button type="submit">Import matches</button></div>
+</form>
+<p id="compStatus" class="hint" role="status"></p>
+<div class="scout-results" tabindex="0" role="region" aria-label="Competition matches">
+<table><thead><tr><th>Division</th><th>Match</th><th>Red alliance</th><th>Score</th><th>Blue alliance</th><th>Selected teams</th></tr></thead><tbody id="compRows"></tbody></table>
+</div>
+</section>
 <section class="review" id="teams" hidden aria-labelledby="teamsTitle">
 <h1 id="teamsTitle">Teams</h1>
 <form class="scout-form" id="teamLookup">
@@ -163,8 +178,9 @@
 </form></div>
 </section></main>
 <script src="./override-scoring.js?v=1"></script>
-<script src="./app.js?v=scouting-ratings-1"></script>
+<script src="./app.js?v=comp-1"></script>
 <script src="./teams.js?v=1"></script>
+<script src="./competition.js?v=1"></script>
 <script src="./vision-model.js?v=1"></script>
 </html>
 
