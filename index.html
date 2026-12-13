@@ -5,7 +5,7 @@
 <title>RoboCoach Video Review</title>
 <link rel="stylesheet" href="./styles.css?v=fullscreen-2">
 <main>
-<header><nav class="tools" aria-label="RoboCoach views"><button id="reviewView" aria-pressed="true">Video Review</button><button id="scoutView" aria-pressed="false">Scouting View</button><button id="profileView" aria-pressed="false">Profile</button></nav><label class="open" for="file">Open video</label><input id="file" type="file" accept="video/*" multiple hidden></header>
+<header><nav class="tools" aria-label="RoboCoach views"><button id="reviewView" aria-pressed="true">Video Review</button><button id="scoutView" aria-pressed="false">Scouting View</button><button id="teamsView" aria-pressed="false">Teams</button><button id="profileView" aria-pressed="false">Profile</button></nav><label class="open" for="file">Open video</label><input id="file" type="file" accept="video/*" multiple hidden></header>
 <aside class="library" aria-label="Match library">
 <div class="explorer-title"><h2>Explorer</h2><button id="newFolder" title="New folder" aria-label="New folder">＋</button></div><div class="explorer-root">⌄ &nbsp; ROBOCOACH</div>
 <div class="tools">
@@ -123,6 +123,26 @@
 </section>
 </div>
 </section>
+<section class="review" id="teams" hidden aria-labelledby="teamsTitle">
+<h1 id="teamsTitle">Teams</h1>
+<form class="scout-form" id="teamLookup">
+<label>Team number<input name="number" maxlength="20" placeholder="2011D"></label>
+<label>Team name<input name="name" maxlength="100" placeholder="Defiance"></label>
+<div class="tools wide"><button type="submit">Find on OpenScout</button></div>
+</form>
+<p id="teamLookupStatus" class="hint" role="status"></p>
+<details id="teamImport">
+<summary>Import OpenScout stats</summary>
+<form class="scout-form" id="teamImportForm">
+<label class="wide">Copy the team profile stats from OpenScout and paste them here<textarea name="stats" rows="6" required maxlength="24000"></textarea></label>
+<div class="tools wide"><button type="submit">Save stats</button></div>
+</form>
+</details>
+<section aria-labelledby="savedTeamsTitle">
+<h2 id="savedTeamsTitle">Saved teams</h2>
+<div id="savedTeams"></div>
+</section>
+</section>
 <section class="review" id="profile" hidden aria-labelledby="profileTitle">
 <h1 id="profileTitle">Robot Profile</h1>
 <div class="scout-workspace" id="profileWorkspace"><form class="scout-form" id="profileForm">
@@ -136,7 +156,8 @@
 </form></div>
 </section></main>
 <script src="./override-scoring.js?v=1"></script>
-<script src="./app.js?v=one-model-1"></script>
+<script src="./app.js?v=teams-1"></script>
+<script src="./teams.js?v=1"></script>
 <script src="./vision-model.js?v=1"></script>
 </html>
 

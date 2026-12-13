@@ -721,13 +721,14 @@ let scoutBusy = false;
 const scoutControls = [...scoutForm.querySelectorAll('[name]')];
 
 function showView(view) {
-  if (view !== 'review') mountRoutePlanner(view);
+  if (view === 'scout' || view === 'profile') mountRoutePlanner(view);
   byId('videoReview').hidden = view !== 'review';
   byId('scouting').hidden = view !== 'scout';
   byId('profile').hidden = view !== 'profile';
+  byId('teams').hidden = view !== 'teams';
   document.querySelector('main').classList.toggle('scouting-active', view !== 'review');
   document.querySelector('header .open').hidden = view !== 'review';
-  for (const name of ['review', 'scout', 'profile']) {
+  for (const name of ['review', 'scout', 'teams', 'profile']) {
     byId(name + 'View').setAttribute('aria-pressed', String(name === view));
   }
   if (view !== 'review') {
@@ -741,7 +742,7 @@ function showView(view) {
     renderRouteTabs();
   }
 }
-for (const view of ['review', 'scout', 'profile']) {
+for (const view of ['review', 'scout', 'teams', 'profile']) {
   byId(view + 'View').onclick = () => showView(view);
 }
 const volume = byId('reviewVolume');
