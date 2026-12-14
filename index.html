@@ -5,6 +5,11 @@
 <title>RoboCoach Video Review</title>
 <link rel="stylesheet" href="./styles.css?v=layout-1">
 <style>
+#matchSelection { display:grid; gap:5px; }
+#matchSelection p { margin:4px 0 0; }
+.library .tree-video[aria-pressed="true"] { background:#2c3d26; color:#d6ffab; }
+.library .tree-video[aria-pressed="true"]:focus-visible { outline-offset:-3px; }
+
 .library .export-video:hover { background: var(--rc-raised, #354253); }
 .scout-rating { min-width: 0; margin: 0; padding: 0; border: 0; }
 .scout-rating legend { margin-bottom: .4rem; }
@@ -18,6 +23,14 @@
 <div class="explorer-title"><h2>Match library</h2><button id="newFolder" title="New folder" aria-label="New folder">＋</button></div>
 <div class="tools">
 <button id="importMatchVideo" type="button">Open video</button><input id="file" type="file" accept="video/*" multiple hidden>
+<button id="importMatchReview" type="button">Import match review</button>
+<input id="matchReviewFile" type="file" accept=".robo-review" hidden>
+<div id="matchSelection" hidden aria-label="Selected matches">
+  <p id="matchSelectionCount" role="status"></p>
+  <button id="downloadSelectedVideos" type="button">Download selected videos</button>
+  <button id="exportSelectedReviews" type="button">Export selected reviews</button>
+  <button id="clearMatchSelection" type="button">Clear selection</button>
+</div>
 <form id="folderForm" hidden><input id="folderName" aria-label="New folder name" placeholder="New folder name" required maxlength="80"></form>
 </div>
 <nav id="libraryTree" aria-label="Saved match folders"></nav><p class="hint" id="saveFolder"></p>
@@ -194,7 +207,8 @@
 }
 </style>
 <script src="./override-scoring.js?v=1"></script>
-<script src="./app.js?v=folders-collapsed-1"></script>
+<script src="./match-archive.js?v=1"></script>
+<script src="./app.js?v=review-bundles-1"></script>
 <script src="./teams.js?v=1"></script>
 <script src="./competition.js?v=2"></script>
 <script src="./vision-model.js?v=1"></script>

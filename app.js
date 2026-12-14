@@ -172,9 +172,11 @@ function saveAnnotations() {
     libraryStatus.textContent = 'Review saved in this browser.';
   }).catch(storageError);
 }
-function bindExplorerRow(row, activate, name, rename) {
+function bindExplorerRow(row, activate, name, rename, select) {
   let clickTimer;
   row.onclick = event => {
+    clearTimeout(clickTimer);
+    if (select?.(event)) return;
     if (!rename || event.detail === 0) {
       activate();
       return;
@@ -217,7 +219,9 @@ function bindExplorerRow(row, activate, name, rename) {
       }
     };
   }
-  row.ondblclick = edit;
+  row.ondblclick = event => {
+    if (!event.ctrlKey && !event.metaKey && !event.shiftKey) edit();
+  };
   row.oncontextmenu = event => {
     event.preventDefault();
     edit();
@@ -254,7 +258,53 @@ async function renameFolder(name, next) {
 function folderLabel(name) {
   return savedFolders.find(folder => folder.name === name)?.label ?? name;
 }
+const selectedMatchIds = new Set();
+let matchSelectionAnchor;
+let exportingMatches = false;
+
+function updateMatchSelection() {
+  byId('matchSelection').hidden = selectedMatchIds.size === 0;
+  byId('matchSelectionCount').textContent = selectedMatchIds.size + ' selected';
+  for (const row of libraryTree.querySelectorAll('[data-match-id]')) {
+    row.setAttribute('aria-pressed', String(selectedMatchIds.has(row.dataset.matchId)));
+  }
+}
+
+function selectMatch(event, id) {
+  const additive = event.ctrlKey || event.metaKey;
+  if (event.shiftKey) {
+    const visible = [...libraryTree.querySelectorAll('[data-match-id]')].map(row => row.dataset.matchId);
+    const anchor = visible.indexOf(matchSelectionAnchor);
+    const target = visible.indexOf(id);
+    if (!additive) selectedMatchIds.clear();
+    for (const item of anchor < 0 ? [id] : visible.slice(Math.min(anchor, target), Math.max(anchor, target) + 1)) {
+      selectedMatchIds.add(item);
+    }
+    if (anchor < 0) matchSelectionAnchor = id;
+  } else {
+    matchSelectionAnchor = id;
+    if (!additive) {
+      selectedMatchIds.clear();
+      selectedMatchIds.add(id);
+    } else if (!selectedMatchIds.delete(id)) selectedMatchIds.add(id);
+  }
+  updateMatchSelection();
+  return additive || event.shiftKey;
+}
+
+byId('clearMatchSelection').onclick = () => {
+  selectedMatchIds.clear();
+  matchSelectionAnchor = undefined;
+  updateMatchSelection();
+};
+const selectedVideos = () => savedMatches.filter(match => selectedMatchIds.has(match.id));
+byId('downloadSelectedVideos').onclick = () => exportMatches(selectedVideos(), false, 'Selected videos');
+byId('exportSelectedReviews').onclick = () => exportMatches(selectedVideos(), true, 'Selected reviews');
+
 function renderLibrary() {
+  for (const id of selectedMatchIds) {
+    if (!savedMatches.some(match => match.id === id)) selectedMatchIds.delete(id);
+  }
   libraryTree.replaceChildren();
   byId('saveFolder').textContent = 'Import into ' + folderLabel(selectedFolder);
   for (const name of ['Unfiled', ...savedFolders.filter(folder => folder.name !== 'Unfiled').map(folder => folder.name)]) {
@@ -275,6 +325,11 @@ function renderLibrary() {
     const heading = document.createElement('div');
     heading.className = 'folder-heading';
     heading.append(folder);
+    const folderVideos = savedMatches.filter(match => match.folder === name && match.kind !== 'live-frame');
+    if (folderVideos.length) {
+      heading.append(libraryExportButton('↓', 'Download videos in ' + folderLabel(name),
+        () => exportMatches(folderVideos, false, folderLabel(name), true)));
+    }
     bindFolderDrop(heading, name);
     if (name !== 'Unfiled') {
       const remove = document.createElement('button');
@@ -294,11 +349,12 @@ function renderLibrary() {
       row.innerHTML = '<span class="video-icon" aria-hidden="true">▷</span><span></span>';
       row.lastElementChild.textContent = match.name;
       row.title = match.name;
+      if (match.kind !== 'live-frame') row.dataset.matchId = match.id;
       if (match.id === currentMatch?.id) row.setAttribute('aria-current', 'true');
       bindExplorerRow(row, () => openSavedMatch(match), match.name, async name => {
         await write([['matches', {...match, name}]]);
         if (currentMatch?.id === match.id) currentMatch.name = name;
-      });
+      }, match.kind === 'live-frame' ? undefined : event => selectMatch(event, match.id));
       row.draggable = true;
       row.addEventListener('dragstart', event => {
         event.dataTransfer.setData(matchDragType, match.id);
@@ -312,18 +368,19 @@ function renderLibrary() {
       trash.textContent = '🗑';
       trash.title = trash.ariaLabel = 'Delete ' + match.name;
       trash.onclick = () => deleteVideo(match);
-      const download = document.createElement('button');
-      download.type = 'button';
-      download.className = 'remove-folder export-video';
-      download.textContent = '↓';
-      download.title = download.ariaLabel = 'Download ' + match.name;
-      download.onclick = () => exportMatchVideo(match).catch(storageError);
-      videoRow.append(row, download, trash);
+      videoRow.append(row, libraryExportButton('↓', 'Download ' + match.name,
+        () => exportMatches([match], false, match.name)));
+      if (match.kind !== 'live-frame') {
+        videoRow.append(libraryExportButton('↗', 'Export match review for ' + match.name,
+          () => exportMatches([match], true, match.name)));
+      }
+      videoRow.append(trash);
       children.append(videoRow);
     }
     if (!children.childElementCount) children.textContent = 'No videos yet';
     libraryTree.append(children);
   }
+  updateMatchSelection();
 }
 async function refreshLibrary() {
   [savedFolders, savedMatches] = await Promise.all([
@@ -415,18 +472,24 @@ file.onchange = () => {
   file.value = '';
   if (blobs.length) importVideos(blobs, selectedFolder);
 };
-async function exportMatchVideo(match) {
-  const blob = await read('videos', 'get', match.id);
-  if (!blob) {
-    libraryStatus.textContent = 'The stored video is missing.';
-    return;
-  }
+function libraryExportButton(symbol, label, action) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'remove-folder export-video';
+  button.textContent = symbol;
+  button.title = button.ariaLabel = label;
+  button.onclick = action;
+  return button;
+}
+
+function matchFilename(name, blob) {
   const extension = blob.name?.match(/\.[a-z0-9]+$/i)?.[0]
-    || ({'video/mp4': '.mp4', 'video/webm': '.webm', 'video/quicktime': '.mov'})[blob.type]
+    || ({'video/mp4': '.mp4', 'video/webm': '.webm', 'video/quicktime': '.mov', 'image/png': '.png'})[blob.type]
     || '';
-  const name = match.name.trim() || 'match';
-  const filename = extension && !name.toLowerCase().endsWith(extension.toLowerCase())
-    ? name + extension : name;
+  return extension && !name.toLowerCase().endsWith(extension.toLowerCase()) ? name + extension : name;
+}
+
+function downloadMatchBlob(blob, filename) {
   const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = objectUrl;
@@ -435,8 +498,62 @@ async function exportMatchVideo(match) {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(objectUrl), 30000);
-  libraryStatus.textContent = 'Started downloading ' + filename + '.';
 }
+
+async function exportMatches(matches, includeReview, title, forceZip = false) {
+  if (exportingMatches || !matches.length) return;
+  exportingMatches = true;
+  libraryStatus.textContent = 'Preparing download…';
+  try {
+    await pendingSave;
+    const archive = window.RoboCoachArchive;
+    const entries = await Promise.all(matches.map(async match => {
+      const blob = await read('videos', 'get', match.id);
+      if (!blob) throw new Error('The stored file for ' + match.name + ' is missing.');
+      const review = includeReview ? await read('annotations', 'get', match.id) : undefined;
+      return {name: matchFilename(match.name, blob), blob, review: review ?? {notes: [], drawings: []}};
+    }));
+    const base = archive.safeName(title);
+    let blob, filename;
+    if (includeReview) {
+      blob = archive.reviewFile(entries);
+      filename = base.replace(/\.[a-z0-9]+$/i, '') + '.robo-review';
+    } else if (!forceZip && entries.length === 1) {
+      ({blob, name: filename} = entries[0]);
+      filename = archive.safeName(filename);
+    } else {
+      blob = await archive.zipVideos(entries);
+      filename = base + '.zip';
+    }
+    downloadMatchBlob(blob, filename);
+    libraryStatus.textContent = 'Started downloading ' + filename + '.';
+  } catch (error) {
+    libraryStatus.textContent = error.message || 'Could not export the selection.';
+  } finally { exportingMatches = false; }
+}
+
+const matchReviewFile = byId('matchReviewFile');
+byId('importMatchReview').onclick = () => matchReviewFile.click();
+matchReviewFile.onchange = () => {
+  const bundle = matchReviewFile.files[0];
+  matchReviewFile.value = '';
+  if (!bundle) return;
+  const folder = selectedFolder;
+  return changeMatch(async () => {
+    const entries = await window.RoboCoachArchive.readReview(bundle);
+    const matches = entries.map(entry => ({id: crypto.randomUUID(), name: entry.name, folder}));
+    await pendingSave;
+    await write(matches.flatMap((match, index) => [
+      ['matches', match], ['videos', entries[index].blob, match.id],
+      ['annotations', entries[index].review, match.id],
+    ]));
+    selectedFolder = folder;
+    expanded.add(folder);
+    loadMatch(matches[0], entries[0].blob, entries[0].review);
+    await refreshLibrary();
+    libraryStatus.textContent = 'Imported ' + matches.length + ' match review(s).';
+  });
+};
 function deleteVideo(match) {
   if (switching || !confirm('Delete ' + match.name + ' and its saved drawings and notes?')) return;
   return changeMatch(async () => {
