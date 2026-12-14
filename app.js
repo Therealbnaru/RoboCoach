@@ -11,13 +11,39 @@ let noteTime;
 function timestamps() {
   return [...new Set([...drawings.keys(), ...notes.keys()])].sort((a, b) => a - b);
 }
-function openNote(timestamp) {
+function setNoteEditing(editing) {
+  byId('noteReadout').hidden = editing;
+  description.hidden = !editing;
+  byId('saveNote').hidden = !editing;
+  byId('editNote').hidden = editing;
+  if (editing) description.focus({preventScroll: true});
+}
+
+function closeNote() {
+  noteDialog.hidden = true;
+  noteTime = undefined;
+}
+
+function openNote(timestamp, editing = !notes.has(timestamp)) {
   video.pause();
   noteTime = timestamp;
-  byId("noteLabel").textContent = "What happened at " + format(timestamp) + "?";
-  description.value = notes.get(timestamp) ?? "";
-  byId("deleteNote").hidden = !notes.has(timestamp);
-  noteDialog.showModal();
+  const text = notes.get(timestamp) ?? '';
+  byId('noteLabel').textContent = 'Note at ' + format(timestamp);
+  byId('noteReadout').textContent = text;
+  description.value = text;
+  byId('deleteNote').hidden = !notes.has(timestamp);
+  noteDialog.hidden = false;
+  setNoteEditing(editing);
+  const rect = noteDialog.getBoundingClientRect();
+  moveNotePanel(rect.left, rect.top);
+  if (!editing) byId('editNote').focus({preventScroll: true});
+}
+
+function moveNotePanel(x, y) {
+  const {width, height} = noteDialog.getBoundingClientRect();
+  noteDialog.style.right = 'auto';
+  noteDialog.style.left = Math.max(0, Math.min(x, window.innerWidth - width)) + 'px';
+  noteDialog.style.top = Math.max(0, Math.min(y, window.innerHeight - height)) + 'px';
 }
 let url, active, drawing = false;
 
@@ -426,6 +452,7 @@ byId('folderForm').onsubmit = async event => {
   } catch (error) { storageError(error); }
 };
 function loadMatch(match, blob, review) {
+  closeNote();
   stopYouTube();
   stopLiveTab();
   video.pause();
@@ -574,6 +601,7 @@ function deleteVideo(match) {
       if (currentMatch?.id === match.id) {
         video.pause();
         currentMatch = undefined;
+        closeNote();
         video.removeAttribute('src');
         video.load();
         URL.revokeObjectURL(url);
@@ -786,7 +814,7 @@ document.addEventListener('fullscreenchange', () => {
   setReviewExpanded(document.fullscreenElement === videoReview);
 });
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && !document.fullscreenElement && !noteDialog.open && !byId('notesSummaryDialog').open &&
+  if (event.key === 'Escape' && !document.fullscreenElement && noteDialog.hidden && !byId('notesSummaryDialog').open &&
       videoReview.classList.contains('review-expanded')) setReviewExpanded(false);
 });
 play.onclick = async () => {
@@ -802,10 +830,44 @@ eraser.onclick = () => setPen(!erasing, !erasing);
 marks.onchange = () => {
   if (marks.value === '') return;
   video.pause();
-  video.currentTime = Number(marks.value);
+  const timestamp = Number(marks.value);
+  video.currentTime = timestamp;
+  if (notes.has(timestamp)) openNote(timestamp);
   marks.value = '';
 };
-byId('note').onclick = () => openNote(frame());
+byId('note').onclick = () => openNote(frame(), true);
+byId('editNote').onclick = () => setNoteEditing(true);
+const noteDragHandle = byId('noteDragHandle');
+let noteDrag;
+noteDragHandle.addEventListener('pointerdown', event => {
+  if (event.button !== 0) return;
+  const rect = noteDialog.getBoundingClientRect();
+  noteDrag = {id: event.pointerId, x: event.clientX - rect.left, y: event.clientY - rect.top};
+  noteDragHandle.setPointerCapture(event.pointerId);
+});
+noteDragHandle.addEventListener('pointermove', event => {
+  if (noteDrag?.id !== event.pointerId) return;
+  moveNotePanel(event.clientX - noteDrag.x, event.clientY - noteDrag.y);
+});
+noteDragHandle.addEventListener('lostpointercapture', () => { noteDrag = undefined; });
+noteDragHandle.addEventListener('keydown', event => {
+  const delta = {ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, -12], ArrowDown: [0, 12]}[event.key];
+  if (!delta) return;
+  event.preventDefault();
+  const rect = noteDialog.getBoundingClientRect();
+  moveNotePanel(rect.left + delta[0], rect.top + delta[1]);
+});
+window.addEventListener('resize', () => {
+  if (noteDialog.hidden) return;
+  const rect = noteDialog.getBoundingClientRect();
+  moveNotePanel(rect.left, rect.top);
+});
+noteDialog.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    closeNote();
+  }
+});
 const notesSummaryDialog = byId('notesSummaryDialog');
 const notesSummaryList = byId('notesSummaryList');
 
@@ -835,6 +897,7 @@ function renderNotesSummary() {
       notesSummaryDialog.close();
       video.pause();
       video.currentTime = timestamp;
+      openNote(timestamp);
     };
     const remove = document.createElement('button');
     remove.type = 'button';
@@ -860,9 +923,9 @@ byId('notesSummary').onclick = () => {
   notesSummaryDialog.showModal();
 };
 byId('deleteNote').onclick = () => {
-  if (deleteMatchNote(noteTime)) noteDialog.close();
+  if (deleteMatchNote(noteTime)) closeNote();
 };
-byId('cancelNote').onclick = () => noteDialog.close();
+byId('cancelNote').onclick = () => closeNote();
 byId('noteForm').onsubmit = event => {
   event.preventDefault();
   const text = description.value.trim();
@@ -870,7 +933,8 @@ byId('noteForm').onsubmit = event => {
   else notes.delete(noteTime);
   updateMarks();
   saveAnnotations();
-  noteDialog.close();
+  if (text) openNote(noteTime, false);
+  else closeNote();
 };
 function point(event) {
   const rect = ink.getBoundingClientRect();
@@ -1007,6 +1071,7 @@ function syncScoutRatings() {
 }
 
 function showView(view) {
+  if (view !== 'review') closeNote();
   if (view === 'scout' || view === 'profile') mountRoutePlanner(view);
   byId('videoReview').hidden = view !== 'review';
   byId('scouting').hidden = view !== 'scout';
@@ -1683,6 +1748,7 @@ async function saveLiveFrame(name, folder) {
   }
 }
 function openLiveFrame(match, blob) {
+  closeNote();
   if (!blob) throw new Error('Saved frame is unavailable.');
   if (savedLiveImageUrl) URL.revokeObjectURL(savedLiveImageUrl);
   savedLiveImageUrl = URL.createObjectURL(blob);

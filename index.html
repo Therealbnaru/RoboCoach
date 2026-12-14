@@ -5,6 +5,31 @@
 <title>RoboCoach Video Review</title>
 <link rel="stylesheet" href="./styles.css?v=library-single-line-1">
 <style>
+#noteDialog {
+  position: fixed;
+  top: 72px;
+  right: 20px;
+  z-index: 120;
+  width: min(330px, calc(100vw - 24px));
+  max-height: min(420px, calc(100dvh - 24px));
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid #a29464;
+  border-radius: 10px;
+  background: #fff2c6;
+  color: #292518;
+  box-shadow: 0 8px 28px #0006;
+}
+.note-panel-heading { display: flex; align-items: center; gap: 8px; }
+#noteDialog h2 { flex: 1; margin: 0; color: inherit; }
+#noteDialog button { padding: 4px 8px; color: #292518; background: #f3e5b7; border-color: #a29464; font-size: 13px; }
+#noteDialog button:focus-visible { outline-color: #665015; }
+#noteDialog #saveNote { background: #e8d58e; color: #292518; border-color: #9c894e; }
+#noteDragHandle { cursor: grab; touch-action: none; }
+#noteDragHandle:active { cursor: grabbing; }
+#noteReadout { white-space: pre-wrap; overflow-wrap: anywhere; }
+#noteDialog textarea { min-height: 80px; }
+
 .library #importMatchVideo:not(:disabled) {
   display: flex;
   align-items: center;
@@ -121,13 +146,22 @@
 <div id="notesSummaryList"></div>
 <form method="dialog"><button id="closeNotesSummary">Close</button></form>
 </dialog>
-<dialog id="noteDialog">
+<section id="noteDialog" hidden aria-labelledby="noteLabel">
+<div class="note-panel-heading">
+  <button id="noteDragHandle" type="button" aria-label="Move note. Drag or use the arrow keys." title="Drag to move">⠿</button>
+  <h2 id="noteLabel">Match note</h2>
+  <button type="button" id="cancelNote" aria-label="Close note">×</button>
+</div>
 <form id="noteForm">
-<label for="description" id="noteLabel">What happened?</label>
-<textarea id="description" rows="4" autofocus></textarea>
-<div class="tools"><button type="submit">Save note</button><button type="button" id="deleteNote" hidden>Delete note</button><button type="button" id="cancelNote">Close</button></div>
+  <p id="noteReadout"></p>
+  <textarea id="description" aria-label="Note text" rows="4" hidden></textarea>
+  <div class="tools">
+    <button type="button" id="editNote">Edit note</button>
+    <button type="submit" id="saveNote" hidden>Save note</button>
+    <button type="button" id="deleteNote" hidden>Delete note</button>
+  </div>
 </form>
-</dialog>
+</section>
 </section>
 <section id="scouting" class="review" hidden aria-label="Scouting View">
 <h1>Scouting View</h1>
@@ -242,7 +276,7 @@
 </style>
 <script src="./override-scoring.js?v=1"></script>
 <script src="./match-archive.js?v=1"></script>
-<script src="./app.js?v=library-single-line-1"></script>
+<script src="./app.js?v=sticky-notes-1"></script>
 <script src="./teams.js?v=1"></script>
 <script src="./competition.js?v=2"></script>
 <script src="./vision-model.js?v=1"></script>
