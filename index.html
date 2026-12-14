@@ -5,6 +5,40 @@
 <title>RoboCoach Video Review</title>
 <link rel="stylesheet" href="./styles.css?v=layout-1">
 <style>
+.library #importMatchVideo:not(:disabled) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  min-height: 36px;
+  margin-inline: 10px;
+  padding: 6px 10px;
+  border: 1px solid #46566b;
+  border-radius: 7px;
+  background: #202a37;
+  color: #edf3fa;
+  font-size: 13px;
+  font-weight: 600;
+}
+.library #importMatchVideo:hover { background: #2b3747; border-color: #7286a0; }
+.match-upload-icon {
+  width: 13px;
+  height: 12px;
+  flex: 0 0 13px;
+  border: 1px solid #acbbcd;
+  border-radius: 3px;
+  position: relative;
+}
+.match-upload-icon::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  border-left: 4px solid #acbbcd;
+  border-top: 2px solid transparent;
+  border-bottom: 2px solid transparent;
+}
+
 #matchSelection { display:grid; gap:5px; }
 #matchSelection p { margin:4px 0 0; }
 .library .tree-video[aria-pressed="true"] { background:#2c3d26; color:#d6ffab; }
@@ -22,7 +56,7 @@
 <aside class="library" aria-label="Match library">
 <div class="explorer-title"><h2>Match library</h2><button id="newFolder" title="New folder" aria-label="New folder">＋</button></div>
 <div class="tools">
-<button id="importMatchVideo" type="button">Open video</button><input id="file" type="file" accept="video/*" multiple hidden>
+<button id="importMatchVideo" type="button"><span class="match-upload-icon" aria-hidden="true"></span>Open video</button><input id="file" type="file" accept="video/*" multiple hidden>
 <button id="importMatchReview" type="button">Import match review</button>
 <input id="matchReviewFile" type="file" accept=".robo-review" hidden>
 <div id="matchSelection" hidden aria-label="Selected matches">
