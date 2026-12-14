@@ -545,8 +545,34 @@ fullscreenTools.onclick = () => {
   if (!open) setPen(false);
 };
 fullscreenReview.before(fullscreenTools);
+const reviewStage = videoReview.querySelector('.stage');
+const zoomControl = document.createElement('label');
+zoomControl.id = 'reviewZoomControl';
+zoomControl.hidden = true;
+zoomControl.textContent = 'Zoom ';
+const reviewZoom = document.createElement('input');
+reviewZoom.type = 'range';
+reviewZoom.min = '1';
+reviewZoom.max = '3';
+reviewZoom.step = '0.25';
+reviewZoom.value = '1';
+reviewZoom.setAttribute('aria-label', 'Fullscreen zoom');
+const zoomLevel = document.createElement('output');
+function updateReviewZoom() {
+  reviewStage.style.setProperty('--review-zoom', reviewZoom.value);
+  zoomLevel.value = reviewZoom.value + '×';
+}
+reviewZoom.addEventListener('input', updateReviewZoom);
+zoomControl.append(reviewZoom, zoomLevel);
+fullscreenReview.before(zoomControl);
+updateReviewZoom();
 function setReviewExpanded(expanded) {
   videoReview.classList.toggle('review-expanded', expanded);
+  zoomControl.hidden = !expanded;
+  if (!expanded) {
+    reviewZoom.value = '1';
+    updateReviewZoom();
+  }
   videoReview.classList.remove('fullscreen-tools-open', 'fullscreen-score-open');
   fullscreenTools.setAttribute('aria-expanded', 'false');
   if (expanded) setPen(false);

@@ -33,6 +33,33 @@
     return matches;
   }
 
+  function qualificationNumber(match) {
+    return Number(match.name.match(/^(?:Q|Qual(?:ification)?\s+)\s*(\d+)\b/i)?.[1] || 0);
+  }
+
+  function recordQualification(match, records) {
+    if (!qualificationNumber(match) || match.name.includes('*')) return;
+    const scores = match.score.match(/^(\d+)\s*(?:[-:–]\s*|\s+)(\d+)$/);
+    if (!scores) return;
+    const red = Number(scores[1]);
+    const blue = Number(scores[2]);
+    for (const [alliance, margin] of [[match.redTeams, red - blue], [match.blueTeams, blue - red]]) {
+      for (const team of alliance) {
+        const record = records.get(team) || {wins: 0, losses: 0, ties: 0};
+        if (margin > 0) record.wins++;
+        else if (margin < 0) record.losses++;
+        else record.ties++;
+        records.set(team, record);
+      }
+    }
+  }
+
+  function describeRecord(team, records) {
+    const {wins, losses, ties} = records.get(team) || {wins: 0, losses: 0, ties: 0};
+    return team + ' · ' + wins + '–' + losses + '–' + ties
+      + ' W–L–T · ' + (2 * wins + ties) + ' result WP · AWP —';
+  }
+
   function render() {
     rows.replaceChildren();
     const selected = new Set(teamIds(teams.value));
@@ -44,10 +71,16 @@
 
     let total = 0;
     for (const [group, matches] of schedule) {
-      for (const match of matches.values()) {
+      const records = new Map();
+      const ordered = [...matches.values()].sort((a, b) =>
+        (qualificationNumber(a) || Infinity) - (qualificationNumber(b) || Infinity));
+      for (const match of ordered) {
         const red = match.redTeams.filter(team => selected.has(team));
         const blue = match.blueTeams.filter(team => selected.has(team));
-        if (new Set([...red, ...blue]).size < 2) continue;
+        const selectedTeams = [...new Set([...red, ...blue])];
+        const before = selectedTeams.map(team => describeRecord(team, records));
+        recordQualification(match, records);
+        if (selectedTeams.length < 2) continue;
         const relationship = red.length && blue.length
           ? (red.length > 1 || blue.length > 1 ? 'Allies and opponents' : 'Opponents')
           : 'Allies';
@@ -56,11 +89,17 @@
           group || '—', match.name, match.redTeams.join(', '), match.score,
           match.blueTeams.join(', '), relationship + ' · ' + [...red, ...blue].join(', '),
         ]) row.insertCell().textContent = text;
+        const stats = row.insertCell();
+        for (const line of before) {
+          const item = document.createElement('div');
+          item.textContent = line;
+          stats.append(item);
+        }
         total++;
       }
     }
     const imported = [...schedule.values()].reduce((sum, matches) => sum + matches.size, 0);
-    status.textContent = total + ' shared matches out of ' + imported + ' imported matches.';
+    status.textContent = total + ' shared matches out of ' + imported + ' imported matches. Records use imported qualification scores. Official WP, AWP, and team-level DQs are unavailable in this import.';
   }
 
   eventField.addEventListener('input', () => {

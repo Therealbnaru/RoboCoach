@@ -142,7 +142,7 @@
 </form>
 <p id="compStatus" class="hint" role="status"></p>
 <div class="scout-results" tabindex="0" role="region" aria-label="Competition matches">
-<table><thead><tr><th>Division</th><th>Match</th><th>Red alliance</th><th>Score</th><th>Blue alliance</th><th>Selected teams</th></tr></thead><tbody id="compRows"></tbody></table>
+<table><thead><tr><th>Division</th><th>Match</th><th>Red alliance</th><th>Score</th><th>Blue alliance</th><th>Selected teams</th><th>Qualification record before match</th></tr></thead><tbody id="compRows"></tbody></table>
 </div>
 </section>
 <section class="review" id="teams" hidden aria-labelledby="teamsTitle">
@@ -177,10 +177,17 @@
 <div class="tools wide"><button type="submit">Save profile</button><span class="hint" id="profileStatus" role="status">Saved in this browser.</span></div>
 </form></div>
 </section></main>
+<style>
+#reviewZoomControl { display:flex; align-items:center; gap:6px; font-size:13px; white-space:nowrap; }
+#reviewZoomControl input { width:clamp(44px, 6vw, 94px); accent-color:#b9f47e; }
+#videoReview.review-expanded .stage > :is(video,iframe,canvas) {
+  scale: var(--review-zoom, 1);
+}
+</style>
 <script src="./override-scoring.js?v=1"></script>
-<script src="./app.js?v=comp-1"></script>
+<script src="./app.js?v=zoom-1"></script>
 <script src="./teams.js?v=1"></script>
-<script src="./competition.js?v=1"></script>
+<script src="./competition.js?v=2"></script>
 <script src="./vision-model.js?v=1"></script>
 </html>
 
