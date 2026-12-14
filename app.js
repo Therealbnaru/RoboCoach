@@ -554,24 +554,57 @@ const reviewZoom = document.createElement('input');
 reviewZoom.type = 'range';
 reviewZoom.min = '1';
 reviewZoom.max = '3';
-reviewZoom.step = '0.25';
+reviewZoom.step = 'any';
 reviewZoom.value = '1';
 reviewZoom.setAttribute('aria-label', 'Fullscreen zoom');
 const zoomLevel = document.createElement('output');
-function updateReviewZoom() {
-  reviewStage.style.setProperty('--review-zoom', reviewZoom.value);
-  zoomLevel.value = reviewZoom.value + '×';
+let zoom = 1;
+let zoomX = 0;
+let zoomY = 0;
+function updateReviewZoom(next, x = reviewStage.clientWidth / 2, y = reviewStage.clientHeight / 2) {
+  next = Math.min(3, Math.max(1, next));
+  const ratio = next / zoom;
+  zoomX = Math.max(reviewStage.clientWidth * (1 - next), Math.min(0, x - (x - zoomX) * ratio));
+  zoomY = Math.max(reviewStage.clientHeight * (1 - next), Math.min(0, y - (y - zoomY) * ratio));
+  zoom = next;
+  reviewStage.style.setProperty('--review-zoom', zoom);
+  reviewStage.style.setProperty('--review-zoom-x', zoomX + 'px');
+  reviewStage.style.setProperty('--review-zoom-y', zoomY + 'px');
+  reviewZoom.value = String(zoom);
+  zoomLevel.value = Math.round(zoom * 100) / 100 + '×';
 }
-reviewZoom.addEventListener('input', updateReviewZoom);
+function zoomAtPointer(event, next) {
+  const bounds = reviewStage.getBoundingClientRect();
+  updateReviewZoom(next, event.clientX - bounds.left, event.clientY - bounds.top);
+}
+reviewStage.addEventListener('wheel', event => {
+  if (!event.ctrlKey || !videoReview.classList.contains('review-expanded')) return;
+  event.preventDefault();
+  const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? reviewStage.clientHeight : 1;
+  zoomAtPointer(event, zoom * Math.exp(-event.deltaY * unit * 0.01));
+}, {passive: false});
+let gestureStartZoom;
+reviewStage.addEventListener('gesturestart', event => {
+  if (!videoReview.classList.contains('review-expanded')) return;
+  event.preventDefault();
+  gestureStartZoom = zoom;
+}, {passive: false});
+reviewStage.addEventListener('gesturechange', event => {
+  if (gestureStartZoom === undefined || !videoReview.classList.contains('review-expanded')) return;
+  event.preventDefault();
+  zoomAtPointer(event, gestureStartZoom * event.scale);
+}, {passive: false});
+reviewStage.addEventListener('gestureend', () => { gestureStartZoom = undefined; });
+reviewZoom.addEventListener('input', () => updateReviewZoom(Number(reviewZoom.value)));
 zoomControl.append(reviewZoom, zoomLevel);
 fullscreenReview.before(zoomControl);
-updateReviewZoom();
+updateReviewZoom(1);
 function setReviewExpanded(expanded) {
   videoReview.classList.toggle('review-expanded', expanded);
   zoomControl.hidden = !expanded;
   if (!expanded) {
-    reviewZoom.value = '1';
-    updateReviewZoom();
+    gestureStartZoom = undefined;
+    updateReviewZoom(1);
   }
   videoReview.classList.remove('fullscreen-tools-open', 'fullscreen-score-open');
   fullscreenTools.setAttribute('aria-expanded', 'false');
