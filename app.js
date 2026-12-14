@@ -106,7 +106,7 @@ function setPen(on, erase = false) {
 }
 const matchDragType = 'application/x-robocoach-match';
 const libraryTree = byId('libraryTree');
-const expanded = new Set(['Unfiled']);
+const expanded = new Set();
 let selectedFolder = 'Unfiled';
 let switching = false;
 let savedFolders = [], savedMatches = [];
