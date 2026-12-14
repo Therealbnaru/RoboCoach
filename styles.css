@@ -292,3 +292,31 @@ dialog {
   .scout-form { grid-template-columns: minmax(0, 1fr); }
   #videoReview.review-expanded .playback-tools .track { order: -1; flex-basis: 100%; }
 }
+
+/* Let library names use the row width and wrap around long match titles. */
+.library :is(.video-row, .folder-heading) { align-items: flex-start; }
+.library button:is(.tree-video, .tree-folder) {
+  width: auto;
+  min-height: 27px;
+  height: auto;
+  padding: 4px 5px 4px 8px;
+  align-items: baseline;
+  line-height: 1.35;
+  white-space: normal;
+}
+.library button:is(.tree-video, .tree-folder) > span:not(:last-child) { flex: none; }
+.library button:is(.tree-video, .tree-folder) > span:last-child {
+  min-width: 0;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+.library :is(.video-row, .folder-heading) > .remove-folder {
+  width: 22px;
+  min-height: 27px;
+  padding: 0;
+  text-align: center;
+  font-size: 14px;
+}
+.tree-children { margin-left: 10px; }
