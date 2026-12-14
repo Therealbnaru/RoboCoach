@@ -64,7 +64,21 @@
   border-bottom: 2px solid transparent;
 }
 
-#matchSelection { display:grid; gap:5px; }
+#matchSelection {
+  position: fixed;
+  z-index: 130;
+  display: grid;
+  gap: 4px;
+  width: min(236px, calc(100vw - 16px));
+  padding: 8px;
+  border: 1px solid var(--rc-border, #354253);
+  border-radius: 9px;
+  background: var(--rc-surface, #171e28);
+  box-shadow: 0 8px 24px #0008;
+}
+#matchSelection button { text-align: left; }
+.video-row.drop-before { box-shadow: inset 0 2px var(--rc-accent, #b9f47e); }
+.video-row.drop-after { box-shadow: inset 0 -2px var(--rc-accent, #b9f47e); }
 #matchSelection p { margin:4px 0 0; }
 .library .tree-video[aria-pressed="true"] { background:#2c3d26; color:#d6ffab; }
 .library .tree-video[aria-pressed="true"]:focus-visible { outline-offset:-3px; }
@@ -276,7 +290,7 @@
 </style>
 <script src="./override-scoring.js?v=1"></script>
 <script src="./match-archive.js?v=1"></script>
-<script src="./app.js?v=sticky-notes-1"></script>
+<script src="./app.js?v=library-reorder-1"></script>
 <script src="./teams.js?v=1"></script>
 <script src="./competition.js?v=2"></script>
 <script src="./vision-model.js?v=1"></script>

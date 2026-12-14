@@ -289,7 +289,7 @@ let matchSelectionAnchor;
 let exportingMatches = false;
 
 function updateMatchSelection() {
-  byId('matchSelection').hidden = selectedMatchIds.size === 0;
+  if (!selectedMatchIds.size) closeMatchMenu();
   byId('matchSelectionCount').textContent = selectedMatchIds.size + ' selected';
   for (const row of libraryTree.querySelectorAll('[data-match-id]')) {
     row.setAttribute('aria-pressed', String(selectedMatchIds.has(row.dataset.matchId)));
@@ -323,11 +323,97 @@ byId('clearMatchSelection').onclick = () => {
   matchSelectionAnchor = undefined;
   updateMatchSelection();
 };
+const matchMenu = byId('matchSelection');
+let matchMenuOrigin;
+function closeMatchMenu() {
+  matchMenu.hidden = true;
+}
+
+function showMatchMenu(event) {
+  const row = event.target.closest('.tree-video');
+  const id = row?.dataset.matchId;
+  if (row && !id) return;
+  if (!id && (!selectedMatchIds.size || event.target.closest('.folder-heading'))) return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (id && !selectedMatchIds.has(id)) {
+    selectedMatchIds.clear();
+    selectedMatchIds.add(id);
+    matchSelectionAnchor = id;
+  }
+  matchMenuOrigin = row ?? document.activeElement;
+  updateMatchSelection();
+  matchMenu.hidden = false;
+  const rect = row?.getBoundingClientRect();
+  const x = event.clientX || rect?.left || 0;
+  const y = event.clientY || rect?.bottom || 0;
+  matchMenu.style.left = Math.max(0, Math.min(x, innerWidth - matchMenu.offsetWidth)) + 'px';
+  matchMenu.style.top = Math.max(0, Math.min(y, innerHeight - matchMenu.offsetHeight)) + 'px';
+  byId('downloadSelectedVideos').focus({preventScroll: true});
+}
+document.querySelector('.library').addEventListener('contextmenu', showMatchMenu, true);
+document.addEventListener('pointerdown', event => {
+  if (!matchMenu.contains(event.target)) closeMatchMenu();
+});
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || matchMenu.hidden) return;
+  event.preventDefault();
+  closeMatchMenu();
+  matchMenuOrigin?.focus({preventScroll: true});
+});
+matchMenu.addEventListener('click', event => {
+  if (event.target.closest('button')) {
+    closeMatchMenu();
+    matchMenuOrigin?.focus({preventScroll: true});
+  }
+});
+
+function getFolderMatches(name) {
+  return savedMatches.filter(match => match.folder === name)
+    .sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity));
+}
+
+let draggedMatch;
+function bindVideoReorder(row, target) {
+  const clear = () => row.classList.remove('drop-before', 'drop-after');
+  const after = event => event.clientY > row.getBoundingClientRect().top + row.offsetHeight / 2;
+  row.addEventListener('dragover', event => {
+    if (draggedMatch?.folder !== target.folder || draggedMatch.id === target.id) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    clear();
+    row.classList.add(after(event) ? 'drop-after' : 'drop-before');
+  });
+  row.addEventListener('dragleave', event => {
+    if (!row.contains(event.relatedTarget)) clear();
+  });
+  row.addEventListener('drop', event => {
+    clear();
+    const id = event.dataTransfer.getData(matchDragType);
+    if (draggedMatch?.id !== id || draggedMatch.folder !== target.folder || id === target.id) return;
+    event.preventDefault();
+    const insertAfter = after(event);
+    return changeMatch(async () => {
+      const matches = getFolderMatches(target.folder);
+      const from = matches.findIndex(match => match.id === id);
+      if (from < 0) return;
+      const [moving] = matches.splice(from, 1);
+      const to = matches.findIndex(match => match.id === target.id);
+      if (to < 0) return;
+      matches.splice(to + Number(insertAfter), 0, moving);
+      await write(matches.map((match, position) => ['matches', {...match, position}]));
+      await refreshLibrary();
+      libraryStatus.textContent = 'Video order saved.';
+    });
+  });
+}
+
 const selectedVideos = () => savedMatches.filter(match => selectedMatchIds.has(match.id));
 byId('downloadSelectedVideos').onclick = () => exportMatches(selectedVideos(), false, 'Selected videos');
 byId('exportSelectedReviews').onclick = () => exportMatches(selectedVideos(), true, 'Selected reviews');
 
 function renderLibrary() {
+  closeMatchMenu();
   for (const id of selectedMatchIds) {
     if (!savedMatches.some(match => match.id === id)) selectedMatchIds.delete(id);
   }
@@ -372,7 +458,7 @@ function renderLibrary() {
     if (!open) continue;
     const children = document.createElement('div');
     children.className = 'tree-children';
-    for (const match of savedMatches.filter(item => item.folder === name)) {
+    for (const match of getFolderMatches(name)) {
       const row = document.createElement('button');
       row.className = 'tree-video';
       row.innerHTML = '<span class="video-icon" aria-hidden="true">▷</span><span></span>';
@@ -386,11 +472,19 @@ function renderLibrary() {
       }, match.kind === 'live-frame' ? undefined : event => selectMatch(event, match.id));
       row.draggable = true;
       row.addEventListener('dragstart', event => {
+        draggedMatch = match;
         event.dataTransfer.setData(matchDragType, match.id);
         event.dataTransfer.effectAllowed = 'move';
       });
+      row.addEventListener('dragend', () => {
+        draggedMatch = undefined;
+        for (const item of libraryTree.querySelectorAll('.drop-before, .drop-after')) {
+          item.classList.remove('drop-before', 'drop-after');
+        }
+      });
       const videoRow = document.createElement('div');
       videoRow.className = 'video-row';
+      bindVideoReorder(videoRow, match);
       const trash = document.createElement('button');
       trash.type = 'button';
       trash.className = 'remove-folder';
@@ -660,7 +754,9 @@ function bindFolderDrop(heading, name) {
     const match = savedMatches.find(item => item.id === id);
     if (match && match.folder !== name) {
       return changeMatch(async () => {
-        await write([['matches', {...match, folder: name}]]);
+        const moved = {...match, folder: name};
+        delete moved.position;
+        await write([['matches', moved]]);
         if (currentMatch?.id === id) currentMatch.folder = name;
         selectedFolder = name;
         expanded.add(name);
