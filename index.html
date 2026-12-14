@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RoboCoach Video Review</title>
-<link rel="stylesheet" href="./styles.css?v=fullscreen-2">
+<link rel="stylesheet" href="./styles.css?v=layout-1">
 <style>
 .scout-rating { min-width: 0; margin: 0; padding: 0; border: 0; }
 .scout-rating legend { margin-bottom: .4rem; }
@@ -12,9 +12,9 @@
 .scout-rating-buttons button[aria-pressed="true"] { background: #b6ee78; color: #17220d; border-color: #b6ee78; font-weight: 700; }
 </style>
 <main>
-<header><nav class="tools" aria-label="RoboCoach views"><button id="reviewView" aria-pressed="true">Video Review</button><button id="scoutView" aria-pressed="false">Scouting View</button><button id="teamsView" aria-pressed="false">Teams</button><button id="compView" aria-pressed="false">Comp View</button><button id="profileView" aria-pressed="false">Profile</button></nav></header>
+<header><span class="app-brand">RoboCoach</span><nav class="tools" aria-label="RoboCoach views"><button id="reviewView" aria-pressed="true">Video Review</button><button id="scoutView" aria-pressed="false">Scouting</button><button id="teamsView" aria-pressed="false">Teams</button><button id="compView" aria-pressed="false">Comp View</button><button id="profileView" aria-pressed="false">Profile</button></nav></header>
 <aside class="library" aria-label="Match library">
-<div class="explorer-title"><h2>Explorer</h2><button id="newFolder" title="New folder" aria-label="New folder">＋</button></div><div class="explorer-root">⌄ &nbsp; ROBOCOACH</div>
+<div class="explorer-title"><h2>Match library</h2><button id="newFolder" title="New folder" aria-label="New folder">＋</button></div>
 <div class="tools">
 <button id="importMatchVideo" type="button">Open video</button><input id="file" type="file" accept="video/*" multiple hidden>
 <form id="folderForm" hidden><input id="folderName" aria-label="New folder name" placeholder="New folder name" required maxlength="80"></form>
