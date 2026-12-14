@@ -25,7 +25,7 @@
 <section class="review" id="videoReview" aria-label="Video review">
 <div class="stage"><div class="review-media"><video id="video" playsinline preload="metadata"></video><video id="liveTabVideo" playsinline autoplay hidden aria-label="Live tab feed"></video><canvas id="toggleDebugOverlay" aria-hidden="true" hidden></canvas><canvas id="frozenLiveFrame" aria-label="Frozen live frame" hidden></canvas><iframe id="youtubeVideo" title="YouTube match player" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen hidden></iframe><canvas id="ink" aria-label="Freehand drawing overlay"></canvas></div><div id="empty" class="empty">Open a match video to start.</div></div>
 <div class="tools playback-tools">
-<button id="play" disabled>Play</button><div class="track"><input class="seek" id="seek" aria-label="Video position" type="range" min="0" max="0" step="any" value="0" disabled><div id="timeline" class="timeline" aria-label="Annotation markers"></div></div><output id="time">0:00 / 0:00</output><label class="volume-control">Volume <input id="reviewVolume" type="range" min="0" max="100" value="100"></label><button id="openYouTube" type="button">Open YouTube</button><button id="pauseYouTube" type="button" hidden disabled>Pause YouTube</button><button id="closeYouTube" type="button" hidden>Close YouTube</button><input id="liveSourceLink" type="url" aria-label="Source video link" placeholder="Source video link (optional)" hidden><button id="liveScoreButton" type="button" aria-expanded="false">Live score</button><button id="drawLiveTab" type="button" hidden aria-pressed="false">Draw live</button><button id="saveLiveAnnotation" type="button" hidden>Save annotation</button><button id="freezeLiveTab" type="button" hidden>Freeze &amp; Annotate</button><button id="startLivePreview" type="button" hidden>Start preview</button><button id="shareLiveTab" type="button">Share live tab</button><button id="fullscreenReview" type="button" aria-pressed="false">Fullscreen</button>
+<button id="play" disabled>Play</button><div class="track"><input class="seek" id="seek" aria-label="Video position" type="range" min="0" max="0" step="any" value="0" disabled><div id="timeline" class="timeline" aria-label="Annotation markers"></div></div><output id="time">0:00 / 0:00</output><label class="volume-control">Volume <input id="reviewVolume" type="range" min="0" max="100" value="100"></label><button id="openYouTube" type="button">Open YouTube</button><button id="pauseYouTube" type="button" hidden disabled>Pause YouTube</button><button id="closeYouTube" type="button" hidden>Close YouTube</button><input id="liveSourceLink" type="url" aria-label="Source video link" placeholder="Source video link (optional)" hidden><button id="liveScoreButton" type="button" aria-expanded="false">Live score</button><button id="drawLiveTab" type="button" hidden aria-pressed="false">Draw live</button><button id="saveLiveAnnotation" type="button" hidden>Save annotation</button><button id="freezeLiveTab" type="button" hidden>Freeze &amp; Annotate</button><button id="startLivePreview" type="button" hidden>Start preview</button><button id="shareLiveTab" type="button">Share live tab</button><button id="notesSummary" type="button">Notes summary</button><button id="fullscreenReview" type="button" aria-pressed="false">Fullscreen</button>
 </div>
 <hr class="review-divider" style="border:0;border-top:1px solid #35404d;margin:16px 0">
 <div class="tools annotation-tools" role="group" aria-label="Annotations">
@@ -68,11 +68,16 @@
 <div class="tools"><a id="savedLiveSource" target="_blank" rel="noopener noreferrer" hidden>Open source video</a><form method="dialog"><button>Close</button></form></div>
 </dialog>
 <dialog id="youtubeDialog"><form id="youtubeForm"><label for="youtubeLink">YouTube video or livestream URL</label><input id="youtubeLink" type="url" required autofocus><p id="youtubeError" class="hint" role="status"></p><div class="tools"><button>Open video</button><button type="button" id="cancelYouTube">Cancel</button></div></form></dialog>
+<dialog id="notesSummaryDialog" aria-labelledby="notesSummaryTitle">
+<h2 id="notesSummaryTitle">Match notes</h2>
+<div id="notesSummaryList"></div>
+<form method="dialog"><button id="closeNotesSummary">Close</button></form>
+</dialog>
 <dialog id="noteDialog">
 <form id="noteForm">
 <label for="description" id="noteLabel">What happened?</label>
 <textarea id="description" rows="4" autofocus></textarea>
-<div class="tools"><button type="submit">Save note</button><button type="button" id="cancelNote">Close</button></div>
+<div class="tools"><button type="submit">Save note</button><button type="button" id="deleteNote" hidden>Delete note</button><button type="button" id="cancelNote">Close</button></div>
 </form>
 </dialog>
 </section>
@@ -188,7 +193,7 @@
 }
 </style>
 <script src="./override-scoring.js?v=1"></script>
-<script src="./app.js?v=pinch-1"></script>
+<script src="./app.js?v=notes-1"></script>
 <script src="./teams.js?v=1"></script>
 <script src="./competition.js?v=2"></script>
 <script src="./vision-model.js?v=1"></script>

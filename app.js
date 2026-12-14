@@ -16,6 +16,7 @@ function openNote(timestamp) {
   noteTime = timestamp;
   byId("noteLabel").textContent = "What happened at " + format(timestamp) + "?";
   description.value = notes.get(timestamp) ?? "";
+  byId("deleteNote").hidden = !notes.has(timestamp);
   noteDialog.showModal();
 }
 let url, active, drawing = false;
@@ -633,7 +634,7 @@ document.addEventListener('fullscreenchange', () => {
   setReviewExpanded(document.fullscreenElement === videoReview);
 });
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && !document.fullscreenElement && !noteDialog.open &&
+  if (event.key === 'Escape' && !document.fullscreenElement && !noteDialog.open && !byId('notesSummaryDialog').open &&
       videoReview.classList.contains('review-expanded')) setReviewExpanded(false);
 });
 play.onclick = async () => {
@@ -653,6 +654,62 @@ marks.onchange = () => {
   marks.value = '';
 };
 byId('note').onclick = () => openNote(frame());
+const notesSummaryDialog = byId('notesSummaryDialog');
+const notesSummaryList = byId('notesSummaryList');
+
+function deleteMatchNote(timestamp) {
+  if (!notes.has(timestamp) || !confirm('Delete the note at ' + format(timestamp) + '?')) return false;
+  notes.delete(timestamp);
+  updateMarks();
+  saveAnnotations();
+  return true;
+}
+
+function renderNotesSummary() {
+  notesSummaryList.replaceChildren();
+  if (!notes.size) {
+    notesSummaryList.textContent = 'No notes for this match.';
+    return;
+  }
+  for (const [timestamp, note] of [...notes].sort(([a], [b]) => a - b)) {
+    const entry = document.createElement('article');
+    const actions = document.createElement('div');
+    actions.className = 'tools';
+    const jump = document.createElement('button');
+    jump.type = 'button';
+    jump.textContent = format(timestamp);
+    jump.setAttribute('aria-label', 'Jump to ' + format(timestamp));
+    jump.onclick = () => {
+      notesSummaryDialog.close();
+      video.pause();
+      video.currentTime = timestamp;
+    };
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = 'Delete note';
+    remove.setAttribute('aria-label', 'Delete note at ' + format(timestamp));
+    remove.onclick = () => {
+      if (!deleteMatchNote(timestamp)) return;
+      renderNotesSummary();
+      byId('closeNotesSummary').focus();
+    };
+    const text = document.createElement('p');
+    text.style.whiteSpace = 'pre-wrap';
+    text.style.overflowWrap = 'anywhere';
+    text.textContent = note;
+    actions.append(jump, remove);
+    entry.append(actions, text);
+    notesSummaryList.append(entry);
+  }
+}
+
+byId('notesSummary').onclick = () => {
+  renderNotesSummary();
+  notesSummaryDialog.showModal();
+};
+byId('deleteNote').onclick = () => {
+  if (deleteMatchNote(noteTime)) noteDialog.close();
+};
 byId('cancelNote').onclick = () => noteDialog.close();
 byId('noteForm').onsubmit = event => {
   event.preventDefault();
