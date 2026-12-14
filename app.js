@@ -312,7 +312,13 @@ function renderLibrary() {
       trash.textContent = '🗑';
       trash.title = trash.ariaLabel = 'Delete ' + match.name;
       trash.onclick = () => deleteVideo(match);
-      videoRow.append(row, trash);
+      const download = document.createElement('button');
+      download.type = 'button';
+      download.className = 'remove-folder export-video';
+      download.textContent = '↓';
+      download.title = download.ariaLabel = 'Download ' + match.name;
+      download.onclick = () => exportMatchVideo(match).catch(storageError);
+      videoRow.append(row, download, trash);
       children.append(videoRow);
     }
     if (!children.childElementCount) children.textContent = 'No videos yet';
@@ -409,6 +415,28 @@ file.onchange = () => {
   file.value = '';
   if (blobs.length) importVideos(blobs, selectedFolder);
 };
+async function exportMatchVideo(match) {
+  const blob = await read('videos', 'get', match.id);
+  if (!blob) {
+    libraryStatus.textContent = 'The stored video is missing.';
+    return;
+  }
+  const extension = blob.name?.match(/\.[a-z0-9]+$/i)?.[0]
+    || ({'video/mp4': '.mp4', 'video/webm': '.webm', 'video/quicktime': '.mov'})[blob.type]
+    || '';
+  const name = match.name.trim() || 'match';
+  const filename = extension && !name.toLowerCase().endsWith(extension.toLowerCase())
+    ? name + extension : name;
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 30000);
+  libraryStatus.textContent = 'Started downloading ' + filename + '.';
+}
 function deleteVideo(match) {
   if (switching || !confirm('Delete ' + match.name + ' and its saved drawings and notes?')) return;
   return changeMatch(async () => {
