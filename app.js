@@ -325,9 +325,11 @@ function renderLibrary() {
     const heading = document.createElement('div');
     heading.className = 'folder-heading';
     heading.append(folder);
+    const folderActions = document.createElement('div');
+    folderActions.className = 'library-row-actions';
     const folderVideos = savedMatches.filter(match => match.folder === name && match.kind !== 'live-frame');
     if (folderVideos.length) {
-      heading.append(libraryExportButton('↓', 'Download videos in ' + folderLabel(name),
+      folderActions.append(libraryExportButton('↓', 'Download videos in ' + folderLabel(name),
         () => exportMatches(folderVideos, false, folderLabel(name), true)));
     }
     bindFolderDrop(heading, name);
@@ -337,8 +339,9 @@ function renderLibrary() {
       remove.textContent = '🗑';
       remove.title = remove.ariaLabel = 'Delete ' + folderLabel(name);
       remove.onclick = () => deleteFolder(name);
-      heading.append(remove);
+      folderActions.append(remove);
     }
+    if (folderActions.childElementCount) heading.append(folderActions);
     libraryTree.append(heading);
     if (!open) continue;
     const children = document.createElement('div');
@@ -368,13 +371,16 @@ function renderLibrary() {
       trash.textContent = '🗑';
       trash.title = trash.ariaLabel = 'Delete ' + match.name;
       trash.onclick = () => deleteVideo(match);
-      videoRow.append(row, libraryExportButton('↓', 'Download ' + match.name,
+      const videoActions = document.createElement('div');
+      videoActions.className = 'library-row-actions';
+      videoActions.append(libraryExportButton('↓', 'Download ' + match.name,
         () => exportMatches([match], false, match.name)));
       if (match.kind !== 'live-frame') {
-        videoRow.append(libraryExportButton('↗', 'Export match review for ' + match.name,
+        videoActions.append(libraryExportButton('↗', 'Export match review for ' + match.name,
           () => exportMatches([match], true, match.name)));
       }
-      videoRow.append(trash);
+      videoActions.append(trash);
+      videoRow.append(row, videoActions);
       children.append(videoRow);
     }
     if (!children.childElementCount) children.textContent = 'No videos yet';
