@@ -12,11 +12,11 @@
 .scout-rating-buttons button[aria-pressed="true"] { background: #b6ee78; color: #17220d; border-color: #b6ee78; font-weight: 700; }
 </style>
 <main>
-<header><nav class="tools" aria-label="RoboCoach views"><button id="reviewView" aria-pressed="true">Video Review</button><button id="scoutView" aria-pressed="false">Scouting View</button><button id="teamsView" aria-pressed="false">Teams</button><button id="compView" aria-pressed="false">Comp View</button><button id="profileView" aria-pressed="false">Profile</button></nav><label class="open" for="file">Open video</label><input id="file" type="file" accept="video/*" multiple hidden></header>
+<header><nav class="tools" aria-label="RoboCoach views"><button id="reviewView" aria-pressed="true">Video Review</button><button id="scoutView" aria-pressed="false">Scouting View</button><button id="teamsView" aria-pressed="false">Teams</button><button id="compView" aria-pressed="false">Comp View</button><button id="profileView" aria-pressed="false">Profile</button></nav></header>
 <aside class="library" aria-label="Match library">
 <div class="explorer-title"><h2>Explorer</h2><button id="newFolder" title="New folder" aria-label="New folder">＋</button></div><div class="explorer-root">⌄ &nbsp; ROBOCOACH</div>
 <div class="tools">
-
+<button id="importMatchVideo" type="button">Open video</button><input id="file" type="file" accept="video/*" multiple hidden>
 <form id="folderForm" hidden><input id="folderName" aria-label="New folder name" placeholder="New folder name" required maxlength="80"></form>
 </div>
 <nav id="libraryTree" aria-label="Saved match folders"></nav><p class="hint" id="saveFolder"></p>
@@ -193,7 +193,7 @@
 }
 </style>
 <script src="./override-scoring.js?v=1"></script>
-<script src="./app.js?v=notes-1"></script>
+<script src="./app.js?v=library-picker-1"></script>
 <script src="./teams.js?v=1"></script>
 <script src="./competition.js?v=2"></script>
 <script src="./vision-model.js?v=1"></script>

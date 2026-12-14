@@ -403,6 +403,7 @@ function importVideos(blobs, folder) {
     libraryStatus.textContent = 'Imported ' + matches.length + ' video(s) into ' + folderLabel(folder) + '.';
   });
 }
+byId('importMatchVideo').onclick = () => file.click();
 file.onchange = () => {
   const blobs = Array.from(file.files);
   file.value = '';
@@ -862,7 +863,6 @@ function showView(view) {
   byId('teams').hidden = view !== 'teams';
   byId('competition').hidden = view !== 'comp';
   document.querySelector('main').classList.toggle('scouting-active', view !== 'review');
-  document.querySelector('header .open').hidden = view !== 'review';
   for (const name of ['review', 'scout', 'teams', 'comp', 'profile']) {
     byId(name + 'View').setAttribute('aria-pressed', String(name === view));
   }
