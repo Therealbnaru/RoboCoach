@@ -29,6 +29,8 @@
   function aggregate(stacks,anchors) {
     const matched=new Map(),blocked=new Set();
     for(const group of stacks.goals) {
+      const exact = anchors.find(anchor=>anchor.goal===group.goal);
+      if (exact) { matched.set(exact,group); continue; }
       const options=anchors.map(a=>({anchor:a,distance:Math.hypot(a.x-group.goal.x,a.y-group.goal.y)}))
         .filter(o=>o.distance<Math.max(.035,o.anchor.width*.7)).sort((a,b)=>a.distance-b.distance);
       if(!options.length)continue;
@@ -106,20 +108,23 @@
     const bx=(bottom.x-top.x)/2, by=(bottom.y-top.y)/2;
     const det=ax*by-ay*bx;
     if (Math.abs(det) < .006) return null;
-    const anchors = [];
-    for (const {goal} of goals) {
+    const positions = goals.map(({goal}) => {
       const x=goal.x-center.x, y=goal.y-center.y;
       const u=(x*by-y*bx)/det, v=(ax*y-ay*x)/det;
-      const horizontal=Math.abs(u), vertical=Math.abs(v);
-      if (horizontal+vertical > 1.55) continue;
-      let area = 4;
-      if (horizontal+vertical > .35) {
-        if (Math.abs(horizontal-vertical)<.10) continue;
-        area = horizontal>vertical ? (u<0?0:1) : (v<0?2:3);
-      }
-      anchors.push({x:goal.x,y:goal.y,width:goal.width,area});
-    }
-    return {anchors,sides,center};
+      return {goal,u,v,distance:Math.abs(u)+Math.abs(v)};
+    });
+    const midfield = positions.reduce((closest, position) =>
+      position.distance < (closest?.distance ?? .35) ? position : closest, null);
+    const anchors = positions.map(position => {
+      const {goal,u,v} = position;
+      const area = position===midfield ? 4 : Math.abs(u)>=Math.abs(v)
+        ? (u<0?0:1) : (v<0?2:3);
+      return {x:goal.x,y:goal.y,width:goal.width,area,goal};
+    });
+    const toImage = (u,v) => ({x:center.x+u*ax+v*bx,y:center.y+u*ay+v*by});
+    const boundaries = [[1,1],[-1,1],[-1,-1],[1,-1]].map(([u,v]) =>
+      [toImage(u*.175,v*.175),toImage(u*.85,v*.85)]);
+    return {anchors,sides,center,boundaries};
   }
   globalThis.RoboCoachVisionScoring={aggregate,assignGoals};
 })();

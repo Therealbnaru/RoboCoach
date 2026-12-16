@@ -111,12 +111,14 @@
   const modelKey = 'robocoach-vision-onnx';
   const badge = byId('videoScoreBadge');
   let automaticToggles = false;
+  let quadrantBoundaries = [];
   let previousAutomaticAreas = new Set();
   function updateBadge() {
     badge.hidden = !scoringVideo() || !frozenLiveFrame.hidden;
   }
   function setAutomaticGoals(enabled) {
     autoAssign.checked = enabled;
+    quadrantBoundaries = [];
     if (automaticToggles) stopToggleTracking();
     automaticToggles = false;
     pendingAreas.clear();
@@ -214,7 +216,7 @@
   input.width = input.height = 960;
   const ctx = input.getContext('2d', {willReadFrequently:true});
   let model, busy = false, loading = false, generation = 0, boxes = [], stacks, lastRun = -Infinity;
-  function clear() { window.RoboCoachVision.clear(); boxes = []; stacks = undefined; pendingAreas.clear(); summary.replaceChildren(); overlay.getContext('2d').clearRect(0,0,overlay.width,overlay.height); }
+  function clear() { window.RoboCoachVision.clear(); boxes = []; stacks = undefined; quadrantBoundaries = []; pendingAreas.clear(); summary.replaceChildren(); overlay.getContext('2d').clearRect(0,0,overlay.width,overlay.height); }
   function draw() {
     const source = scoringVideo();
     overlay.hidden = !visible.checked || scorePanel.hidden || !frozenLiveFrame.hidden;
@@ -225,6 +227,18 @@
     const c = overlay.getContext('2d'); c.scale(ratio,ratio); c.lineWidth = 2;
     const scale = Math.min(w/source.videoWidth,h/source.videoHeight);
     const cw = source.videoWidth*scale, ch = source.videoHeight*scale;
+    if (matching.checked && quadrantBoundaries.length) {
+      c.save();
+      c.strokeStyle='#eef7ffb3';
+      c.setLineDash([7,5]);
+      for (const [start,end] of quadrantBoundaries) {
+        c.beginPath();
+        c.moveTo((w-cw)/2+start.x*cw,(h-ch)/2+start.y*ch);
+        c.lineTo((w-cw)/2+end.x*cw,(h-ch)/2+end.y*ch);
+        c.stroke();
+      }
+      c.restore();
+    }
     for (const b of boxes) {
       c.save(); c.translate((w-cw)/2+b.x*cw,(h-ch)/2+b.y*ch);
       if (matching.checked && b.classId === 0 && stacks?.unmatched.includes(b)) c.setLineDash([4,4]);
@@ -253,7 +267,10 @@
     for (const group of stacks.goals) {
       const row=document.createElement('p'), n=group.counts;
       row.className='hint';row.style.margin='5px 0';
-      const assigned=anchors.filter(a=>Math.hypot(a.x-group.goal.x,a.y-group.goal.y)<Math.max(.035,a.width*.7)).sort((a,b)=>Math.hypot(a.x-group.goal.x,a.y-group.goal.y)-Math.hypot(b.x-group.goal.x,b.y-group.goal.y))[0];
+      const assigned = autoAssign.checked
+        ? anchors.find(anchor=>anchor.goal===group.goal)
+        : anchors.filter(a=>Math.hypot(a.x-group.goal.x,a.y-group.goal.y)<Math.max(.035,a.width*.7))
+          .sort((a,b)=>Math.hypot(a.x-group.goal.x,a.y-group.goal.y)-Math.hypot(b.x-group.goal.x,b.y-group.goal.y))[0];
       row.textContent=group.id+(assigned?' → '+areaNames[assigned.area]:' (unassigned)')+': '+(group.pins.length
         ? n.yellow+' yellow · '+n.red+' red · '+n.blue+' blue · '+n.unknown+' unknown'
         : 'No matched halves (empty or missed/occluded)');
@@ -371,6 +388,7 @@
         const layout = RoboCoachVisionScoring.assignGoals(stacks.goals,toggleBoxes,width,height);
         layoutReady = !!layout && layout.anchors.length > 0;
         anchors = layoutReady ? layout.anchors : [];
+        quadrantBoundaries = layoutReady ? layout.boundaries : [];
         if (layoutReady) {
           layout.sides.forEach((toggle,index) => {
             const previous = trackedToggles.get(index);
