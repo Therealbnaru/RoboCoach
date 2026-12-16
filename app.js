@@ -1531,7 +1531,7 @@ function sampleToggleColor(x, y, source = liveTabVideo) {
   for (let i = 0; i < pixels.length; i += 4) {
     const [r, g, b] = [pixels[i], pixels[i + 1], pixels[i + 2]];
     if (r > 90 && r > g * 1.35 && r > b * 1.35) votes.red++;
-    else if (b > 90 && b > r * 1.35 && b > g * 1.12) votes.blue++;
+    else if (b > 90 && b > r * 1.3 && b >= g * .88) votes.blue++;
     else if (r > 100 && g > 90 && Math.abs(r - g) < 65 && Math.min(r, g) > b * 1.4) votes.neutral++;
   }
   return Object.keys(votes).find(color => votes[color] >= 49);
@@ -1541,7 +1541,7 @@ function sampleAutomaticToggle(box, face, source, pixels) {
   const alongU=box.width*width>=box.height*height;
   const votes={red:0,blue:0,neutral:0};
   for(const offset of [-.28,-.14,0,.14,.28]) {
-    for(const depth of [1.05,1.55]) {
+    for(const depth of [.2,.4,.65]) {
       const point=toggleFacePoint(box,{u:alongU?offset:face.u*depth,v:alongU?face.v*depth:offset},width,height);
       if(point.x<0||point.x>1||point.y<0||point.y>1)continue;
       const color=sampleToggleColor(point.x,point.y,pixels);
