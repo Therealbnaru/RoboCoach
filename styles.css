@@ -156,6 +156,8 @@ header{grid-column:2;grid-row:1;margin:0;padding:12px 22px;border-bottom:1px sol
 #videoReview.review-expanded .score-midfield .score-counters{grid-template-columns:repeat(2,minmax(0,1fr))}
 #videoReview.review-expanded .score-midfield .score-counter:first-child{grid-column:1/-1}
 #videoReview:is(.live-tab-active,.youtube-active) #analyzeVideo{display:none}
+.video-score-badge{position:absolute;right:12px;top:12px;z-index:5;padding:7px 10px;border:1px solid #576879;border-radius:7px;background:#121820eb;color:#f1f5fa;font-size:13px;font-weight:650;pointer-events:none;font-variant-numeric:tabular-nums}
+.video-score-badge[hidden],#videoReview.youtube-active .video-score-badge{display:none}
 #videoReview.review-expanded .playback-tools :is(#openYouTube,#shareLiveTab,#liveSourceLink){display:none}
 @media(max-width:800px){
  #videoReview.review-expanded .playback-tools{left:6px;right:6px;bottom:6px;gap:5px;padding:6px}
