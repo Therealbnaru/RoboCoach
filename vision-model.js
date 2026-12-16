@@ -111,6 +111,7 @@
   const modelKey = 'robocoach-vision-onnx';
   const badge = byId('videoScoreBadge');
   let automaticToggles = false;
+  let previousAutomaticAreas = new Set();
   function updateBadge() {
     badge.hidden = !scoringVideo() || !frozenLiveFrame.hidden;
   }
@@ -119,6 +120,7 @@
     if (automaticToggles) stopToggleTracking();
     automaticToggles = false;
     pendingAreas.clear();
+    previousAutomaticAreas.clear();
   }
   autoAssign.onchange = () => {
     setAutomaticGoals(autoAssign.checked);
@@ -146,6 +148,13 @@
   function useCounts(live=false) {
     if(!stacks||!anchors.length){visionStatus.textContent='Assign goal bases first.';return;}
     const result=RoboCoachVisionScoring.aggregate(stacks,anchors),accepted=new Map();
+    if (autoAssign.checked) {
+      const visibleAreas = new Set(anchors.map(anchor=>anchor.area));
+      for (const area of previousAutomaticAreas) {
+        if (!visibleAreas.has(area)) result.held.push(area);
+      }
+      for (const area of visibleAreas) previousAutomaticAreas.add(area);
+    }
     for(const [area,counts] of result.areas) {
       const key=JSON.stringify(counts),previous=pendingAreas.get(area);
       const readings=previous?.key===key?previous.readings+1:1;
@@ -154,8 +163,11 @@
     }
     for(const area of result.held)pendingAreas.delete(area);
     if(accepted.size){undoCounts=window.RoboCoachLiveScore.apply(accepted);undo.disabled=false;}
-    visionStatus.textContent=anchors.length+' goals assigned · '+accepted.size+' areas updated · '+result.held.length+
-      ' areas held (missing, empty, ambiguous or unknown color). Unassigned areas stay manual.'+(live?' Live updates need two matching readings.':'');
+    const held = result.held.map(area=>areaNames[area]);
+    const waiting = [...result.areas.keys()].filter(area=>!accepted.has(area)).map(area=>areaNames[area]);
+    visionStatus.textContent = anchors.length+' goals assigned. '+accepted.size+' areas updated.'
+      +(held.length?' Previous counts kept for '+held.join(', ')+' (missing, empty, ambiguous or unclear stacks).':'')
+      +(waiting.length?' Waiting for a second matching reading in '+waiting.join(', ')+'.':'');
   }
   apply.onclick=()=>useCounts(false);
   automatic.onchange=()=>{pendingAreas.clear();visionStatus.textContent=automatic.checked?'Live count updates enabled; waiting for stable assigned stacks.':'Live updates paused. Counts can be edited manually.';};
@@ -358,19 +370,24 @@
       if (autoAssign.checked && active.kind==='combined') {
         const layout = RoboCoachVisionScoring.assignGoals(stacks.goals,toggleBoxes,width,height);
         layoutReady = !!layout && layout.anchors.length > 0;
-        if (layoutReady && !anchors.length) anchors = layout.anchors;
-        if (layoutReady && !trackedToggles.size) {
+        anchors = layoutReady ? layout.anchors : [];
+        if (layoutReady) {
           layout.sides.forEach((toggle,index) => {
+            const previous = trackedToggles.get(index);
+            if (previous && !previous.automatic) return;
+            const sameToggle = previous && Math.hypot(previous.x-toggle.x,previous.y-toggle.y)<.055;
             const direction = toggleFaceOffset(toggle,layout.center,width,height);
             const face = toggle.width*width>=toggle.height*height
               ? {u:0,v:Math.sign(direction.v)*.22} : {u:Math.sign(direction.u)*.22,v:0};
-            trackedToggles.set(index,{...toggle,face,automatic:true});
+            trackedToggles.set(index,{...toggle,face,automatic:true,
+              pendingColor:sameToggle?previous.pendingColor:undefined,
+              pendingCount:sameToggle?previous.pendingCount:0});
           });
           automaticToggles = true;
         }
         if (!layoutReady) {
           pendingAreas.clear();
-          visionStatus.textContent = 'Auto-assign needs four visible wall toggles and at least one detected goal.';
+          visionStatus.textContent = 'Previous counts kept. Auto-assign needs four visible wall toggles and at least one detected goal.';
         }
       }
       window.RoboCoachVision.publish(toggleBoxes);
