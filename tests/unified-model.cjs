@@ -50,3 +50,14 @@ const extra={x:.5,y:.5,confidence:.99};
 assert.equal(sandbox.visibleToggles([...real,extra]).length,4);
 assert.deepEqual(Array.from(sandbox.visibleToggles([...real,extra],wallPoints)),real);
 assert.equal(sandbox.visibleToggles([...real.slice(1),extra],wallPoints).length,3);
+
+const stack = (x,y,classId=0,color='blue')=>({x,y,width:.035,height:.05,angle:0,classId,color,confidence:.9});
+const base={...stack(.45,.73,1),width:.075,height:.09};
+const bottom=stack(.455,.66),middle=stack(.466,.595),top=stack(.477,.53);
+const loose=stack(.444,.835);
+const distant=stack(.45,.33);
+const clustered=sandbox.RoboCoachStacks.match([distant,top,middle,base,loose,bottom],1000,700);
+assert.deepEqual(Array.from(clustered.goals[0].pins),[bottom,middle,top]);
+assert.equal(clustered.goals[0].counts.blue,3);
+assert(clustered.unmatched.includes(loose));
+assert(clustered.unmatched.includes(distant));
