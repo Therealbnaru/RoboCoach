@@ -356,7 +356,7 @@
       stacks=RoboCoachStacks.match(boxes.filter(b=>b.classId!==2),width,height);
       let layoutReady = true;
       if (autoAssign.checked && active.kind==='combined') {
-        const layout = RoboCoachVisionScoring.assignGoals(stacks.goals,toggleBoxes);
+        const layout = RoboCoachVisionScoring.assignGoals(stacks.goals,toggleBoxes,width,height);
         layoutReady = !!layout && layout.anchors.length > 0;
         if (layoutReady && !anchors.length) anchors = layout.anchors;
         if (layoutReady && !trackedToggles.size) {
@@ -364,7 +364,7 @@
             const direction = toggleFaceOffset(toggle,layout.center,width,height);
             const face = toggle.width*width>=toggle.height*height
               ? {u:0,v:Math.sign(direction.v)*.22} : {u:Math.sign(direction.u)*.22,v:0};
-            trackedToggles.set(index,{...toggle,face});
+            trackedToggles.set(index,{...toggle,face,automatic:true});
           });
           automaticToggles = true;
         }
