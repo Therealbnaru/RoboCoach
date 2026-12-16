@@ -32,3 +32,7 @@ assert.equal(assign(layoutGoals, layoutToggles.slice(1)), null);
 const distractor = {x:.53,y:.54,width:.06,height:.02,angle:0,confidence:.45};
 const walls = layoutToggles.map((t,i)=>({...t,width:.18,height:.02,angle:i<2?Math.PI/2:0,confidence:.9}));
 assert.deepEqual(Array.from(assign(layoutGoals,[...walls,distractor]).sides), walls);
+
+const locked = assign(layoutGoals,walls);
+assert.deepEqual(Array.from(assign(layoutGoals,[],1,1,locked.sides).anchors,a=>a.area),
+  Array.from(locked.anchors,a=>a.area));

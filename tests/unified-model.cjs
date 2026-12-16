@@ -8,7 +8,7 @@ const context={setLineDash(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},ar
 function basic(){return {hidden:false,style:{},value:'0',checked:false,replaceChildren(){},append(){},addEventListener(){}}}
 function element(type){const e={...basic(),getContext:()=>context,setAttribute(){},after(){},querySelectorAll(){return this.inputs},querySelector(q){return this.items[q]},set innerHTML(value){
  this.inputs=[{files:[],click(){modelPickerOpened=true;}},{checked:true},{value:'.25'},{checked:true}];this.items={};
- for(const q of ['.stack-summary','button','[role="status"]','.vision-area','.vision-auto-assign','.vision-pick','.vision-auto','.vision-apply','.vision-undo','.vision-status','.vision-clear'])this.items[q]=basic();
+ for(const q of ['.stack-summary','button','[role="status"]','.vision-area','.vision-auto-assign','.vision-recalibrate','.vision-pick','.vision-auto','.vision-apply','.vision-undo','.vision-status','.vision-clear'])this.items[q]=basic();
  controls=this;
  }};return e;}
 const source={videoWidth:1920,videoHeight:1080,clientWidth:960,clientHeight:540,readyState:2,currentTime:1,paused:true,pause(){this.paused=true;},addEventListener(){},classList:{remove(){}}};

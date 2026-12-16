@@ -90,6 +90,7 @@
     <p class="hint">Assign each real goal base to a scoring area. Assign both goals in a quadrant. Reassign after camera movement. Only assigned stacks with known colors update counts; missing/empty detections keep previous counts.</p>
     <label>Scoring area <select class="vision-area"><option value="0">Left Toggle area</option><option value="1">Right Toggle area</option><option value="2">Top Toggle area</option><option value="3">Bottom Toggle area</option><option value="4">Midfield</option></select></label>
     <button type="button" class="vision-pick">Assign goal on video</button>
+    <button type="button" class="vision-recalibrate">Recalibrate quadrants</button>
     <button type="button" class="vision-clear">Clear assignments</button>
     <label class="toggle-dev"><input type="checkbox" class="vision-auto"> Update scoring counts live</label>
     <button type="button" class="vision-apply">Apply counts once</button>
@@ -112,6 +113,8 @@
   const badge = byId('videoScoreBadge');
   let automaticToggles = false;
   let quadrantBoundaries = [];
+  let lockedLayout, candidateLayout;
+  let fixedGoals = [];
   let previousAutomaticAreas = new Set();
   function updateBadge() {
     badge.hidden = !scoringVideo() || !frozenLiveFrame.hidden;
@@ -119,6 +122,8 @@
   function setAutomaticGoals(enabled) {
     autoAssign.checked = enabled;
     quadrantBoundaries = [];
+    lockedLayout = candidateLayout = undefined;
+    fixedGoals = [];
     if (automaticToggles) stopToggleTracking();
     automaticToggles = false;
     pendingAreas.clear();
@@ -132,6 +137,14 @@
       lastRun = -Infinity;
       check();
     }
+  };
+  controls.querySelector('.vision-recalibrate').onclick = () => {
+    anchors = [];
+    setAutomaticGoals(true);
+    automatic.checked = true;
+    visionStatus.textContent = 'Finding a stable field layout.';
+    lastRun = -Infinity;
+    check();
   };
   function pauseAutomatic(message) {
     automatic.checked=false;pendingAreas.clear();if(message)visionStatus.textContent=message;
@@ -385,10 +398,29 @@
       stacks=RoboCoachStacks.match(boxes.filter(b=>b.classId!==2),width,height);
       let layoutReady = true;
       if (autoAssign.checked && active.kind==='combined') {
-        const layout = RoboCoachVisionScoring.assignGoals(stacks.goals,toggleBoxes,width,height);
-        layoutReady = !!layout && layout.anchors.length > 0;
-        anchors = layoutReady ? layout.anchors : [];
-        quadrantBoundaries = layoutReady ? layout.boundaries : [];
+        let layout = RoboCoachVisionScoring.assignGoals(stacks.goals,toggleBoxes,width,height,lockedLayout?.sides);
+        if (!lockedLayout) {
+          const stable = layout && candidateLayout && layout.sides.every((side,index) =>
+            Math.hypot(side.x-candidateLayout.sides[index].x,side.y-candidateLayout.sides[index].y)<.045);
+          candidateLayout = layout;
+          if (stable) lockedLayout = layout;
+        }
+        layoutReady = !!lockedLayout && !!layout && layout.anchors.length > 0;
+        anchors = [];
+        if (layoutReady) {
+          const claimed = new Set();
+          for (const anchor of layout.anchors) {
+            const match = fixedGoals.filter(goal=>!claimed.has(goal))
+              .map(goal=>({goal,distance:Math.hypot(goal.x-anchor.x,goal.y-anchor.y)}))
+              .sort((a,b)=>a.distance-b.distance)[0];
+            const nearby = match && match.distance<Math.max(.025,anchor.width*.55);
+            const fixed = nearby ? match.goal : {x:anchor.x,y:anchor.y,area:anchor.area};
+            if (!nearby) fixedGoals.push(fixed);
+            claimed.add(fixed);
+            anchors.push({...anchor,area:fixed.area});
+          }
+        }
+        quadrantBoundaries = lockedLayout?.boundaries ?? [];
         if (layoutReady) {
           layout.sides.forEach((toggle,index) => {
             const previous = trackedToggles.get(index);
@@ -405,7 +437,7 @@
         }
         if (!layoutReady) {
           pendingAreas.clear();
-          visionStatus.textContent = 'Previous counts kept. Auto-assign needs four visible wall toggles and at least one detected goal.';
+          visionStatus.textContent = 'Previous counts kept. Hold a clear field view briefly to lock the quadrant layout.';
         }
       }
       window.RoboCoachVision.publish(toggleBoxes);

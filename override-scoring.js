@@ -99,8 +99,8 @@
     assign(0,[],0);
     return best;
   }
-  function assignGoals(goals, toggles, width=1, height=1) {
-    const sides=selectFieldToggles(goals,toggles,width,height);
+  function assignGoals(goals, toggles, width=1, height=1, fixedSides) {
+    const sides=fixedSides ?? selectFieldToggles(goals,toggles,width,height);
     if (!sides) return null;
     const [left,right,top,bottom] = sides;
     const center = {x:(left.x+right.x+top.x+bottom.x)/4, y:(left.y+right.y+top.y+bottom.y)/4};
