@@ -1536,6 +1536,21 @@ function sampleToggleColor(x, y, source = liveTabVideo) {
   }
   return Object.keys(votes).find(color => votes[color] >= 49);
 }
+function sampleAutomaticToggle(box, face, source, pixels) {
+  const width=source.videoWidth,height=source.videoHeight;
+  const alongU=box.width*width>=box.height*height;
+  const votes={red:0,blue:0,neutral:0};
+  for(const offset of [-.28,-.14,0,.14,.28]) {
+    for(const depth of [1.05,1.55]) {
+      const point=toggleFacePoint(box,{u:alongU?offset:face.u*depth,v:alongU?face.v*depth:offset},width,height);
+      if(point.x<0||point.x>1||point.y<0||point.y>1)continue;
+      const color=sampleToggleColor(point.x,point.y,pixels);
+      if(color)votes[color]++;
+    }
+  }
+  const ranked=Object.entries(votes).sort((a,b)=>b[1]-a[1]);
+  return ranked[0][1]>=4 && ranked[0][1]-ranked[1][1]>=2 ? ranked[0][0] : undefined;
+}
 let toggleModel;
 let modelBusy = false;
 const debugOverlay = byId('toggleDebugOverlay');
@@ -1725,7 +1740,8 @@ async function checkToggleFrame(freshUnified = false) {
         const sample = point && (model
           ? anchor.face && toggleFacePoint(point, anchor.face, source.videoWidth, source.videoHeight)
           : point);
-        const color = sample && sample.x >= 0 && sample.x <= 1 && sample.y >= 0 && sample.y <= 1
+        const color = anchor.automatic && point ? sampleAutomaticToggle(point, anchor.face, source, modelFrame)
+          : sample && sample.x >= 0 && sample.x <= 1 && sample.y >= 0 && sample.y <= 1
           ? sampleToggleColor(sample.x, sample.y, model ? modelFrame : source) : undefined;
         const overlay = debugDetections.find(d => d.side === index);
         if (overlay) { overlay.sample = sample; overlay.color = color; }
