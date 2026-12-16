@@ -6,7 +6,7 @@ RoboCoach is a browser app for VEX V5 robotics teams to review matches, scout te
 
 The long-term goal is an AI coach that connects video evidence, score swings, autonomous performance, and scouting information to explain **how a match unfolded, why a team may have lost, and what to practice or change next**.
 
-This is an active prototype. Video review, scouting, route planning, manual score calculation, experimental Toggle tracking, and pins-and-goals detection previews are implemented. Full automatic match scoring and the coaching chatbot are planned.
+This is an active prototype. Video review, scouting, route planning, manual score calculation, experimental Toggle tracking, and four-class video-frame detection are implemented. Full automatic match scoring and the coaching chatbot are planned.
 
 ## What you can use today
 
@@ -14,6 +14,7 @@ This is an active prototype. Video review, scouting, route planning, manual scor
 
 - Import local match videos into an Explorer-style library with folders, renaming, and deletion.
 - Play, pause, seek, adjust volume, and enter fullscreen.
+- Click **Analyze** on an uploaded video to pause and inspect detections on the current frame.
 - Draw on paused frames using a pen, colors, and eraser; undo strokes with Ctrl+Z.
 - Add timestamped notes and revisit annotated moments through timeline markers.
 - Open YouTube videos or livestreams for embedded playback.
@@ -52,7 +53,7 @@ The **Live score** panel works alongside uploaded-video playback and shared-tab 
 
 Detection/color checks run about once per second when active; actual speed depends on the device. The interface keeps the previous state when a reading is unclear.
 
-The **Vision model — one ONNX file** loader accepts a combined three-class raw OBB export (class 0 Toggle, 1 PIN, 2 Goals), or an older Toggle-only / pins-and-goals model individually. It draws blue pin-half boxes and green goal boxes without text labels, reports detection counts, and provides a confidence slider (default 0.25). It works with uploaded videos and shared-tab feeds. Combined-model results feed Toggle tracking and stack scoring from one inference pass. Preview inference runs about once per second when the scoring panel is open, subject to device speed.
+Click **Analyze** in the playback controls and choose a compatible ONNX file when prompted. The **Vision model — one ONNX file** loader supports a four-class raw OBB export with class order **Toggle, PIN, Goals, Matchloader**. Pins appear in blue, goals in green, and matchloaders in purple. The panel reports detection counts and provides a confidence slider (default 0.25). Earlier three-class, Toggle-only, and pins-and-goals exports also work. It works with uploaded videos and shared-tab feeds. Combined-model results feed Toggle tracking and stack scoring from one inference pass. Preview inference runs about once per second when the scoring panel is open, subject to device speed.
 
 **Live scoring modes:** Choose Match play or Skills. Skills uses a single total and explicit field-quadrant colors; Match play supports projected final or autonomous-period evaluation. Assigned goal stacks can replace scoring-area counts once or after two matching live readings, with manual correction and undo. See [live scoring setup and rules](./docs/LIVE_SCORING.md).
 
@@ -71,6 +72,10 @@ The **Vision model — one ONNX file** loader accepts a combined three-class raw
 This is a validation-frame preview from the early pins/cups experiment, not proof of complete scoring or independent-video accuracy. See the training guide for footage attribution and evaluation details.
 
 ## Computer vision work completed
+
+### Latest four-class model
+
+The latest model continued from the previous RoboCoach checkpoint for **50 additional epochs** at 960 × 960 using **70 reviewed Label Studio frames** and **2,025 boxes** after duplicate removal. It reached **98.9% mAP50 on the training frames**. Evaluation on a separate labeled recording is pending. The training guide records the [ONNX format and training details](./docs/TRAINING.md#four-class-robocoach-master-model).
 
 ### Dataset and training workflow
 
