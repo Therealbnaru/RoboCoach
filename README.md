@@ -67,9 +67,9 @@ Click **Analyze** in the playback controls and choose a compatible ONNX file whe
 - [Original development notebook, cleaned of outputs](./notebooks/YOLO_OVERRIDE_DETECTION.ipynb)
 - [Toggle training results](./experiments/toggle/results.csv) and [pins/cups training results](./experiments/pins/results.csv)
 
-![Early five-class detection preview at confidence 0.25](./experiments/pins/preview-025.jpg)
+![Four-class RoboCoach detections on a Highlander Summit match frame](https://raw.githubusercontent.com/Therealbnaru/RoboCoach/db9c22f95f037112835a106b0fe3454e63f63b32/experiments/master-model-preview.jpg)
 
-This is a validation-frame preview from the early pins/cups experiment, not proof of complete scoring or independent-video accuracy. See the training guide for footage attribution and evaluation details.
+Current model predictions on a reviewed Highlander Summit training frame. Toggles are lime, pin halves blue, goals green, and matchloaders purple.
 
 ## Computer vision work completed
 
