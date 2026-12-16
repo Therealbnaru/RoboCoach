@@ -8,7 +8,7 @@ const context={setLineDash(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},ar
 function basic(){return {hidden:false,style:{},value:'0',checked:false,replaceChildren(){},append(){},addEventListener(){}}}
 function element(type){const e={...basic(),getContext:()=>context,setAttribute(){},after(){},querySelectorAll(){return this.inputs},querySelector(q){return this.items[q]},set innerHTML(value){
  this.inputs=[{files:[],click(){modelPickerOpened=true;}},{checked:true},{value:'.25'},{checked:true}];this.items={};
- for(const q of ['.stack-summary','button','[role="status"]','.vision-area','.vision-pick','.vision-auto','.vision-apply','.vision-undo','.vision-status','.vision-clear'])this.items[q]=basic();
+ for(const q of ['.stack-summary','button','[role="status"]','.vision-area','.vision-auto-assign','.vision-pick','.vision-auto','.vision-apply','.vision-undo','.vision-status','.vision-clear'])this.items[q]=basic();
  controls=this;
  }};return e;}
 const source={videoWidth:1920,videoHeight:1080,clientWidth:960,clientHeight:540,readyState:2,currentTime:1,paused:true,pause(){this.paused=true;},addEventListener(){},classList:{remove(){}}};
@@ -19,7 +19,7 @@ let expectedSize=960;
 const session={inputNames:['images'],outputNames:['output'],run:async(feed)=>{runCount++;if(feed.images.dims[2]!==expectedSize)throw Error('Wrong input size');return {output:{dims,data:values,dispose(){}}}},release:async()=>{}};
 const runtime={env:{wasm:{}},Tensor:class{constructor(type,data,dims){this.dims=dims}dispose(){}},InferenceSession:{create:async()=>session}};
 const sandbox={console,Float32Array,Uint8Array,Math,Number,Object,String,performance:{now:()=>10000},window:{devicePixelRatio:1,RoboCoachVision:{clear(){},loaded(v){kind=v},publish(v){published=v},unload(){unloaded=true}},RoboCoachLiveScore:{}},document:{hidden:false,createElement:element,addEventListener(){}},byId:id=>id==='analyzeVideo'?analyze:({parentElement:{append(){}},after(){},addEventListener(){}}),videoReview:{classList:{contains(){return false;}}},scorePanel:{hidden:false,addEventListener(){}},
- scoringVideo:()=>source,frozenLiveFrame:{hidden:true},video:source,liveTabVideo:source,modelFrame:element('canvas'),setPen(){},toggleFaceOffset(){},
+ read:async()=>undefined,write:async()=>{},stopToggleTracking(){},trackedToggles:new Map(),scoringVideo:()=>source,frozenLiveFrame:{hidden:true},video:source,liveTabVideo:source,modelFrame:element('canvas'),setPen(){},toggleFaceOffset(){},
  loadToggleRuntime:async()=>runtime,runtimeBase:'test',ResizeObserver:class{observe(){}},MutationObserver:class{observe(){}},setInterval:f=>{interval=f},setTimeout};
 vm.createContext(sandbox);vm.runInContext(fs.readFileSync(require('path').join(__dirname,'../override-scoring.js'),'utf8'),sandbox);vm.runInContext(nms+fs.readFileSync(require('path').join(__dirname,'../vision-model.js'),'utf8'),sandbox);
 async function load(){controls.inputs[0].files=[{name:'best.onnx',arrayBuffer:async()=>new ArrayBuffer(1)}];await controls.inputs[0].onchange();await new Promise(r=>setImmediate(r));}
