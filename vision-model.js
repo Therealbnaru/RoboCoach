@@ -114,6 +114,8 @@
   let automaticToggles = false;
   let lockedLayout, candidateLayout;
   let fixedGoals = [];
+  let missingLayoutReads = 0;
+  const observedGoals = new Map();
   let previousAutomaticAreas = new Set();
   function updateBadge() {
     badge.hidden = !scoringVideo() || !frozenLiveFrame.hidden;
@@ -122,6 +124,8 @@
     autoAssign.checked = enabled;
     lockedLayout = candidateLayout = undefined;
     fixedGoals = [];
+    missingLayoutReads = 0;
+    observedGoals.clear();
     if (automaticToggles) stopToggleTracking();
     automaticToggles = false;
     pendingAreas.clear();
@@ -160,7 +164,7 @@
   };
   function useCounts(live=false) {
     if(!stacks||!anchors.length){visionStatus.textContent='Assign goal bases first.';return;}
-    const result=RoboCoachVisionScoring.aggregate(stacks,anchors),accepted=new Map();
+    const result=RoboCoachVisionScoring.aggregate(stacks,anchors,autoAssign.checked?observedGoals:undefined),accepted=new Map();
     if (autoAssign.checked) {
       const visibleAreas = new Set(anchors.map(anchor=>anchor.area));
       for (const area of previousAutomaticAreas) {
@@ -388,18 +392,37 @@
         if (!lockedLayout) {
           const stable = layout && candidateLayout && layout.sides.every((side,index) =>
             Math.hypot(side.x-candidateLayout.sides[index].x,side.y-candidateLayout.sides[index].y)<.045);
-          candidateLayout = layout;
+          if (layout) candidateLayout = layout;
           if (stable) lockedLayout = layout;
         }
+        if (lockedLayout && fixedGoals.length && stacks.goals.length >= 2 &&
+            !layout?.anchors.some(anchor=>anchor.fixed)) {
+          missingLayoutReads++;
+          if (missingLayoutReads >= 2) {
+            fixedGoals = [];
+            observedGoals.clear();
+            pendingAreas.clear();
+            layout = RoboCoachVisionScoring.assignGoals(stacks.goals,toggleBoxes,width,height,lockedLayout.sides);
+            missingLayoutReads = 0;
+          }
+        } else {
+          missingLayoutReads = 0;
+        }
         layoutReady = !!lockedLayout && !!layout && layout.anchors.length > 0;
-        anchors = layoutReady ? layout.anchors : [];
+        anchors = layout?.anchors ?? [];
         if (layoutReady) {
           const visible = new Set(anchors.map(anchor=>anchor.fixed));
           const missing = fixedGoals.filter(fixed=>!visible.has(fixed));
           for (const anchor of anchors) {
-            if (!anchor.fixed) fixedGoals.push({x:anchor.x,y:anchor.y,area:anchor.area});
+            if (anchor.fixed) {
+              anchor.fixed.x = anchor.fixed.x*.65+anchor.x*.35;
+              anchor.fixed.y = anchor.fixed.y*.65+anchor.y*.35;
+            } else {
+              anchor.fixed = {x:anchor.x,y:anchor.y,area:anchor.area};
+              fixedGoals.push(anchor.fixed);
+            }
           }
-          anchors.push(...missing.map(fixed=>({...fixed,missing:true})));
+          anchors.push(...missing.map(fixed=>({...fixed,fixed,missing:true})));
         }
         if (layoutReady) {
           layout.sides.forEach((toggle,index) => {

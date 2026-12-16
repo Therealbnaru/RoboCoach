@@ -45,3 +45,13 @@ for (let area=0;area<4;area++) assert(paired.anchors.filter(anchor=>anchor.area=
 const saved = paired.anchors.map(({x,y,area})=>({x,y,area}));
 const reordered = assign([...crowded].reverse(),[],1,1,paired.sides,saved);
 for (const anchor of reordered.anchors) assert.equal(anchor.fixed?.area,anchor.area);
+
+const stableA={x:.2,y:.3,area:0},stableB={x:.3,y:.3,area:0};
+const observed=new Map();
+const readable={goal:{x:.2,y:.3},pins:[{},{}],counts:{red:0,blue:3,yellow:2,unknown:0}};
+const hidden={x:.3,y:.3,area:0,fixed:stableB,missing:true};
+const liveAnchors=[{...stableA,goal:readable.goal,fixed:stableA},hidden];
+assert.equal(aggregate({goals:[readable]},liveAnchors,observed).areas.get(0).blue,3);
+const readableB={goal:{x:.3,y:.3},pins:[{}],counts:{red:0,blue:2,yellow:1,unknown:0}};
+const missingA={...stableA,fixed:stableA,missing:true};
+assert.equal(aggregate({goals:[readableB]},[missingA,{...stableB,goal:readableB.goal,fixed:stableB}],observed).areas.get(0).blue,5);

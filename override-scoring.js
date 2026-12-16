@@ -26,7 +26,7 @@
     return score;
   }
   globalThis.OverrideScoring={calculate};
-  function aggregate(stacks,anchors) {
+  function aggregate(stacks,anchors,observed) {
     const matched=new Map(),blocked=new Set();
     for(const group of stacks.goals) {
       const exact = anchors.find(anchor=>anchor.goal===group.goal);
@@ -42,9 +42,27 @@
     const areas=new Map(),held=[];
     for(const index of new Set(anchors.map(a=>a.area))) {
       const selected=anchors.filter(a=>a.area===index),groups=selected.map(a=>matched.get(a));
-      if(blocked.has(index)||groups.some(g=>!g||!g.pins.length||g.counts.unknown>0)) {held.push(index);continue;}
+      if (blocked.has(index)) {held.push(index);continue;}
       const totals={red:0,blue:0,yellow:0};
-      for(const g of groups)for(const color of Object.keys(totals))totals[color]+=g.counts[color];
+      const colors=Object.keys(totals);
+      if (!observed) {
+        if (groups.some(g=>!g||!g.pins.length||g.counts.unknown>0)) {held.push(index);continue;}
+        for (const g of groups) for (const color of colors) totals[color]+=g.counts[color];
+      } else {
+        let available=0;
+        selected.forEach((anchor,offset)=>{
+          const group=groups[offset], key=anchor.fixed;
+          const previous=key && observed.get(key);
+          const known=group && colors.some(color=>group.counts[color]>0);
+          const readable=known && (!group.counts.unknown || !previous);
+          const counts=readable ? group.counts : previous;
+          if (!counts) return;
+          if (readable && key && !group.counts.unknown) observed.set(key,counts);
+          for (const color of colors) totals[color]+=counts[color];
+          available++;
+        });
+        if (!available) {held.push(index);continue;}
+      }
       areas.set(index,totals);
     }
     return {areas,held};
@@ -121,7 +139,7 @@
     for (const fixed of fixedGoals) counts[fixed.area]++;
     const existingPairs = goals.flatMap(({goal}) => fixedGoals.map(fixed =>
       ({goal,fixed,distance:Math.hypot(goal.x-fixed.x,goal.y-fixed.y)})))
-      .filter(({goal,distance})=>distance<Math.max(.025,goal.width*.55))
+      .filter(({goal,distance})=>distance<Math.max(.055,goal.width*.85))
       .sort((a,b)=>a.distance-b.distance);
     const claimed = new Set();
     for (const {goal,fixed} of existingPairs) {
