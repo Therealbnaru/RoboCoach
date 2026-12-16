@@ -1,4 +1,4 @@
-// V5RC Override v2.1: SC3-SC7 and RSC3. Counts must be verified visible, placed halves.
+// V5RC Override v2.2: SC3-SC7 and RSC3. Counts must be verified visible, placed halves.
 (() => {
   function calculate(areas, {mode='match',phase='match',auton=''}={}) {
     const score={red:0,blue:0,skills:0};
@@ -31,6 +31,7 @@
     for(const group of stacks.goals) {
       const exact = anchors.find(anchor=>anchor.goal===group.goal);
       if (exact) { matched.set(exact,group); continue; }
+      if (observed && anchors.some(anchor=>anchor.fixed || anchor.goal)) continue;
       const options=anchors.filter(a=>!a.missing).map(a=>({anchor:a,distance:Math.hypot(a.x-group.goal.x,a.y-group.goal.y)}))
         .filter(o=>o.distance<Math.max(.035,o.anchor.width*.7)).sort((a,b)=>a.distance-b.distance);
       if(!options.length)continue;
@@ -149,14 +150,28 @@
       claimed.add(fixed);
     }
     if (midfield && !assigned.has(midfield.goal) && !counts[4]) assigned.set(midfield.goal,4);
-    const pairs = goals.flatMap(({goal}) => sides.map((toggle,area)=>({goal,area,
-      distance:Math.hypot((goal.x-toggle.x)*width,(goal.y-toggle.y)*height)})));
-    pairs.sort((a,b)=>a.distance-b.distance);
-    for (const {goal,area} of pairs) {
-      if (assigned.has(goal) || counts[area]>=2) continue;
-      assigned.set(goal,area);
-      counts[area]++;
+    const slots = [0,1,2,3].flatMap(area=>Array(Math.max(0,2-counts[area])).fill(area));
+    let plans = new Map([[0,{cost:0,pairs:[]}]]);
+    for (const {goal} of goals) {
+      if (assigned.has(goal)) continue;
+      const next = new Map(plans);
+      for (const [mask,plan] of plans) {
+        slots.forEach((area,slot)=>{
+          const bit=1<<slot;
+          if (mask&bit) return;
+          const toggle=sides[area];
+          const cost=plan.cost+Math.hypot((goal.x-toggle.x)*width,(goal.y-toggle.y)*height);
+          const used=mask|bit;
+          if (cost<(next.get(used)?.cost??Infinity)) {
+            next.set(used,{cost,pairs:[...plan.pairs,[goal,area]]});
+          }
+        });
+      }
+      plans=next;
     }
+    const best=[...plans.values()].reduce((a,b)=>
+      b.pairs.length>a.pairs.length || (b.pairs.length===a.pairs.length && b.cost<a.cost)?b:a);
+    for (const [goal,area] of best.pairs) assigned.set(goal,area);
     const anchors = goals.filter(({goal})=>assigned.has(goal)).map(({goal}) =>
       ({x:goal.x,y:goal.y,width:goal.width,area:assigned.get(goal),goal,fixed:tracked.get(goal)}));
     return {anchors,sides,center};
