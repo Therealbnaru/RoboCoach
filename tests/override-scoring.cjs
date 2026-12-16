@@ -55,3 +55,6 @@ assert.equal(aggregate({goals:[readable]},liveAnchors,observed).areas.get(0).blu
 const readableB={goal:{x:.3,y:.3},pins:[{}],counts:{red:0,blue:2,yellow:1,unknown:0}};
 const missingA={...stableA,fixed:stableA,missing:true};
 assert.equal(aggregate({goals:[readableB]},[missingA,{...stableB,goal:readableB.goal,fixed:stableB}],observed).areas.get(0).blue,5);
+
+const falseGoal={goal:{x:.201,y:.303},pins:[{}],counts:{red:0,blue:30,yellow:0,unknown:0}};
+assert.equal(aggregate({goals:[falseGoal,readable]},liveAnchors,observed).areas.get(0).blue,5);

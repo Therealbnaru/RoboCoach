@@ -92,7 +92,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 .scout-rating-buttons button[aria-pressed="true"] { background: #b6ee78; color: #17220d; border-color: #b6ee78; font-weight: 700; }
 </style>
 <main>
-<header><span class="app-brand">RoboCoach</span><nav class="tools" aria-label="RoboCoach views"><button id="reviewView" aria-pressed="true">Video Review</button><button id="scoutView" aria-pressed="false">Scouting</button><button id="teamsView" aria-pressed="false">Teams</button><button id="compView" aria-pressed="false">Comp View</button><button id="profileView" aria-pressed="false">Profile</button></nav><span id="appVersion" class="app-version" aria-label="RoboCoach version 2026.12.16.6">v2026.12.16.6</span></header>
+<header><span class="app-brand">RoboCoach</span><nav class="tools" aria-label="RoboCoach views"><button id="reviewView" aria-pressed="true">Video Review</button><button id="scoutView" aria-pressed="false">Scouting</button><button id="teamsView" aria-pressed="false">Teams</button><button id="compView" aria-pressed="false">Comp View</button><button id="profileView" aria-pressed="false">Profile</button></nav><span id="appVersion" class="app-version" aria-label="RoboCoach version 2026.12.16.7">v2026.12.16.7</span></header>
 <aside class="library" aria-label="Match library">
 <div class="explorer-title"><h2>Match library</h2><button id="newFolder" title="New folder" aria-label="New folder">＋</button></div>
 <div class="tools">
@@ -127,7 +127,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 <label>Evaluate <select id="scorePhase"><option value="match">Projected final score</option><option value="autonomous">Autonomous period only</option></select></label>
 </div>
 <p class="hint" id="scoreRulesHint"></p>
-<p class="hint"><a href="https://manuals.vex.com/v5/override/v2.1/game/#scoring" target="_blank" rel="noopener">Match rules</a> · <a href="https://manuals.vex.com/v5/override/v2.1/skills/" target="_blank" rel="noopener">Skills rules</a> · V5RC v2.1 · Estimated live score; verify settled scoring status.</p>
+<p class="hint"><a href="https://manuals.vex.com/v5/override/v2.2/game/#scoring" target="_blank" rel="noopener">Match rules</a> · <a href="https://manuals.vex.com/v5/override/v2.2/skills/" target="_blank" rel="noopener">Skills rules</a> · V5RC v2.2 · Estimated live score; verify settled scoring status.</p>
 <output id="skillsTotal" class="scoreboard" hidden><span class="alliance-total"><span>Skills score</span><strong id="skillsScore">0</strong></span></output>
 <output id="scoreTotal" class="scoreboard" aria-live="polite" aria-atomic="true"><span class="alliance-total red"><span>Red alliance</span><strong id="redScore">0</strong></span><span class="score-versus" aria-hidden="true">VS</span><span class="alliance-total blue"><span>Blue alliance</span><strong id="blueScore">0</strong></span></output>
 <p class="score-instruction">Tap + or − to count scoring Pin halves. Select the settled color of each Toggle.</p>
@@ -289,12 +289,12 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
   transform:translate(var(--review-zoom-x, 0px), var(--review-zoom-y, 0px)) scale(var(--review-zoom, 1));
 }
 </style>
-<script src="./override-scoring.js?v=readable-stacks-1"></script>
+<script src="./override-scoring.js?v=scoring-audit-1"></script>
 <script src="./match-archive.js?v=1"></script>
 <script src="./app.js?v=live-score-sync-1"></script>
 <script src="./teams.js?v=1"></script>
 <script src="./competition.js?v=2"></script>
-<script src="./vision-model.js?v=four-toggles-1"></script>
+<script src="./vision-model.js?v=scoring-audit-1"></script>
 </html>
 
 
