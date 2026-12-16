@@ -14,3 +14,18 @@ scope.window.RoboCoachVision.unload();assert.equal(scope.toggleModel,undefined);
 assert(!src.includes('detectTogglePoints('));assert(!src.includes('InferenceSession.create'));
 console.log('PASS: combined Toggle bridge, assignment routing, stale reading reset, legacy pins-only isolation, shared unload, no second model session in app.');
 
+
+let regionX, regionY;
+const colors = {inner:[82,233,255],outer:[225,221,150]};
+scope.sampleContext = {
+  drawImage(_source,x,y){regionX=x+1.5;regionY=y+1.5;},
+  getImageData(){
+    const rgb=regionY>250 && regionY<262 ? colors.inner : colors.outer;
+    return {data:Array.from({length:81},()=>[...rgb,255]).flat()};
+  }
+};
+vm.runInContext(src.slice(src.indexOf('function toggleFacePoint'),src.indexOf('let toggleModel;')),scope);
+const source={videoWidth:1000,videoHeight:500};
+const box={x:.5,y:.5,width:.16,height:.08,angle:0};
+assert.equal(scope.sampleAutomaticToggle(box,{u:0,v:.22},source,source),'blue');
+assert(regionY>250 && regionX>400);
