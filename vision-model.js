@@ -10,13 +10,14 @@
       .map((goal,i)=>({id:'G'+(i+1),goal,pins:[],counts:{red:0,blue:0,yellow:0,unknown:0}}));
     const pending=new Set(boxes.filter(b=>b.classId===0));
     const ambiguous=new Set();
+    const extents=new Map(boxes.map(box=>[box,extent(box,width,height)]));
     for(let round=0;round<boxes.length;round++) {
       const edges=[];
+      ambiguous.clear();
       for(const pin of pending) {
-        if(ambiguous.has(pin)) continue;
-        const p=extent(pin,width,height),options=[];
+        const p=extents.get(pin),options=[];
         for(const group of goals) {
-          const base=extent(group.goal,width,height),last=group.pins.at(-1),anchor=last?extent(last,width,height):base;
+          const base=extents.get(group.goal),last=group.pins.at(-1),anchor=last?extents.get(last):base;
           // Build upwards from a base, not by accepting every box in a tall rectangle.
           const rise=anchor.y-p.y;
           if(p.y>=base.y || rise<Math.max(2,p.h*.35)) continue;
@@ -24,14 +25,15 @@
           if(gap>Math.max(p.h,anchor.h)*1.8 || gap < -Math.min(p.h,anchor.h)*.55) continue;
           if(last && (p.h/anchor.h<.45 || p.h/anchor.h>2.2)) continue;
           let slope=0;
-          if(group.pins.length>=2) {
-            const a=extent(group.pins.at(-2),width,height);
-            slope=Math.max(-.35,Math.min(.35,(anchor.x-a.x)/Math.max(1,a.y-anchor.y)));
+          if (last) {
+            const a=extents.get(group.pins.at(-2)) ?? base;
+            const weight=group.pins.length>=2?1:.55;
+            slope=Math.max(-.55,Math.min(.55,(anchor.x-a.x)/Math.max(1,a.y-anchor.y)))*weight;
           }
           const drift=Math.abs(p.x-(anchor.x+slope*rise));
           const allowance=Math.max(p.w,anchor.w)*.48+rise*.22;
           if(drift>allowance) continue;
-          options.push({group,pin,cost:drift/allowance+Math.max(0,gap)/Math.max(p.h,anchor.h)*.5});
+          options.push({group,pin,rise,cost:drift/allowance+Math.abs(gap)/Math.max(p.h,anchor.h)*.5});
         }
         options.sort((a,b)=>a.cost-b.cost);
         if(options.length>1 && options[1].cost-options[0].cost<.25) {ambiguous.add(pin);continue;}
@@ -39,8 +41,14 @@
       }
       if(!edges.length) break;
       // Recompute after each attachment so one chain cannot jump over a nearer half.
-      edges.sort((a,b)=>a.cost-b.cost);
-      const chosen=edges[0];chosen.group.pins.push(chosen.pin);pending.delete(chosen.pin);
+      const nearest=new Map();
+      for (const edge of edges) {
+        const previous=nearest.get(edge.group);
+        if (!previous || edge.rise < previous.rise) nearest.set(edge.group,edge);
+      }
+      const chosen=[...nearest.values()].sort((a,b)=>a.cost-b.cost)[0];
+      chosen.group.pins.push(chosen.pin);
+      pending.delete(chosen.pin);
     }
     for(const group of goals) for(const pin of group.pins) group.counts[pin.color || 'unknown']++;
     return {goals,unmatched:[...pending],ambiguous:[...ambiguous]};
@@ -61,7 +69,7 @@
       if(hue<0)hue+=360;
       if(hue<=24||hue>=340)votes.red++;
       else if(hue>=36&&hue<=80)votes.yellow++;
-      else if(hue>=175&&hue<=270)votes.blue++;
+      else if(hue>=165&&hue<=270)votes.blue++;
     }
     const ranked=Object.entries(votes).sort((a,b)=>b[1]-a[1]),colored=Object.values(votes).reduce((a,b)=>a+b,0);
     return total>=20 && colored/total>=.18 && ranked[0][1]/Math.max(1,colored)>=.65 ? ranked[0][0] : 'unknown';
@@ -116,6 +124,7 @@
   let fixedGoals = [];
   let missingLayoutReads = 0;
   const observedGoals = new Map();
+  const emptyGoals = new Map();
   let previousAutomaticAreas = new Set();
   function updateBadge() {
     badge.hidden = !scoringVideo() || !frozenLiveFrame.hidden;
@@ -126,6 +135,7 @@
     fixedGoals = [];
     missingLayoutReads = 0;
     observedGoals.clear();
+    emptyGoals.clear();
     if (automaticToggles) stopToggleTracking();
     automaticToggles = false;
     pendingAreas.clear();
@@ -162,8 +172,29 @@
   controls.querySelector('.vision-clear').onclick=()=>{
     anchors=[];setAutomaticGoals(false);pauseAutomatic('Assignments cleared. Counts kept for manual review.');describeStacks();
   };
+  function confirmEmptyGoals() {
+    const time = scoringVideo()?.currentTime;
+    if (!Number.isFinite(time)) return;
+    for (const anchor of anchors) {
+      if (!anchor.fixed) continue;
+      const group = stacks.goals.find(entry=>entry.goal===anchor.goal);
+      const obscured = group && stacks.unmatched.some(pin =>
+        Math.abs(pin.x-group.goal.x)<Math.max(.024,group.goal.width*.65) &&
+        pin.y<=group.goal.y && group.goal.y-pin.y<.2);
+      if (!group || group.pins.length || group.goal.confidence<.55 || obscured) {
+        emptyGoals.delete(anchor.fixed);
+        continue;
+      }
+      const last = emptyGoals.get(anchor.fixed);
+      if (last?.time===time) continue;
+      const readings = (last?.readings??0)+1;
+      emptyGoals.set(anchor.fixed,{readings,time});
+      if (readings>=3) observedGoals.set(anchor.fixed,{red:0,blue:0,yellow:0});
+    }
+  }
   function useCounts(live=false) {
     if(!stacks||!anchors.length){visionStatus.textContent='Assign goal bases first.';return;}
+    if (autoAssign.checked) confirmEmptyGoals();
     const result=RoboCoachVisionScoring.aggregate(stacks,anchors,autoAssign.checked?observedGoals:undefined),accepted=new Map();
     if (autoAssign.checked) {
       const visibleAreas = new Set(anchors.map(anchor=>anchor.area));
@@ -195,7 +226,7 @@
   }
   scorePanel.addEventListener('input',manualEdit);
   scorePanel.addEventListener('click',manualEdit);
-  document.addEventListener('robocoach-scoring-mode',()=>{pauseAutomatic('Scoring mode changed. Review assignments, then enable live updates.');});
+  document.addEventListener('robocoach-scoring-mode',()=>{pendingAreas.clear();});
   byId('resetScore').addEventListener('click',()=>pauseAutomatic('Live updates paused for score reset.'));
   for(const source of [video,liveTabVideo]) {
     source.addEventListener('loadedmetadata',()=>{
@@ -274,9 +305,12 @@
         ? anchors.find(anchor=>anchor.goal===group.goal)
         : anchors.filter(a=>Math.hypot(a.x-group.goal.x,a.y-group.goal.y)<Math.max(.035,a.width*.7))
           .sort((a,b)=>Math.hypot(a.x-group.goal.x,a.y-group.goal.y)-Math.hypot(b.x-group.goal.x,b.y-group.goal.y))[0];
+      const previous = assigned?.fixed && observedGoals.get(assigned.fixed);
+      const usingPrevious = previous && (!group.pins.length || n.unknown>0);
       row.textContent=group.id+(assigned?' → '+areaNames[assigned.area]:' (unassigned)')+': '+(group.pins.length
         ? n.yellow+' yellow · '+n.red+' red · '+n.blue+' blue · '+n.unknown+' unknown'
-        : 'No matched halves (empty or missed/occluded)');
+        : 'No matched halves (empty or missed/occluded)')
+        +(usingPrevious?' · Score uses last confirmed counts':'');
       summary.append(row);
     }
     const row=document.createElement('p');row.className='hint';
@@ -414,6 +448,7 @@
           if (missingLayoutReads >= 2) {
             fixedGoals = [];
             observedGoals.clear();
+            emptyGoals.clear();
             pendingAreas.clear();
             layout = RoboCoachVisionScoring.assignGoals(stacks.goals,toggleBoxes,width,height,lockedLayout.sides);
             missingLayoutReads = 0;
@@ -473,7 +508,17 @@
     for (const event of ['loadeddata','seeked','play','pause','emptied']) source.addEventListener(event,()=>{
       generation++; clear(); lastRun = -Infinity; check();
     });
-    source.addEventListener('seeking',()=>{generation++;clear();});
+    source.addEventListener('seeking',()=>{
+      generation++;
+      clear();
+      observedGoals.clear();
+      emptyGoals.clear();
+      if (automatic.checked && autoAssign.checked && previousAutomaticAreas.size) {
+        const zero={red:0,blue:0,yellow:0};
+        window.RoboCoachLiveScore.apply(new Map([...previousAutomaticAreas].map(area=>[area,zero])));
+        visionStatus.textContent = 'Rechecking stack counts at the new video position.';
+      }
+    });
   }
   new MutationObserver(()=>{generation++;clear();lastRun=-Infinity;check();}).observe(scorePanel,{attributes:true,attributeFilter:['hidden']});
   const analyze = byId('analyzeVideo');
@@ -504,4 +549,3 @@
   };
   setInterval(check,1000);
 })();
-
