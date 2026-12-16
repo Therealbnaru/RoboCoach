@@ -47,6 +47,33 @@
     }
     return {areas,held};
   }
-  globalThis.RoboCoachVisionScoring={aggregate};
+  function assignGoals(goals, toggles) {
+    if (toggles.length !== 4) return null;
+    const byX = [...toggles].sort((a,b) => a.x-b.x);
+    const byY = [...toggles].sort((a,b) => a.y-b.y);
+    const sides = [byX[0], byX[3], byY[0], byY[3]];
+    if (new Set(sides).size !== 4) return null;
+    const [left,right,top,bottom] = sides;
+    const center = {x:(left.x+right.x+top.x+bottom.x)/4, y:(left.y+right.y+top.y+bottom.y)/4};
+    const ax=(right.x-left.x)/2, ay=(right.y-left.y)/2;
+    const bx=(bottom.x-top.x)/2, by=(bottom.y-top.y)/2;
+    const det=ax*by-ay*bx;
+    if (Math.abs(det) < .015) return null;
+    const anchors = [];
+    for (const {goal} of goals) {
+      const x=goal.x-center.x, y=goal.y-center.y;
+      const u=(x*by-y*bx)/det, v=(ax*y-ay*x)/det;
+      const horizontal=Math.abs(u), vertical=Math.abs(v);
+      if (horizontal+vertical > 1.55) continue;
+      let area = 4;
+      if (horizontal+vertical > .35) {
+        if (Math.abs(horizontal-vertical)<.10) continue;
+        area = horizontal>vertical ? (u<0?0:1) : (v<0?2:3);
+      }
+      anchors.push({x:goal.x,y:goal.y,width:goal.width,area});
+    }
+    return {anchors,sides,center};
+  }
+  globalThis.RoboCoachVisionScoring={aggregate,assignGoals};
 })();
 
