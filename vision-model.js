@@ -112,7 +112,6 @@
   const modelKey = 'robocoach-vision-onnx';
   const badge = byId('videoScoreBadge');
   let automaticToggles = false;
-  let quadrantBoundaries = [];
   let lockedLayout, candidateLayout;
   let fixedGoals = [];
   let previousAutomaticAreas = new Set();
@@ -121,7 +120,6 @@
   }
   function setAutomaticGoals(enabled) {
     autoAssign.checked = enabled;
-    quadrantBoundaries = [];
     lockedLayout = candidateLayout = undefined;
     fixedGoals = [];
     if (automaticToggles) stopToggleTracking();
@@ -142,7 +140,7 @@
     anchors = [];
     setAutomaticGoals(true);
     automatic.checked = true;
-    visionStatus.textContent = 'Finding a stable field layout.';
+    visionStatus.textContent = 'Finding stable Toggles and nearby goals.';
     lastRun = -Infinity;
     check();
   };
@@ -229,7 +227,7 @@
   input.width = input.height = 960;
   const ctx = input.getContext('2d', {willReadFrequently:true});
   let model, busy = false, loading = false, generation = 0, boxes = [], stacks, lastRun = -Infinity;
-  function clear() { window.RoboCoachVision.clear(); boxes = []; stacks = undefined; quadrantBoundaries = []; pendingAreas.clear(); summary.replaceChildren(); overlay.getContext('2d').clearRect(0,0,overlay.width,overlay.height); }
+  function clear() { window.RoboCoachVision.clear(); boxes = []; stacks = undefined; pendingAreas.clear(); summary.replaceChildren(); overlay.getContext('2d').clearRect(0,0,overlay.width,overlay.height); }
   function draw() {
     const source = scoringVideo();
     overlay.hidden = !visible.checked || scorePanel.hidden || !frozenLiveFrame.hidden;
@@ -240,18 +238,6 @@
     const c = overlay.getContext('2d'); c.scale(ratio,ratio); c.lineWidth = 2;
     const scale = Math.min(w/source.videoWidth,h/source.videoHeight);
     const cw = source.videoWidth*scale, ch = source.videoHeight*scale;
-    if (matching.checked && quadrantBoundaries.length) {
-      c.save();
-      c.strokeStyle='#eef7ffb3';
-      c.setLineDash([7,5]);
-      for (const [start,end] of quadrantBoundaries) {
-        c.beginPath();
-        c.moveTo((w-cw)/2+start.x*cw,(h-ch)/2+start.y*ch);
-        c.lineTo((w-cw)/2+end.x*cw,(h-ch)/2+end.y*ch);
-        c.stroke();
-      }
-      c.restore();
-    }
     for (const b of boxes) {
       c.save(); c.translate((w-cw)/2+b.x*cw,(h-ch)/2+b.y*ch);
       if (matching.checked && b.classId === 0 && stacks?.unmatched.includes(b)) c.setLineDash([4,4]);
@@ -398,7 +384,7 @@
       stacks=RoboCoachStacks.match(boxes.filter(b=>b.classId!==2),width,height);
       let layoutReady = true;
       if (autoAssign.checked && active.kind==='combined') {
-        let layout = RoboCoachVisionScoring.assignGoals(stacks.goals,toggleBoxes,width,height,lockedLayout?.sides);
+        let layout = RoboCoachVisionScoring.assignGoals(stacks.goals,toggleBoxes,width,height,lockedLayout?.sides,fixedGoals);
         if (!lockedLayout) {
           const stable = layout && candidateLayout && layout.sides.every((side,index) =>
             Math.hypot(side.x-candidateLayout.sides[index].x,side.y-candidateLayout.sides[index].y)<.045);
@@ -406,21 +392,15 @@
           if (stable) lockedLayout = layout;
         }
         layoutReady = !!lockedLayout && !!layout && layout.anchors.length > 0;
-        anchors = [];
+        anchors = layoutReady ? layout.anchors : [];
         if (layoutReady) {
-          const claimed = new Set();
-          for (const anchor of layout.anchors) {
-            const match = fixedGoals.filter(goal=>!claimed.has(goal))
-              .map(goal=>({goal,distance:Math.hypot(goal.x-anchor.x,goal.y-anchor.y)}))
-              .sort((a,b)=>a.distance-b.distance)[0];
-            const nearby = match && match.distance<Math.max(.025,anchor.width*.55);
-            const fixed = nearby ? match.goal : {x:anchor.x,y:anchor.y,area:anchor.area};
-            if (!nearby) fixedGoals.push(fixed);
-            claimed.add(fixed);
-            anchors.push({...anchor,area:fixed.area});
+          const visible = new Set(anchors.map(anchor=>anchor.fixed));
+          const missing = fixedGoals.filter(fixed=>!visible.has(fixed));
+          for (const anchor of anchors) {
+            if (!anchor.fixed) fixedGoals.push({x:anchor.x,y:anchor.y,area:anchor.area});
           }
+          anchors.push(...missing.map(fixed=>({...fixed,missing:true})));
         }
-        quadrantBoundaries = lockedLayout?.boundaries ?? [];
         if (layoutReady) {
           layout.sides.forEach((toggle,index) => {
             const previous = trackedToggles.get(index);

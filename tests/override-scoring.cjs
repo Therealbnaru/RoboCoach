@@ -36,3 +36,12 @@ assert.deepEqual(Array.from(assign(layoutGoals,[...walls,distractor]).sides), wa
 const locked = assign(layoutGoals,walls);
 assert.deepEqual(Array.from(assign(layoutGoals,[],1,1,locked.sides).anchors,a=>a.area),
   Array.from(locked.anchors,a=>a.area));
+
+const crowded = Array.from({length:12},(_,i)=>({goal:{x:.24+i*.025,y:.44+(i%3)*.065,width:.035}}));
+const paired = assign(crowded,walls);
+assert(paired.anchors.length<=9);
+assert.equal(new Set(paired.anchors.map(anchor=>anchor.goal)).size,paired.anchors.length);
+for (let area=0;area<4;area++) assert(paired.anchors.filter(anchor=>anchor.area===area).length<=2);
+const saved = paired.anchors.map(({x,y,area})=>({x,y,area}));
+const reordered = assign([...crowded].reverse(),[],1,1,paired.sides,saved);
+for (const anchor of reordered.anchors) assert.equal(anchor.fixed?.area,anchor.area);

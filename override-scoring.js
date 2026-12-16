@@ -31,7 +31,7 @@
     for(const group of stacks.goals) {
       const exact = anchors.find(anchor=>anchor.goal===group.goal);
       if (exact) { matched.set(exact,group); continue; }
-      const options=anchors.map(a=>({anchor:a,distance:Math.hypot(a.x-group.goal.x,a.y-group.goal.y)}))
+      const options=anchors.filter(a=>!a.missing).map(a=>({anchor:a,distance:Math.hypot(a.x-group.goal.x,a.y-group.goal.y)}))
         .filter(o=>o.distance<Math.max(.035,o.anchor.width*.7)).sort((a,b)=>a.distance-b.distance);
       if(!options.length)continue;
       if(options[1]&&options[1].distance-options[0].distance<.015){options.forEach(o=>blocked.add(o.anchor.area));continue;}
@@ -99,7 +99,7 @@
     assign(0,[],0);
     return best;
   }
-  function assignGoals(goals, toggles, width=1, height=1, fixedSides) {
+  function assignGoals(goals, toggles, width=1, height=1, fixedSides, fixedGoals=[]) {
     const sides=fixedSides ?? selectFieldToggles(goals,toggles,width,height);
     if (!sides) return null;
     const [left,right,top,bottom] = sides;
@@ -115,16 +115,33 @@
     });
     const midfield = positions.reduce((closest, position) =>
       position.distance < (closest?.distance ?? .35) ? position : closest, null);
-    const anchors = positions.map(position => {
-      const {goal,u,v} = position;
-      const area = position===midfield ? 4 : Math.abs(u)>=Math.abs(v)
-        ? (u<0?0:1) : (v<0?2:3);
-      return {x:goal.x,y:goal.y,width:goal.width,area,goal};
-    });
-    const toImage = (u,v) => ({x:center.x+u*ax+v*bx,y:center.y+u*ay+v*by});
-    const boundaries = [[1,1],[-1,1],[-1,-1],[1,-1]].map(([u,v]) =>
-      [toImage(u*.175,v*.175),toImage(u*.85,v*.85)]);
-    return {anchors,sides,center,boundaries};
+    const assigned = new Map();
+    const tracked = new Map();
+    const counts = [0,0,0,0,0];
+    for (const fixed of fixedGoals) counts[fixed.area]++;
+    const existingPairs = goals.flatMap(({goal}) => fixedGoals.map(fixed =>
+      ({goal,fixed,distance:Math.hypot(goal.x-fixed.x,goal.y-fixed.y)})))
+      .filter(({goal,distance})=>distance<Math.max(.025,goal.width*.55))
+      .sort((a,b)=>a.distance-b.distance);
+    const claimed = new Set();
+    for (const {goal,fixed} of existingPairs) {
+      if (assigned.has(goal)||claimed.has(fixed)) continue;
+      assigned.set(goal,fixed.area);
+      tracked.set(goal,fixed);
+      claimed.add(fixed);
+    }
+    if (midfield && !assigned.has(midfield.goal) && !counts[4]) assigned.set(midfield.goal,4);
+    const pairs = goals.flatMap(({goal}) => sides.map((toggle,area)=>({goal,area,
+      distance:Math.hypot((goal.x-toggle.x)*width,(goal.y-toggle.y)*height)})));
+    pairs.sort((a,b)=>a.distance-b.distance);
+    for (const {goal,area} of pairs) {
+      if (assigned.has(goal) || counts[area]>=2) continue;
+      assigned.set(goal,area);
+      counts[area]++;
+    }
+    const anchors = goals.filter(({goal})=>assigned.has(goal)).map(({goal}) =>
+      ({x:goal.x,y:goal.y,width:goal.width,area:assigned.get(goal),goal,fixed:tracked.get(goal)}));
+    return {anchors,sides,center};
   }
   globalThis.RoboCoachVisionScoring={aggregate,assignGoals};
 })();
