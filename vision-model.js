@@ -350,6 +350,19 @@
   };
   visible.onchange = () => { generation++; clear(); draw(); check(); };
   threshold.oninput = () => { generation++; clear(); lastRun = -Infinity; check(); };
+  function visibleToggles(detections, sides) {
+    if (!sides) return [...detections].sort((a,b)=>b.confidence-a.confidence).slice(0,4);
+    const pairs = sides.flatMap((side,index)=>detections.map(detection=>({
+      index,detection,distance:Math.hypot(detection.x-side.x,detection.y-side.y)
+    }))).filter(pair=>pair.distance<.07).sort((a,b)=>a.distance-b.distance);
+    const matched = new Map(), used = new Set();
+    for (const {index,detection} of pairs) {
+      if (matched.has(index)||used.has(detection)) continue;
+      matched.set(index,detection);
+      used.add(detection);
+    }
+    return [...matched.values()];
+  }
   async function check() {
     const source = scoringVideo();
     if (busy || loading || !model || (scorePanel.hidden && !automatic.checked) || document.hidden ||
@@ -443,11 +456,12 @@
           visionStatus.textContent = 'Previous counts kept. Hold a clear field view briefly to lock the quadrant layout.';
         }
       }
-      window.RoboCoachVision.publish(toggleBoxes);
+      const displayedToggles = visibleToggles(toggleBoxes,lockedLayout?.sides ?? candidateLayout?.sides);
+      window.RoboCoachVision.publish(displayedToggles);
       describeStacks();
       if(automatic.checked && layoutReady)useCounts(true);
       draw();
-      status.textContent = active.kind+' · '+toggleBoxes.length+' Toggles · '+boxes.filter(b=>b.classId===0).length+' pin halves · '+boxes.filter(b=>b.classId===1).length+
+      status.textContent = active.kind+' · '+displayedToggles.length+' Toggles · '+boxes.filter(b=>b.classId===0).length+' pin halves · '+boxes.filter(b=>b.classId===1).length+
         ' goals'+(classCount===4?' · '+boxes.filter(b=>b.classId===2).length+' Matchloaders':'')+' · Confidence '+Number(threshold.value).toFixed(2)+'. Assigned stacks can update counts using the controls below.';
     } catch (error) {
       if (token === generation) { clear(); status.textContent = 'Preview failed: '+String(error.message).slice(0,200); }
