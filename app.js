@@ -799,12 +799,13 @@ video.onerror = () => {
   empty.textContent = 'Could not open this video. Try an MP4 or WebM your browser supports.';
 };
 function sync() {
+  byId('videoScoreBadge').hidden = video.readyState < 1 || !!video.error;
   seek.value = video.currentTime;
   time.value = format(video.currentTime) + ' / ' + format(video.duration || 0);
   play.textContent = video.paused ? 'Play' : 'Pause';
   redraw();
 }
-for (const event of ['timeupdate','play','pause','seeked','ended']) video.addEventListener(event, sync);
+for (const event of ['loadeddata','emptied','error','timeupdate','play','pause','seeked','ended']) video.addEventListener(event, sync);
 const reviewResize = new ResizeObserver(layout);
 reviewResize.observe(video);
 reviewResize.observe(frozenLiveFrame);
