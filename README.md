@@ -66,9 +66,9 @@ The **Vision model — one ONNX file** loader accepts a combined three-class raw
 - [Original development notebook, cleaned of outputs](./notebooks/YOLO_OVERRIDE_DETECTION.ipynb)
 - [Toggle training results](./experiments/toggle/results.csv) and [pins/cups training results](./experiments/pins/results.csv)
 
-![Early five-class detection preview at confidence 0.25](./experiments/pins/preview-025.jpg)
+![Four-class detections from the latest RoboCoach model on a Highlander Summit match frame](./experiments/master-model-preview.jpg)
 
-This is a validation-frame preview from the early pins/cups experiment, not proof of complete scoring or independent-video accuracy. See the training guide for footage attribution and evaluation details.
+The current model’s predictions on a reviewed Highlander Summit training frame. Toggles are lime, pin halves blue, goals green, and matchloaders purple.
 
 ## Computer vision work completed
 
