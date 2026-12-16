@@ -1378,6 +1378,8 @@ function refreshLiveScore() {
   byId('redScore').textContent = score.red;
   byId('blueScore').textContent = score.blue;
   byId('skillsScore').textContent = score.skills;
+  const badge = byId('videoScoreBadge');
+  badge.textContent = skills ? 'Est. skills ' + score.skills : 'Est.  Red ' + score.red + '  /  Blue ' + score.blue;
   byId('scoreTotal').hidden = skills;
   byId('skillsTotal').hidden = !skills;
   byId('scorePhase').parentElement.hidden = skills;
@@ -1701,7 +1703,7 @@ async function checkToggleFrame(freshUnified = false) {
   if (toggleModel?.unified && freshUnified !== true) return;
   const source = scoringVideo();
   const preview = toggleDevMode.checked && !!toggleModel;
-  if (modelBusy || (!trackedToggles.size && !preview) || scorePanel.hidden ||
+  if (modelBusy || (!trackedToggles.size && !preview) || (scorePanel.hidden && !trackedToggles.size) ||
       !source || source.readyState < 2 || source.seeking || document.hidden) return;
   const updateScore = performance.now() - lastToggleScoreCheck >= 1000;
   if (!preview && !updateScore) return;
@@ -1712,7 +1714,7 @@ async function checkToggleFrame(freshUnified = false) {
   try {
     const points = model ? unifiedTogglePoints : trackedToggles;
     if (!points) return;
-    if (generation !== trackingGeneration || scorePanel.hidden || source !== scoringVideo() || model !== toggleModel) return;
+    if (generation !== trackingGeneration || source !== scoringVideo() || model !== toggleModel) return;
     debugDetections = model ? points.detections : [];
     for (const detection of debugDetections) detection.color = undefined;
     if (updateScore && trackedToggles.size) {

@@ -22,3 +22,10 @@ r=aggregate({goals:[group(.3),group(.305)]},[anchor]);assert.equal(r.areas.size,
 r=aggregate({goals:[{...group(.3),pins:[]}]},[anchor]);assert.equal(r.areas.size,0);
 console.log('PASS: match ownership, robot majority/ties, autonomous exclusions, bonus ties, Skills quadrant eligibility, neutral/unknown toggles, one robot limit; assigned aggregation, missing/unknown/empty/ambiguous/duplicate goal holds.');
 
+
+const layoutToggles = [{x:.16,y:.50},{x:.84,y:.50},{x:.50,y:.18},{x:.50,y:.84}];
+const layoutGoals = [[.25,.49],[.74,.48],[.51,.30],[.51,.70],[.50,.51],[.62,.63]]
+  .map(([x,y]) => ({goal:{x,y,width:.04}}));
+const assign = scope.RoboCoachVisionScoring.assignGoals;
+assert.deepEqual(Array.from(assign(layoutGoals, layoutToggles).anchors, a => a.area), [0,1,2,3,4]);
+assert.equal(assign(layoutGoals, layoutToggles.slice(1)), null);
