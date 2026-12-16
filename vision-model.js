@@ -86,6 +86,7 @@
     <button type="button" disabled>Unload model</button>
     <p class="hint" role="status">No vision model loaded.</p>
     <fieldset><legend>Use detections for scoring</legend>
+    <label class="toggle-dev"><input type="checkbox" class="vision-auto-assign" checked> Auto-assign goals from field layout</label>
     <p class="hint">Assign each real goal base to a scoring area. Assign both goals in a quadrant. Reassign after camera movement. Only assigned stacks with known colors update counts; missing/empty detections keep previous counts.</p>
     <label>Scoring area <select class="vision-area"><option value="0">Left Toggle area</option><option value="1">Right Toggle area</option><option value="2">Top Toggle area</option><option value="3">Bottom Toggle area</option><option value="4">Midfield</option></select></label>
     <button type="button" class="vision-pick">Assign goal on video</button>
@@ -102,22 +103,45 @@
   const stop = controls.querySelector('button');
   const status = controls.querySelector('[role="status"]');
   const areaSelect=controls.querySelector('.vision-area'), pick=controls.querySelector('.vision-pick');
+  const autoAssign=controls.querySelector('.vision-auto-assign');
   const automatic=controls.querySelector('.vision-auto'), apply=controls.querySelector('.vision-apply');
   const undo=controls.querySelector('.vision-undo'), visionStatus=controls.querySelector('.vision-status');
   const areaNames=['Left','Right','Top','Bottom','Midfield'];
   let anchors=[],picking=false,pendingAreas=new Map(),undoCounts;
+  const modelKey = 'robocoach-vision-onnx';
+  const badge = byId('videoScoreBadge');
+  let automaticToggles = false;
+  function updateBadge() {
+    badge.hidden = !scoringVideo() || !frozenLiveFrame.hidden;
+  }
+  function setAutomaticGoals(enabled) {
+    autoAssign.checked = enabled;
+    if (automaticToggles) stopToggleTracking();
+    automaticToggles = false;
+    pendingAreas.clear();
+  }
+  autoAssign.onchange = () => {
+    setAutomaticGoals(autoAssign.checked);
+    if (autoAssign.checked) {
+      anchors = [];
+      automatic.checked = true;
+      lastRun = -Infinity;
+      check();
+    }
+  };
   function pauseAutomatic(message) {
     automatic.checked=false;pendingAreas.clear();if(message)visionStatus.textContent=message;
   }
   pick.onclick=()=>{
     const source=scoringVideo();
     if(!source||!stacks){visionStatus.textContent='Load the model and a video first.';return;}
+    setAutomaticGoals(false);
     setPen(false);pickToggleIndex=undefined;source.classList.remove('pick-toggle');picking=!picking;
     pick.textContent=picking?'Cancel goal assignment':'Assign goal on video';
     visionStatus.textContent=picking?'Click a green goal-base box for '+areaNames[Number(areaSelect.value)]+'.':'Assignment cancelled.';
   };
   controls.querySelector('.vision-clear').onclick=()=>{
-    anchors=[];pauseAutomatic('Assignments cleared. Counts kept for manual review.');describeStacks();
+    anchors=[];setAutomaticGoals(false);pauseAutomatic('Assignments cleared. Counts kept for manual review.');describeStacks();
   };
   function useCounts(live=false) {
     if(!stacks||!anchors.length){visionStatus.textContent='Assign goal bases first.';return;}
@@ -145,7 +169,14 @@
   document.addEventListener('robocoach-scoring-mode',()=>{pauseAutomatic('Scoring mode changed. Review assignments, then enable live updates.');});
   byId('resetScore').addEventListener('click',()=>pauseAutomatic('Live updates paused for score reset.'));
   for(const source of [video,liveTabVideo]) {
-    source.addEventListener('loadedmetadata',()=>{anchors=[];undoCounts=undefined;undo.disabled=true;pauseAutomatic('New video: assign its goal bases before using detections.');});
+    source.addEventListener('loadedmetadata',()=>{
+      updateBadge();
+      anchors=[];undoCounts=undefined;undo.disabled=true;
+      setAutomaticGoals(true);
+      automatic.checked = true;
+      visionStatus.textContent = 'Finding field layout for estimated scoring.';
+    });
+    for (const event of ['loadeddata','emptied','error']) source.addEventListener(event,updateBadge);
     source.addEventListener('click',event=>{
       if(!picking||!stacks)return;
       event.preventDefault();event.stopImmediatePropagation();
@@ -236,9 +267,8 @@
       if (outputs) Object.values(outputs).forEach(t => t.dispose());
     }
   }
-  file.onchange = async () => {
-    const selected = file.files[0]; file.value = '';
-    if (!selected) return;
+  async function loadVisionModel(selected, remember=false) {
+    if (!selected || loading) return;
     loading = true; file.disabled = stop.disabled = true;
     status.textContent = 'Loading vision model…';
     let session;
@@ -257,13 +287,24 @@
       model = {session,runtime,size,kind}; session = undefined; generation++; clear(); lastRun=-Infinity;
       input.width=input.height=size;
       window.RoboCoachVision.loaded(kind);
-      anchors=[];pauseAutomatic('Model changed. Assign real goal bases to enable scoring adjustments.');
+      anchors=[];
+      setAutomaticGoals(true);
+      automatic.checked = true;
+      if (remember) write([['videos',selected,modelKey]]).catch(console.warn);
       // An old inference may still be finishing. Dispose after it releases its lock.
       if (old) retire(old);
       status.textContent = selected.name+' loaded · '+kind+' · '+size+'×'+size+'. Open a video or share a tab to preview.';
     } catch (error) { status.textContent = 'Could not load: '+String(error.message).slice(0,250); }
     finally { if (session) await session.release(); loading = false; file.disabled = false; stop.disabled = !model; check(); }
+  }
+  file.onchange = () => {
+    const selected = file.files[0];
+    file.value = '';
+    return loadVisionModel(selected, true);
   };
+  read('videos','get',modelKey).then(saved => {
+    if (!model && !loading && saved) return loadVisionModel(saved);
+  }).catch(console.warn);
   function retire(old) {
     if (busy) { setTimeout(() => retire(old),100); return; }
     old.session.release().catch(console.error);
@@ -272,13 +313,14 @@
     pauseAutomatic('Model unloaded; counts kept for manual review.');
     const old = model; model = undefined; generation++; clear(); stop.disabled = true;
     window.RoboCoachVision.unload();
+    write([['videos',undefined,modelKey]]).catch(console.warn);
     status.textContent = 'Vision model unloaded.'; if (old) retire(old);
   };
   visible.onchange = () => { generation++; clear(); draw(); check(); };
   threshold.oninput = () => { generation++; clear(); lastRun = -Infinity; check(); };
   async function check() {
     const source = scoringVideo();
-    if (busy || loading || !model || scorePanel.hidden || document.hidden ||
+    if (busy || loading || !model || (scorePanel.hidden && !automatic.checked) || document.hidden ||
         !frozenLiveFrame.hidden || !source || source.readyState < 2 || source.seeking || performance.now()-lastRun < 1000) return;
     busy = true; lastRun = performance.now();
     const active = model, token = generation, time = source.currentTime;
@@ -290,7 +332,7 @@
       const rgba = ctx.getImageData(0,0,size,size).data, plane = size*size, pixels = new Float32Array(plane*3);
       for (let i=0;i<plane;i++) for (let channel=0;channel<3;channel++) pixels[i+plane*channel] = rgba[4*i+channel]/255;
       const {data,dims} = await infer(active.session,active.runtime,pixels,size);
-      if (token !== generation || model !== active || source !== scoringVideo() || scorePanel.hidden || source.seeking ||
+      if (token !== generation || model !== active || source !== scoringVideo() || (scorePanel.hidden && !automatic.checked) || source.seeking ||
           (source.paused && source.currentTime !== time)) return;
       const count=dims[2],classCount=dims[1]-5,candidates=[],toggles=[];
       for(let i=0;i<count;i++) {
@@ -309,12 +351,31 @@
       }
       boxes=[0,1,2].flatMap(id=>suppressToggleDuplicates(candidates.filter(b=>b.classId===id),width,height));
       const toggleBoxes=suppressToggleDuplicates(toggles,width,height);
-      window.RoboCoachVision.publish(toggleBoxes);
       for (const b of boxes) if (b.classId===0)
         b.color=RoboCoachStacks.color(b,rgba,size,{width,height,scale,dx,dy});
       stacks=RoboCoachStacks.match(boxes.filter(b=>b.classId!==2),width,height);
+      let layoutReady = true;
+      if (autoAssign.checked && active.kind==='combined') {
+        const layout = RoboCoachVisionScoring.assignGoals(stacks.goals,toggleBoxes);
+        layoutReady = !!layout && layout.anchors.length > 0;
+        if (layoutReady && !anchors.length) anchors = layout.anchors;
+        if (layoutReady && !trackedToggles.size) {
+          layout.sides.forEach((toggle,index) => {
+            const direction = toggleFaceOffset(toggle,layout.center,width,height);
+            const face = toggle.width*width>=toggle.height*height
+              ? {u:0,v:Math.sign(direction.v)*.22} : {u:Math.sign(direction.u)*.22,v:0};
+            trackedToggles.set(index,{...toggle,face});
+          });
+          automaticToggles = true;
+        }
+        if (!layoutReady) {
+          pendingAreas.clear();
+          visionStatus.textContent = 'Auto-assign needs four visible wall toggles and at least one detected goal.';
+        }
+      }
+      window.RoboCoachVision.publish(toggleBoxes);
       describeStacks();
-      if(automatic.checked)useCounts(true);
+      if(automatic.checked && layoutReady)useCounts(true);
       draw();
       status.textContent = active.kind+' · '+toggleBoxes.length+' Toggles · '+boxes.filter(b=>b.classId===0).length+' pin halves · '+boxes.filter(b=>b.classId===1).length+
         ' goals'+(classCount===4?' · '+boxes.filter(b=>b.classId===2).length+' Matchloaders':'')+' · Confidence '+Number(threshold.value).toFixed(2)+'. Assigned stacks can update counts using the controls below.';
