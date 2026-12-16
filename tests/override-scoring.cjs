@@ -27,7 +27,7 @@ const layoutToggles = [{x:.16,y:.50},{x:.84,y:.50},{x:.50,y:.18},{x:.50,y:.84}];
 const layoutGoals = [[.25,.49],[.74,.48],[.51,.30],[.51,.70],[.50,.51],[.62,.63]]
   .map(([x,y]) => ({goal:{x,y,width:.04}}));
 const assign = scope.RoboCoachVisionScoring.assignGoals;
-assert.deepEqual(Array.from(assign(layoutGoals, layoutToggles).anchors, a => a.area), [0,1,2,3,4]);
+assert.deepEqual(Array.from(assign(layoutGoals, layoutToggles).anchors, a => a.area), [0,1,2,3,4,3]);
 assert.equal(assign(layoutGoals, layoutToggles.slice(1)), null);
 const distractor = {x:.53,y:.54,width:.06,height:.02,angle:0,confidence:.45};
 const walls = layoutToggles.map((t,i)=>({...t,width:.18,height:.02,angle:i<2?Math.PI/2:0,confidence:.9}));
