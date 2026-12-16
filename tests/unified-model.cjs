@@ -41,3 +41,12 @@ controls.items.button.onclick();expectedSize=960;dims=[1,7,1];values=new Float32
 console.log('PASS: one session and one inference per frame; combined three-class routing; 640 input fallback; legacy Toggle-only and pins/goals routing; shared unload.');
 })().catch(e=>{console.error(e);process.exitCode=1});
 
+
+const vision=fs.readFileSync(require('path').join(__dirname,'../vision-model.js'),'utf8');
+vm.runInContext(vision.slice(vision.indexOf('  function visibleToggles'),vision.indexOf('  async function check()')),sandbox);
+const wallPoints=[{x:.1,y:.5},{x:.9,y:.5},{x:.5,y:.15},{x:.5,y:.85}];
+const real=wallPoints.map(p=>({...p,confidence:.8}));
+const extra={x:.5,y:.5,confidence:.99};
+assert.equal(sandbox.visibleToggles([...real,extra]).length,4);
+assert.deepEqual(Array.from(sandbox.visibleToggles([...real,extra],wallPoints)),real);
+assert.equal(sandbox.visibleToggles([...real.slice(1),extra],wallPoints).length,3);
