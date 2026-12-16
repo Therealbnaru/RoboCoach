@@ -186,3 +186,11 @@ Download the export and open RoboCoach. Open a local video or share a browser ta
 The preview applies letterboxing, class-aware rotated-box duplicate suppression, and displays counts without box-label text. It does not assign goal identities, sample pin colors, prove stack support, or change manual scoring counts. Synthetic runtime checks covered loading, letterbox inference, duplicate filtering across classes, box colors, unloading, and incompatible-export rejection; actual exported-model browser verification remains pending.
 
 Next steps are independent-video evaluation, robust pin-to-goal association with uncertainty and manual correction, temporal tracking, and only then structured score events for the planned LLM coach. A nearby goal in a 2D image alone is not proof that a pin is scored.
+
+### Four-class RoboCoach master model
+
+The latest run continued from the preceding 58-frame RoboCoach checkpoint for 50 additional epochs at 960 × 960. It used all 70 reviewed Label Studio frames and 2,025 boxes after duplicate removal. The four classes are Toggle, PIN, Goals, and Matchloader.
+
+The final training pass reached 98.9% mAP50 on those 70 frames. This measures training fit. A separately labeled recording is needed to measure performance on new footage.
+
+To preview detections, open a local video and click **Analyze** in the playback controls. Select the exported four-class ONNX when prompted. Matchloaders appear in purple. Analyze runs on the current frame. The app accepts raw OBB output shaped `[1,9,N]` with class order Toggle, PIN, Goals, Matchloader, as well as the earlier three-class export.

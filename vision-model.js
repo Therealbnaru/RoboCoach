@@ -76,9 +76,9 @@
   controls.className = 'toggle-model';
   controls.open = true;
   controls.innerHTML = `<summary>Vision model — one ONNX file</summary>
-    <p class="hint">Combined model class order: 0 Toggle, 1 PIN, 2 Goals. Supports raw OBB exports at 640 or 960 with end2end=False and nms=False. Older Toggle-only or pins/goals models can be loaded individually.</p>
+    <p class="hint">Combined model class order: 0 Toggle, 1 PIN, 2 Goals, 3 Matchloader (optional). Supports raw OBB exports at 640 or 960 with end2end=False and nms=False. Older Toggle-only or pins/goals models can be loaded individually.</p>
     <label>Vision ONNX model <input type="file" accept=".onnx"></label>
-    <label class="toggle-dev"><input type="checkbox" checked> Show pin and goal boxes</label>
+    <label class="toggle-dev"><input type="checkbox" checked> Show pin, goal, and matchloader boxes</label>
     <label>Confidence <input type="range" min="0.05" max="0.9" step="0.05" value="0.25"></label>
     <label class="toggle-dev"><input type="checkbox" checked> Show stack matching</label>
     <p class="hint">Stack links are estimates. Dashed pin boxes are unmatched; ? means unclear color. Goal IDs apply to the current frame.</p>
@@ -185,7 +185,7 @@
     for (const b of boxes) {
       c.save(); c.translate((w-cw)/2+b.x*cw,(h-ch)/2+b.y*ch);
       if (matching.checked && b.classId === 0 && stacks?.unmatched.includes(b)) c.setLineDash([4,4]);
-      c.rotate(b.angle); c.strokeStyle = b.classId === 0 ? '#3388ff' : '#38ef68';
+      c.rotate(b.angle); c.strokeStyle = ['#3388ff', '#38ef68', '#c592f5'][b.classId];
       c.strokeRect(-b.width*cw/2,-b.height*ch/2,b.width*cw,b.height*ch); c.restore();
     }
     if (matching.checked && stacks) {
@@ -228,8 +228,8 @@
       outputs = await session.run({[session.inputNames[0]]:tensor});
       const output = outputs[session.outputNames[0]];
       const dims = [...output.dims];
-      if (dims.length !== 3 || dims[0] !== 1 || ![6,7,8].includes(dims[1]) || dims[2] < 1)
-        throw new Error('Expected raw OBB [1,8,N] (combined), [1,7,N] (pins/goals), or [1,6,N] (Toggle), received ['+dims+']. Export with end2end=False and nms=False.');
+      if (dims.length !== 3 || dims[0] !== 1 || ![6,7,8,9].includes(dims[1]) || dims[2] < 1)
+        throw new Error('Expected raw OBB [1,9,N] or [1,8,N] (combined), [1,7,N] (pins/goals), or [1,6,N] (Toggle), received ['+dims+']. Export with end2end=False and nms=False.');
       return {dims, data:Float32Array.from(output.data)};
     } finally {
       tensor.dispose();
@@ -252,7 +252,7 @@
         catch(error){lastError=error;}
       }
       if(!probe)throw lastError;
-      const kind=probe.dims[1]===8?'combined':probe.dims[1]===7?'pins-goals':'toggle-only';
+      const kind=probe.dims[1]>=8?'combined':probe.dims[1]===7?'pins-goals':'toggle-only';
       const old = model;
       model = {session,runtime,size,kind}; session = undefined; generation++; clear(); lastRun=-Infinity;
       input.width=input.height=size;
@@ -297,27 +297,27 @@
         let sourceClass=0;
         for(let k=1;k<classCount;k++) if(data[(4+k)*count+i]>data[(4+sourceClass)*count+i])sourceClass=k;
         const confidence=data[(4+sourceClass)*count+i];
-        const role=active.kind==='combined'?['toggle','pin','goal'][sourceClass]
+        const role=active.kind==='combined'?['toggle','pin','goal','matchloader'][sourceClass]
           :active.kind==='pins-goals'?['pin','goal'][sourceClass]:'toggle';
         const b={confidence,x:(data[i]-dx)/(width*scale),y:(data[count+i]-dy)/(height*scale),
           width:data[2*count+i]/(width*scale),height:data[3*count+i]/(height*scale),angle:data[(4+classCount)*count+i]};
         const cutoff=role==='toggle'?.25:Number(threshold.value);
         if(Object.values(b).every(Number.isFinite)&&confidence>=cutoff&&b.x>=0&&b.x<=1&&b.y>=0&&b.y<=1&&b.width>0&&b.height>0) {
           if(role==='toggle')toggles.push(b);
-          else candidates.push({...b,classId:role==='pin'?0:1});
+          else candidates.push({...b,classId:['pin','goal','matchloader'].indexOf(role)});
         }
       }
-      boxes=[0,1].flatMap(id=>suppressToggleDuplicates(candidates.filter(b=>b.classId===id),width,height));
+      boxes=[0,1,2].flatMap(id=>suppressToggleDuplicates(candidates.filter(b=>b.classId===id),width,height));
       const toggleBoxes=suppressToggleDuplicates(toggles,width,height);
       window.RoboCoachVision.publish(toggleBoxes);
       for (const b of boxes) if (b.classId===0)
         b.color=RoboCoachStacks.color(b,rgba,size,{width,height,scale,dx,dy});
-      stacks=RoboCoachStacks.match(boxes,width,height);
+      stacks=RoboCoachStacks.match(boxes.filter(b=>b.classId!==2),width,height);
       describeStacks();
       if(automatic.checked)useCounts(true);
       draw();
       status.textContent = active.kind+' · '+toggleBoxes.length+' Toggles · '+boxes.filter(b=>b.classId===0).length+' pin halves · '+boxes.filter(b=>b.classId===1).length+
-        ' goals · Confidence '+Number(threshold.value).toFixed(2)+'. Assigned stacks can update counts using the controls below.';
+        ' goals'+(classCount===4?' · '+boxes.filter(b=>b.classId===2).length+' Matchloaders':'')+' · Confidence '+Number(threshold.value).toFixed(2)+'. Assigned stacks can update counts using the controls below.';
     } catch (error) {
       if (token === generation) { clear(); status.textContent = 'Preview failed: '+String(error.message).slice(0,200); }
     } finally { busy = false; }
@@ -331,6 +331,32 @@
     source.addEventListener('seeking',()=>{generation++;clear();});
   }
   new MutationObserver(()=>{generation++;clear();lastRun=-Infinity;check();}).observe(scorePanel,{attributes:true,attributeFilter:['hidden']});
+  const analyze = byId('analyzeVideo');
+  function updateAnalyzeAvailability() {
+    analyze.disabled = video.readyState < 2 || video.seeking || !!video.error;
+  }
+  for (const event of ['loadstart', 'loadeddata', 'seeking', 'seeked', 'emptied', 'error']) {
+    video.addEventListener(event, updateAnalyzeAvailability);
+  }
+  updateAnalyzeAvailability();
+  analyze.onclick = () => {
+    if (scoringVideo() !== video || video.seeking) return;
+    video.pause();
+    if (videoReview.classList.contains('review-expanded')) {
+      if (!videoReview.classList.contains('fullscreen-score-open')) scoreButton.click();
+    } else if (scorePanel.hidden) {
+      showLiveScore(true);
+    }
+    visible.checked = true;
+    controls.open = true;
+    if (!model && !loading) {
+      status.textContent = 'Choose a vision ONNX model to analyze this frame.';
+      file.click();
+      return;
+    }
+    lastRun = -Infinity;
+    check();
+  };
   setInterval(check,1000);
 })();
 
