@@ -1095,6 +1095,22 @@ ink.onpointerdown = event => {
   ink.setPointerCapture(event.pointerId);
   redraw();
 };
+let queuedInkRedraw = 0;
+function scheduleInkRedraw() {
+  if (queuedInkRedraw) return;
+  queuedInkRedraw = requestAnimationFrame(() => {
+    queuedInkRedraw = 0;
+    redraw();
+  });
+}
+function appendInkPoints(event) {
+  const samples = event.getCoalescedEvents?.() ?? [];
+  for (const sample of [...samples, event]) {
+    const next = point(sample);
+    const last = active.stroke.points.at(-1);
+    if (next.x !== last.x || next.y !== last.y) active.stroke.points.push(next);
+  }
+}
 ink.onpointermove = event => {
   if (active?.id !== event.pointerId) return;
   if (!active.stroke) {
@@ -1104,18 +1120,25 @@ ink.onpointermove = event => {
     }
     return;
   }
-  active.stroke.points.push(point(event));
-  redraw();
+  appendInkPoints(event);
+  scheduleInkRedraw();
 };
-ink.onlostpointercapture = event => {
+function finishInk(event, includeEndpoint = false) {
   if (active?.id !== event.pointerId) return;
   const drew = Boolean(active.stroke);
+  if (drew && includeEndpoint) appendInkPoints(event);
   active = undefined;
+  if (queuedInkRedraw) cancelAnimationFrame(queuedInkRedraw);
+  queuedInkRedraw = 0;
   if (drew) {
+    redraw();
     updateMarks();
     saveAnnotations();
   }
-};
+}
+ink.onpointerup = event => finishInk(event, true);
+ink.onpointercancel = event => finishInk(event);
+ink.onlostpointercapture = event => finishInk(event);
 document.addEventListener('keydown', event => {
   if (byId('videoReview').hidden || undo.disabled || active ||
       event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey ||
