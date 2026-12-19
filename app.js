@@ -282,6 +282,7 @@ async function renameFolder(name, next) {
   if (currentMatch?.folder === name) currentMatch.folder = next;
 }
 function folderLabel(name) {
+  if (name === 'Unfiled') return 'Match library';
   return savedFolders.find(folder => folder.name === name)?.label ?? name;
 }
 const selectedMatchIds = new Set();
@@ -418,46 +419,50 @@ function renderLibrary() {
     if (!savedMatches.some(match => match.id === id)) selectedMatchIds.delete(id);
   }
   libraryTree.replaceChildren();
-  byId('saveFolder').textContent = 'Import into ' + folderLabel(selectedFolder);
-  for (const name of ['Unfiled', ...savedFolders.filter(folder => folder.name !== 'Unfiled').map(folder => folder.name)]) {
-    const open = expanded.has(name);
-    const folder = document.createElement('button');
-    folder.className = 'tree-folder';
-    folder.setAttribute('aria-expanded', String(open));
-    folder.dataset.selected = String(name === selectedFolder);
-    folder.innerHTML = '<span class="chevron" aria-hidden="true"></span><span class="folder-icon" aria-hidden="true"></span><span></span>';
-    folder.lastElementChild.textContent = folderLabel(name);
-    bindExplorerRow(folder, () => {
-      selectedFolder = name;
-      if (open) expanded.delete(name);
-      else expanded.add(name);
-      renderLibrary();
-      [...libraryTree.querySelectorAll('.tree-folder')].find(row => row.dataset.selected === 'true')?.focus();
-    }, folderLabel(name), next => renameFolder(name, next));
-    const heading = document.createElement('div');
-    heading.className = 'folder-heading';
-    heading.append(folder);
-    const folderActions = document.createElement('div');
-    folderActions.className = 'library-row-actions';
-    const folderVideos = savedMatches.filter(match => match.folder === name && match.kind !== 'live-frame');
-    if (folderVideos.length) {
-      folderActions.append(libraryExportButton('↓', 'Download videos in ' + folderLabel(name),
-        () => exportMatches(folderVideos, false, folderLabel(name), true)));
+  byId('saveFolder').textContent = 'New videos import into the match library.';
+  for (const name of [...savedFolders.filter(folder => folder.name !== 'Unfiled').map(folder => folder.name), 'Unfiled']) {
+    const atRoot = name === 'Unfiled';
+    const open = atRoot || expanded.has(name);
+    if (!atRoot) {
+      const folder = document.createElement('button');
+      folder.className = 'tree-folder';
+      folder.setAttribute('aria-expanded', String(open));
+      folder.dataset.selected = String(name === selectedFolder);
+      folder.innerHTML = '<span class="chevron" aria-hidden="true"></span><span class="folder-icon" aria-hidden="true"></span><span></span>';
+      folder.lastElementChild.textContent = folderLabel(name);
+      bindExplorerRow(folder, () => {
+        selectedFolder = name;
+        if (open) expanded.delete(name);
+        else expanded.add(name);
+        renderLibrary();
+        [...libraryTree.querySelectorAll('.tree-folder')].find(row => row.dataset.selected === 'true')?.focus();
+      }, folderLabel(name), next => renameFolder(name, next));
+      const heading = document.createElement('div');
+      heading.className = 'folder-heading';
+      heading.append(folder);
+      const folderActions = document.createElement('div');
+      folderActions.className = 'library-row-actions';
+      const folderVideos = savedMatches.filter(match => match.folder === name && match.kind !== 'live-frame');
+      if (folderVideos.length) {
+        folderActions.append(libraryExportButton('↓', 'Download videos in ' + folderLabel(name),
+          () => exportMatches(folderVideos, false, folderLabel(name), true)));
+      }
+      bindFolderDrop(heading, name);
+      if (name !== 'Unfiled') {
+        const remove = document.createElement('button');
+        remove.className = 'remove-folder';
+        remove.textContent = '🗑';
+        remove.title = remove.ariaLabel = 'Delete ' + folderLabel(name);
+        remove.onclick = () => deleteFolder(name);
+        folderActions.append(remove);
+      }
+      if (folderActions.childElementCount) heading.append(folderActions);
+      libraryTree.append(heading);
     }
-    bindFolderDrop(heading, name);
-    if (name !== 'Unfiled') {
-      const remove = document.createElement('button');
-      remove.className = 'remove-folder';
-      remove.textContent = '🗑';
-      remove.title = remove.ariaLabel = 'Delete ' + folderLabel(name);
-      remove.onclick = () => deleteFolder(name);
-      folderActions.append(remove);
-    }
-    if (folderActions.childElementCount) heading.append(folderActions);
-    libraryTree.append(heading);
     if (!open) continue;
     const children = document.createElement('div');
-    children.className = 'tree-children';
+    children.className = atRoot ? 'root-videos' : 'tree-children';
+    if (atRoot) bindFolderDrop(children, 'Unfiled');
     for (const match of getFolderMatches(name)) {
       const row = document.createElement('button');
       row.className = 'tree-video';
@@ -503,7 +508,12 @@ function renderLibrary() {
       videoRow.append(row, videoActions);
       children.append(videoRow);
     }
-    if (!children.childElementCount) children.textContent = 'No videos yet';
+    if (!children.childElementCount) {
+      if (atRoot) {
+        children.textContent = 'Drop videos here';
+        children.classList.add('hint');
+      } else children.textContent = 'No videos yet';
+    }
     libraryTree.append(children);
   }
   updateMatchSelection();
@@ -514,6 +524,7 @@ async function refreshLibrary() {
   ]);
   renderLibrary();
 }
+bindFolderDrop(document.querySelector('.explorer-title'), 'Unfiled');
 refreshLibrary().catch(storageError);
 byId('newFolder').onclick = () => {
   const form = byId('folderForm');
@@ -597,7 +608,7 @@ byId('importMatchVideo').onclick = () => file.click();
 file.onchange = () => {
   const blobs = Array.from(file.files);
   file.value = '';
-  if (blobs.length) importVideos(blobs, selectedFolder);
+  if (blobs.length) importVideos(blobs, 'Unfiled');
 };
 function libraryExportButton(symbol, label, action) {
   const button = document.createElement('button');
@@ -665,7 +676,7 @@ matchReviewFile.onchange = () => {
   const bundle = matchReviewFile.files[0];
   matchReviewFile.value = '';
   if (!bundle) return;
-  const folder = selectedFolder;
+  const folder = 'Unfiled';
   return changeMatch(async () => {
     const entries = await window.RoboCoachArchive.readReview(bundle);
     const matches = entries.map(entry => ({id: crypto.randomUUID(), name: entry.name, folder}));
@@ -748,6 +759,7 @@ function bindFolderDrop(heading, name) {
     if (!heading.contains(event.relatedTarget)) heading.classList.remove('drop-target');
   };
   heading.ondrop = event => {
+    if (event.defaultPrevented) return;
     event.preventDefault();
     heading.classList.remove('drop-target');
     const id = event.dataTransfer.getData(matchDragType);
