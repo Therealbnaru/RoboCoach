@@ -798,6 +798,19 @@ video.onerror = () => {
   empty.hidden = false;
   empty.textContent = 'Could not open this video. Try an MP4 or WebM your browser supports.';
 };
+document.addEventListener('keydown', event => {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
+      byId('videoReview').hidden || !Number.isFinite(video.duration) || video.readyState < 1 ||
+      !liveTabVideo.hidden || !youtubeVideo.hidden || !frozenLiveFrame.hidden ||
+      !noteDialog.hidden || document.querySelector('dialog[open]')) return;
+  const target = event.target;
+  if (target !== seek && target?.closest?.('input, textarea, select, [contenteditable], [role="slider"]')) return;
+  event.preventDefault();
+  const delta = event.key === 'ArrowRight' ? 5 : -5;
+  video.currentTime = Math.max(0, Math.min(video.duration, video.currentTime + delta));
+});
+
 function sync() {
   byId('videoScoreBadge').hidden = video.readyState < 1 || !!video.error;
   seek.value = video.currentTime;
