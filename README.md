@@ -2,11 +2,31 @@
 
 **[Open RoboCoach](https://therealbnaru.github.io/RoboCoach/)**
 
-RoboCoach is a browser app for VEX V5 robotics teams to review matches, scout teams, plan autonomous routines, and develop computer-vision-assisted scoring for Override.
+RoboCoach helps VEX V5 teams review match footage, compare teams, scout competitions, and build balanced practice schedules for **Override (2026–27)**. It runs in your browser.
 
 The long-term goal is an AI coach that connects video evidence, score swings, autonomous performance, and scouting information to explain **how a match unfolded, why a team may have lost, and what to practice or change next**.
 
-This is an active prototype. Video review, scouting, route planning, manual score calculation, experimental Toggle tracking, and four-class video-frame detection are implemented. Full automatic match scoring and the coaching chatbot are planned.
+The app also supports autonomous route planning and manual scoring. Vision-assisted scoring is experimental. Fully automatic scoring and the coaching chatbot are still in development.
+
+## Try it with live competition data
+
+Open the [hosted app](https://therealbnaru.github.io/RoboCoach/) and try one of these workflows. Public statistics load automatically from VEX Events through a Cloudflare cache.
+
+| Tab | Try this | What you'll see |
+| --- | --- | --- |
+| **Teams** | Enter `11111Y, 13722A` and click **Look up teams**. | Side-by-side records, Skills scores, scoring averages, and recent match charts. Compare up to eight team numbers or search by name in the Skills standings. |
+| **Scouting** | Enter a team number in the scouting form. | A team profile alongside your own observations and ratings. |
+| **Comp View** | Enter `RE-V5RC-26-4498` and click **Load competition**. Optionally filter by team number. | Division schedules, scores, records before each match, official rankings, and estimated team ratings. |
+| **Scrim Maker** | Enter 4–80 distinct team numbers, choose a match count and rating, then click **Generate matches**. | A schedule that aims to balance alliance strength, distribute appearances evenly, and reduce repeated pairings. |
+
+To practice with a competition roster, open **Comp View** and choose **Build scrims with these OPRs** in a division with 4–80 rated teams. Scrim Maker also supports World Skills scores, win percentage, average alliance score, average margin, and saved or manual OPR. Missing ratings use the median of available values. With no ratings, the scheduler can still balance appearances.
+
+### Reading the numbers
+
+- **Team profiles** exclude practice matches. Scores and margins describe the team's entire alliance. The recent-match chart shows up to 12 matches, with green for the team's alliance and blue for its opponents.
+- **World Skills** shows the team's driving and autonomous scores and its rank within its grade level.
+- **Comp View** shows official win points (WP), autonomous points (AP), and strength of schedule points (SP) when available. The record beside each match includes only earlier completed qualifications in that division.
+- **Division estimates** use completed qualification matches with two teams per alliance. Offensive Power Rating (OPR) estimates points contributed to an alliance. Defensive Power Rating (DPR) estimates points allowed. Calculated Contribution to Winning Margin (CCWM) equals OPR minus DPR. Treat early estimates cautiously when teams have played few matches.
 
 ## What you can use today
 
@@ -29,7 +49,7 @@ Direct YouTube playback and shared-tab capture are different modes. The embedded
 - Record match observations, pit information, robot type, and notes.
 - Rate scoring, game sense/driving, autonomous performance, and compatibility.
 - Filter scouting results by event, sort teams, and view a team's history across events.
-- Import World Skills CSV data, including rank, total score, and driving/programming breakdowns; open a team's OpenScout page.
+- Load World Skills automatically or use the CSV import as a backup.
 - Use a scrollable results panel or expand results to fullscreen.
 - Maintain a profile for your own robot and save autonomous routines.
 - Draw routes on the Override field, move nodes, undo edits, and add routes through tabs.
@@ -37,7 +57,6 @@ Direct YouTube playback and shared-tab capture are different modes. The embedded
 - Select profile routines to consider running with or against a scouted team.
 - Import and export scouting entries.
 
-Skills data uses CSV import; this is not an automatic OpenScout statistics feed.
 
 ### Scoring and model previews
 
@@ -205,6 +224,12 @@ App videos, reviews, profiles, and scouting data are stored locally in the brows
 
 Training currently happens separately in Colab, with datasets and model artifacts saved in Drive. Loading an ONNX file runs inference; it does not retrain the model. User corrections do not automatically teach the model until they are incorporated into a reviewed dataset and a later training run.
 
+### Data and hosting
+
+The hosted app sends team numbers and event codes to the [Cloudflare Worker](./cloudflare/worker.mjs), which queries [VEX Events](https://events.vex.com/api/v2). The cache holds division results for one minute, team matches for five minutes, Skills standings for 15 minutes, event details for 30 minutes, and team lookups for one hour. Newly posted results may take time to appear.
+
+For a separate deployment, set `VEX_API_TOKEN` as a Cloudflare Worker secret, update the allowed origin in `cloudflare/worker.mjs`, and point `insights.js` at your Worker. The production Worker allows the GitHub Pages origin, so a local web server needs a matching Worker configuration for live lookups. Keep credentials out of browser code and Git.
+
 ## Source layout
 
 | File | Purpose |
@@ -212,6 +237,11 @@ Training currently happens separately in Colab, with datasets and model artifact
 | [index.html](./index.html) | App structure and controls |
 | [styles.css](./styles.css) | Layout and styling |
 | [app.js](./app.js) | Video review, local storage, scouting, planners, scoring, and Toggle inference |
+| [insights.js](./insights.js) | VEX lookups, comparisons, charts, and qualification ratings |
+| [insights.css](./insights.css) | Team cards, charts, and results tables |
+| [scrim.js](./scrim.js) | Rating selection and scrim scheduling |
+| [cloudflare/worker.mjs](./cloudflare/worker.mjs) | VEX Events API access and caching |
+| [tests/insights.cjs](./tests/insights.cjs) | Sample-data tests for lookups, charts, and scrim ratings |
 | [vision-model.js](./vision-model.js) | One ONNX session for combined detection, stack matching and scoring adjustments |
 
 The app is hosted on GitHub Pages. Cleaned notebooks, selected model weights, and evaluation artifacts are now included in this repository. Full training videos and datasets remain separately managed in Drive. See the research links above.
