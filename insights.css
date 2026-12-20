@@ -101,3 +101,19 @@ input[role=combobox]:focus,textarea[role=combobox]:focus,.rc-leader button:focus
 #compBoard .rc-panel td:nth-child(4){color:#92ccff}
 #compBoard .rc-panel td:nth-child(3){font-weight:bold}
 @media(max-width:650px){.rc-event{grid-template-columns:45px minmax(0,1fr);gap:8px}.rc-event .rc-star{grid-column:2;justify-self:start}.rc-modes button{padding:8px;font-size:13px}#scrimForm,#profileForm,#scoutForm{grid-template-columns:minmax(0,1fr)}}
+
+.event-info,.roster-report{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.event-info{justify-content:space-between;padding:12px 0}
+.event-info p{margin:6px 0;color:#c3cede}
+.event-info a,.visit-list .event-link,.visit-history .event-link{color:#96ccff}
+.visit-list .event-link,.visit-history .event-link{white-space:normal;overflow-wrap:anywhere;display:block;text-align:left;border:0;padding:4px 0;background:transparent;line-height:1.45;font-size:15px}
+.event-link:hover{text-decoration:underline}
+.visit{padding:12px 0;border-top:1px solid #354356}
+.visit-history td:first-child{min-width:150px}
+.event-roster input{border:1px solid #52647c;border-radius:9px;background:#101821;color:#edf4fb;font:inherit;padding:11px;width:min(100%,340px);box-sizing:border-box}
+.event-roster .rc-scroll{max-height:300px}
+.roster-report{color:#bccbde;font-size:14px}
+.roster-report .confirmed{color:#bafa85}
+#compBoard .event-roster td:nth-child(n){color:inherit;font-weight:normal}
+#compBoard>details td:nth-child(2){white-space:normal;min-width:150px}
+#compBoard button.rc-star[aria-pressed=true]{color:#142315;background:#bafa85}

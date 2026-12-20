@@ -68,8 +68,9 @@ function stats(games,n){
 async function profile(n){
  const team=(await get('teams?number='+encodeURIComponent(n))).data.find(t=>t.number.toUpperCase()===n);
  if(!team)throw Error('Team '+n+' was not found.');
- const games=(await pages('teams/'+team.id+'/matches?season=204')).map(game).sort((a,b)=>(Date.parse(a.time)||0)-(Date.parse(b.time)||0)||a.id-b.id);
- return {team,games,...stats(games,n)};
+ const history=await pages('teams/'+team.id+'/matches?season=204').catch(()=>null);
+ const games=(history||[]).map(game).sort((a,b)=>(Date.parse(a.time)||0)-(Date.parse(b.time)||0)||a.id-b.id);
+ return {team,games,...stats(games,n),historyMissing:!history};
 }
 async function batch(numbers){
  const queue=[...numbers],out=new Map();
@@ -125,6 +126,78 @@ function bar(parent,label,value,max,color){
  const b=add(add(line,'div'),'i');b.style.width=(100*value/Math.max(1,max))+'%';b.style.background=color;
  add(line,'b',fmt(value));
 }
+function eventLink(parent,ev){
+ const b=add(parent,'button',ev.name||ev.sku,'event-link');
+ b.type='button';b.title='Open '+ev.sku;
+ b.onclick=()=>{$('compView').click();comp.elements.event.value=ev.sku;comp.elements.teams.value='';comp.requestSubmit();comp.scrollIntoView?.({block:'start'})};
+}
+function dates(e){
+ const format=s=>s?new Date(s.slice(0,10)+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
+ return [...new Set([format(e.start),format(e.end)])].filter(Boolean).join(' – ');
+}
+function place(e){return [e.location?.city,e.location?.region,e.location?.country].filter(Boolean).join(', ')}
+async function upcoming(panel,p){
+ const box=add(panel,'section',null,'visit-list');
+ add(box,'h4','Upcoming & ongoing');
+ const message=add(box,'p','Checking registrations…','hint');
+ try{
+  const events=await api.pages('teams/'+p.team.id+'/events?season=204');
+  const now=new Date();now.setHours(0,0,0,0);
+  const next=events.filter(e=>e.sku&&e.start&&new Date((e.end||e.start).slice(0,10)+'T00:00:00')>=now).sort((a,b)=>a.start.localeCompare(b.start));
+  if(!next.length){message.textContent='No upcoming registrations listed for this season.';return}
+  message.remove();
+  const more=next.length>3?document.createElement('details'):null;
+  if(more)add(more,'summary','Show '+(next.length-3)+' more events');
+  next.forEach((e,i)=>{
+   const row=add(i<3?box:more,'div',null,'visit');
+   add(row,'small',dates(e));eventLink(row,e);add(row,'small',place(e));
+  });
+  if(more)box.append(more);
+ }catch{message.textContent='Could not load registrations. Try the team lookup again.'}
+}
+function eventInfo(ev,code){
+ const info=add(board,'div',null,'event-info');
+ const where=add(info,'div');
+ add(where,'strong',dates(ev));add(where,'p',[ev.location?.venue,ev.location?.address_1,place(ev)].filter(Boolean).join(' · '));
+ const a=add(info,'a','Official event & agenda ↗');
+ a.href='https://events.vex.com/robot-competitions/vex-robotics-competition/'+encodeURIComponent(code)+'.html';a.target='_blank';a.rel='noopener noreferrer';
+ if(code==='RE-V5RC-26-4952'){
+  const section=add(board,'details');add(section,'summary','Agenda highlights · Orlando local time');
+  add(section,'p','Snapshot of the published agenda. Check the official listing above for changes.','hint');
+  table(section,['Day','Key times'],[
+   ['Sun, Dec 27','5–9 pm · Check-in, inspections, Skills and practice'],
+   ['Mon, Dec 28','7:30 am · Doors open   /   8:30 am · Drivers meeting   /   9:15 am–6:35 pm · Qualifiers, with a lunch break'],
+   ['Tue, Dec 29','9–10:30 am · Final qualifiers   /   11 am · Alliance selection   /   Eliminations and awards follow']
+  ]);
+ }
+}
+function rosterPanel(teams,numbers){
+ const wrap=add(board,'section',null,'rc-panel event-roster');
+ const head=add(wrap,'div',null,'rc-head');
+ add(head,'h3','Registered teams');
+ if(!teams){add(wrap,'p','Registration list unavailable. Check the official event page.');return}
+ const list=[...new Map(teams.filter(t=>t.number).map(t=>[t.number.toUpperCase(),t])).values()].sort((a,b)=>a.number.localeCompare(b.number,'en',{numeric:true}));
+ if(!list.length){add(wrap,'p','No registrations are currently listed.');return}
+ const input=add(head,'input');input.type='search';input.placeholder='Number, team, school or city';input.setAttribute('aria-label','Search registered teams');input.value=numbers.join(', ');
+ const report=add(wrap,'div',null,'roster-report');report.setAttribute('role','status');
+ const body=add(wrap,'div');
+ const show=()=>{
+  const terms=input.value.trim().split(/[,;]+/).map(simplify).filter(Boolean);
+  report.replaceChildren();body.replaceChildren();
+  const exact=terms.map(q=>list.find(t=>simplify(t.number)===q));
+  const shown=terms.length?list.filter(t=>exact.includes(t)||terms.some((q,i)=>!exact[i]&&simplify([t.number,t.team_name,t.organization,place(t)].join(' ')).includes(q))):list;
+  if(terms.length)terms.forEach((q,i)=>{
+   if(exact[i])add(report,'strong',exact[i].number+' · Registered','confirmed');
+   else if(/^\d+[a-z]+$/.test(q))add(report,'span',q.toUpperCase()+' · Not on the current list');
+  });
+  add(report,'span',shown.length+' of '+list.length+' teams');
+  if(input.value)add(report,'button','Show all').onclick=()=>{input.value='';show();input.focus()};
+  if(!shown.length)return;
+  table(body,['Team','Name','Organization','Location'],shown.map(t=>[t.number,t.team_name,t.organization,place(t)]));
+  body.querySelectorAll('td:first-child').forEach(td=>{const n=td.textContent;td.replaceChildren();add(td,'button',n,'rc-link').onclick=()=>teamLink(n)});
+ };
+ input.oninput=show;show();
+}
 function profile(parent,n,s,p,compact=false){
  const panel=add(parent,'article',null,'rc-panel');
  if(!compact&&(s||p)){
@@ -139,9 +212,10 @@ function profile(parent,n,s,p,compact=false){
  add(panel,'h3',[n,p?.team.team_name||s?.name].filter(Boolean).join('  ·  '));
  add(panel,'small',[p?.team.organization,p?.team.location?.region,s?.grade,'Override 2026–27'].filter(Boolean).join('  ·  '));
  if(!p&&!s){add(panel,'p','No data returned. Check the team number and connection.');return}
- cards(panel,{'Skills':s?.score,'Grade rank':s?'#'+s.rank:null,'W–L–T':p?.record,'Win rate':p?.count?fmt(p.win)+'%':null,'Avg scored':fmt(p?.avg),'Avg allowed':fmt(p?.against),'Avg margin':fmt(p?.margin),'High score':p?.best});
+ cards(panel,{'Skills':s?.score,'Grade rank':s?'#'+s.rank:null,'W–L–T':p?.historyMissing?'—':p?.record,'Win rate':p?.count?fmt(p.win)+'%':null,'Avg scored':fmt(p?.avg),'Avg allowed':fmt(p?.against),'Avg margin':fmt(p?.margin),'High score':p?.best});
  if(s){bar(panel,'Driving',s.driving,s.score,'#a9ef80');bar(panel,'Autonomous',s.programming,s.score,'#77bcff')}
- if(!p?.count){add(panel,'p',p?'No completed matches found.':'Match history unavailable.');return}
+ if(!compact&&p)upcoming(panel,p);
+ if(!p?.count){add(panel,'p',p&&!p.historyMissing?'No completed matches found.':'Match history unavailable.');return}
  if(compact)return;
  const recent=p.rows.slice(-12);
  add(panel,'h4','Last '+recent.length+' matches · oldest first');
@@ -156,14 +230,15 @@ function profile(parent,n,s,p,compact=false){
  const last=api.stats(p.rows.slice(-5),n);
  add(panel,'p','Last five or fewer · '+last.record+'   /   '+fmt(last.margin)+' average margin');
  const groups=new Map();
- for(const g of p.rows){if(!groups.has(g.event))groups.set(g.event,[]);groups.get(g.event).push(g)}
+ for(const g of p.rows){const key=g.code||g.event;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(g)}
  add(panel,'h4','By competition');
- table(panel,['Event','W–L–T','Avg','Margin'],[...groups].reverse().map(([e,g])=>{const a=api.stats(g,n);return [e,a.record,fmt(a.avg),fmt(a.margin)]}));
- const events=add(panel,'div',null,'tools');
- for(const [e,g] of groups)if(g[0].code){
-  const b=add(events,'button',g[0].code);b.title='Open '+e;
-  b.onclick=()=>{$('compView').click();comp.elements.event.value=g[0].code;comp.elements.teams.value='';comp.requestSubmit()};
- }
+ const past=add(panel,'div',null,'visit-history');
+ const history=[...groups.values()].reverse();
+ table(past,['Event','W–L–T','Avg','Margin'],history.map(g=>{const a=api.stats(g,n);return [g[0].event,a.record,fmt(a.avg),fmt(a.margin)]}));
+ past.querySelectorAll('td:first-child').forEach((td,i)=>{
+  const g=history[i][0];if(!g.code)return;
+  td.replaceChildren();eventLink(td,{sku:g.code,name:g.event});
+ });
  const details=add(panel,'details');add(details,'summary','Match history ('+p.count+')');
  table(details,['Match','Alliance','Opponent','Score','Result'],p.rows.slice().reverse().map(g=>[g.name,(g.red.includes(n)?g.red:g.blue).join(' + '),(g.red.includes(n)?g.blue:g.red).join(' + '),g.own+' – '+g.opp,g.outcome]));
 }
@@ -440,20 +515,23 @@ comp.onsubmit=async e=>{
   code=matches[0].sku;if(id!==lookup)return;comp.elements.event.value=code;
  }
  const ev=(await api.get('events?sku='+encodeURIComponent(code))).data.find(t=>t.sku===code);
- if(!ev?.divisions?.length)throw Error('Check the event code. No divisions found.');
- const groups=await Promise.all(ev.divisions.map(async d=>{
+ if(!ev)throw Error('Event not found. Check the event code.');
+ const [teams,groups]=await Promise.all([api.pages('events/'+ev.id+'/teams').catch(()=>null),Promise.all((ev.divisions||[]).map(async d=>{
  const path='events/'+ev.id+'/divisions/'+d.id;
- const [matches,rankings]=await Promise.all([api.pages(path+'/matches'),api.pages(path+'/rankings').catch(()=>[])]);
- return [d.name,matches.map(api.game).filter(g=>g.round!==1),new Map(rankings.filter(r=>r.team?.name).map(r=>[r.team.name.toUpperCase(),r]))];
- }));
+ const [matches,rankings]=await Promise.all([api.pages(path+'/matches').catch(()=>null),api.pages(path+'/rankings').catch(()=>[])]);
+ return [d.name,(matches||[]).map(api.game).filter(g=>g.round!==1),new Map(rankings.filter(r=>r.team?.name).map(r=>[r.team.name.toUpperCase(),r])),matches===null];
+ }))]);
  if(id!==lookup)return;
  cs.textContent='';
  const heading=add(board,'div',null,'rc-head');
- const title=add(heading,'div');add(title,'small',code);add(title,'h2',ev.name);bookmark(heading,code);
+ const title=add(heading,'div');add(title,'small',code);add(title,'h2',ev.name);bookmark(heading,code);eventInfo(ev,code);
  const all=groups.flatMap(g=>g[1]);
  const played=all.filter(g=>g.played);
- cards(board,{'Divisions':groups.length,'Teams':new Set(all.flatMap(g=>[...g.red,...g.blue])).size,'Matches played':played.length+' / '+all.length,'High score':played.length?Math.max(...played.flatMap(g=>[g.r,g.b])):'—'});
- if(!all.length){add(board,'p','The match schedule has not been posted yet. Save this event to check back later.');return}
+ cards(board,{'Divisions':groups.length,'Registered':teams?.length??'—','Matches played':all.length?played.length+' / '+all.length:'—','High score':played.length?Math.max(...played.flatMap(g=>[g.r,g.b])):'—'});
+ rosterPanel(teams,numbers);
+ const incomplete=groups.some(g=>g[3]);
+ if(incomplete)add(board,'p','Some match schedules could not be loaded.');
+ if(!all.length){if(!incomplete)add(board,'p','The match schedule has not been posted yet.');return}
  if(numbers.length)add(board,'p','Event totals include all teams. Showing matches for '+numbers.join(', ')+'.','hint');
  let matched=false;
  for(const [name,games,ranking] of groups){
@@ -518,7 +596,7 @@ comp.onsubmit=async e=>{
  };
  stage.onchange=draw;draw();
  }
- if(!matched)cs.textContent='No matches found for this filter.';
+ if(!matched)add(board,'p','No scheduled matches for this filter.');
  }catch(err){if(id===lookup)cs.textContent=err.message}
 };
 })();

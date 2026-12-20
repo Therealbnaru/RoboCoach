@@ -29,6 +29,11 @@ function upstreamFor(url) {
     if (!["High School", "Middle School"].includes(grade)) throw new Error("Invalid grade");
     path = "/api/seasons/" + numeric(p.get("season"), "204") + "/skills";
     params = {"grade_level":grade}; auth = false; ttl = 900;
+  } else if (/^\/api\/(events\/\d{1,8}\/teams|teams\/\d{1,8}\/events)$/.test(url.pathname)) {
+    path=url.pathname.replace("/api/","/api/v2/");
+    params={page:numeric(p.get("page"),"1"),per_page:"100"};
+    if(path.endsWith("/events"))params["season[]"]="204";
+    ttl=300;
   } else if (url.pathname === "/api/calendar") {
     const page=numeric(p.get("page"),"1");
     if(+page<1||+page>50)throw new Error("Invalid page");
@@ -76,7 +81,8 @@ export default {
     catch{return cors(json({error:"VEX Events is unavailable"},502));}
     if(!response.ok)return cors(json({error:"VEX Events returned "+response.status},response.status===429?429:502));
     let body;
-    try{body=await response.json();}catch{return cors(json({error:"VEX Events returned invalid JSON"},502));}
+    try{body=await response.json();
+    }catch{return cors(json({error:"VEX Events returned invalid JSON"},502));}
     if(url.pathname==="/api/calendar"){
       body={meta:{last_page:body.meta?.last_page},data:(body.data||[]).map(e=>({
         sku:e.sku,name:e.name,date:e.start?.slice(0,10),city:e.location?.city,region:e.location?.region,country:e.location?.country

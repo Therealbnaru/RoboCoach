@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RoboCoach · Match review and scouting</title>
 <link rel="stylesheet" href="./styles.css?v=auto-score-1">
-<link rel="stylesheet" href="./insights.css?v=3">
+<link rel="stylesheet" href="./insights.css?v=4">
 <link rel="stylesheet" href="./workspace.css?v=1">
 <style>
 header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap; }
@@ -107,7 +107,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 #scrim th, #scrim td { white-space: nowrap; }
 </style>
 <main>
-<header><span class="app-brand">RoboCoach</span><nav class="tools" aria-label="RoboCoach views"><button id="reviewView" aria-pressed="true">Video Review</button><button id="scoutView" aria-pressed="false">Scouting</button><button id="teamsView" aria-pressed="false">Teams</button><button id="compView" aria-pressed="false">Events</button><button id="scrimView" aria-pressed="false">Scrim Maker</button><button id="profileView" aria-pressed="false">Profile</button></nav><span id="appVersion" class="app-version" aria-label="RoboCoach version 2026.12.20.4">v2026.12.20.4</span></header>
+<header><span class="app-brand">RoboCoach</span><nav class="tools" aria-label="RoboCoach views"><button id="reviewView" aria-pressed="true">Video Review</button><button id="scoutView" aria-pressed="false">Scouting</button><button id="teamsView" aria-pressed="false">Teams</button><button id="compView" aria-pressed="false">Events</button><button id="scrimView" aria-pressed="false">Scrim Maker</button><button id="profileView" aria-pressed="false">Profile</button></nav><span id="appVersion" class="app-version" aria-label="RoboCoach version 2026.12.20.5">v2026.12.20.5</span></header>
 <aside class="library" aria-label="Match library">
 <div class="explorer-title"><h2>Match library</h2><button id="newFolder" title="New folder" aria-label="New folder">＋</button></div>
 <div class="tools">
@@ -249,7 +249,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 </div>
 </section>
 <section class="review" id="competition" hidden aria-labelledby="compTitle">
-<div class="rc-head"><div><small>V5RC &nbsp; / &nbsp; OVERRIDE 2026–27</small><h1 id="compTitle">Events</h1></div><button id="allEvents">Browse calendar</button></div><p class="hint">Choose an Override event to explore schedules and division ratings. Leave the team filter blank for the full field.</p>
+<div class="rc-head"><div><small>V5RC &nbsp; / &nbsp; OVERRIDE 2026–27</small><h1 id="compTitle">Events</h1></div><button id="allEvents">Browse calendar</button></div><p class="hint">Open an event to see dates, registration and matches. Enter a team number to check its registration before the schedule is posted.</p>
 <form id="eventSearch" class="scout-form">
 <label>Competition<input name="event" required placeholder="Search by name, city or event code"></label>
 <label>Filter teams (optional)<input name="teams" placeholder="13722A, 13722Z"></label>
@@ -342,7 +342,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 <script src="./override-scoring.js?v=scoring-audit-1"></script>
 <script src="./match-archive.js?v=1"></script>
 <script src="./app.js?v=scrim-maker-1"></script>
-<script src="./teams.js?v=1"></script><script src="./competition.js?v=2"></script><script src="./insights.js?v=3"></script>
+<script src="./teams.js?v=1"></script><script src="./competition.js?v=2"></script><script src="./insights.js?v=4"></script>
 <script src="./scrim.js?v=3"></script>
 <script src="./workspace.js?v=1"></script>
 <script src="./vision-model.js?v=scoring-audit-1"></script>

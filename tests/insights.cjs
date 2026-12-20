@@ -16,10 +16,10 @@ w.eval(fs.readFileSync('scrim.js','utf8'));
  for(const metric of ['skills','margin','avg','win']){
  f.elements.metric.value=metric;await submit('scrimForm');assert.equal($('scrimMatches').rows.length,3,$('scrimStatus').textContent);assert.equal(+$('scrimRatings').querySelector('input').value,({skills:130,margin:5,avg:105,win:50})[metric]);}
  $('scoutForm').elements.team.value='1A';$('scoutForm').elements.team.dispatchEvent(new w.Event('input'));await new Promise(r=>setTimeout(r,650));assert.match($('scoutStats').textContent,/130/);
- const board=$('compBoard');
- const filter=board.querySelector('[aria-label="Match status"]');filter.selectedIndex=2;filter.dispatchEvent(new w.Event('change'));assert.equal(board.querySelectorAll('.rc-panel tbody tr').length,1);
+ const board=$('compBoard');assert.equal(board.querySelectorAll('.event-roster .rc-link').length,4);
+ const filter=board.querySelector('[aria-label="Match status"]');filter.selectedIndex=2;filter.dispatchEvent(new w.Event('change'));assert.equal(filter.closest('section').querySelectorAll('tbody tr').length,1);
  board.querySelector('.rc-star').click();assert.match(w.localStorage.getItem('rc.events'),/4498/);
- const sort=board.querySelector('[aria-label="Sort division standings"]');sort.value='OPR';sort.dispatchEvent(new w.Event('change'));assert.equal(board.querySelectorAll('.rc-link').length,4);
+ const sort=board.querySelector('[aria-label="Sort division standings"]');sort.value='OPR';sort.dispatchEvent(new w.Event('change'));assert.equal(board.querySelectorAll('details .rc-link').length,4);
  board.querySelector('details>button').click();await new Promise(r=>setTimeout(r,5));assert.match($('scrimRatings').textContent,/Division OPR/);
  const tick=()=>new Promise(resolve=>setTimeout(resolve,20));
  const search=async(input,value)=>{input.value=value;input.dispatchEvent(new w.Event('input'));await tick();assert.ok($('rc-options').children.length);for(const key of ['ArrowDown','Enter'])input.dispatchEvent(new w.KeyboardEvent('keydown',{key}));await tick()};
