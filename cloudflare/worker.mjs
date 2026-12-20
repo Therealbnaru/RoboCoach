@@ -29,6 +29,10 @@ function upstreamFor(url) {
     if (!["High School", "Middle School"].includes(grade)) throw new Error("Invalid grade");
     path = "/api/seasons/" + numeric(p.get("season"), "204") + "/skills";
     params = {"grade_level":grade}; auth = false; ttl = 900;
+  } else if (url.pathname === "/api/calendar") {
+    const page=numeric(p.get("page"),"1");
+    if(+page<1||+page>50)throw new Error("Invalid page");
+    path="/api/v2/events";params={"season[]":"204","page":page,"per_page":"250"};ttl=21600;
   } else if (url.pathname === "/api/events") {
     const sku=(p.get("sku")||"").toUpperCase().trim();
     if(!/^(?:RE-V5RC|VE-V5)-\d{2}-\d{4,6}$/.test(sku))throw new Error("Use an event code like RE-V5RC-26-4498");
@@ -73,6 +77,11 @@ export default {
     if(!response.ok)return cors(json({error:"VEX Events returned "+response.status},response.status===429?429:502));
     let body;
     try{body=await response.json();}catch{return cors(json({error:"VEX Events returned invalid JSON"},502));}
+    if(url.pathname==="/api/calendar"){
+      body={meta:{last_page:body.meta?.last_page},data:(body.data||[]).map(e=>({
+        sku:e.sku,name:e.name,date:e.start?.slice(0,10),city:e.location?.city,region:e.location?.region,country:e.location?.country
+      }))};
+    }
     const result=json(body,200,{"Cache-Control":"public, max-age="+route.ttl});
     ctx.waitUntil(caches.default.put(key,result.clone()).catch(()=>{}));
     return cors(result);

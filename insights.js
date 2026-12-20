@@ -26,6 +26,15 @@ async function pages(path){
  }
  throw Error('Too many pages to show complete results.');
 }
+let calendarLoad;
+function calendar(){
+ if(!calendarLoad)calendarLoad=(async()=>{
+ const first=await get('calendar?page=1');
+ const rest=await Promise.all(Array.from({length:first.meta.last_page-1},(_,i)=>get('calendar?page='+(i+2))));
+ return [first,...rest].flatMap(p=>p.data).filter(e=>e.sku&&e.name);
+ })().catch(err=>{calendarLoad=null;throw err});
+ return calendarLoad;
+}
 async function skills(){
  const grades=await Promise.allSettled(['High School','Middle School'].map(g=>get('skills?grade='+encodeURIComponent(g))));
  const list=new Map();
@@ -89,7 +98,7 @@ function ratings(games){
  const off=solve(1),def=solve(2);
  return [...byTeam.keys()].map(n=>({n,opr:off.get(n),dpr:def.get(n),ccwm:off.get(n)-def.get(n)})).sort((a,b)=>b.ccwm-a.ccwm);
 }
-return {ratings,get,pages,game,stats,skills,profile,batch};
+return {calendar,ratings,get,pages,game,stats,skills,profile,batch};
 })();
 (()=>{
 const $=id=>document.getElementById(id), api=RCStats;
@@ -118,6 +127,15 @@ function bar(parent,label,value,max,color){
 }
 function profile(parent,n,s,p,compact=false){
  const panel=add(parent,'article',null,'rc-panel');
+ if(!compact&&(s||p)){
+  const actions=add(panel,'div',null,'rc-actions');
+  star(actions,n);
+  add(actions,'button','Scout team').onclick=()=>{
+   if(scout.value&&scout.value.trim().toUpperCase()!==n){status.textContent='Finish or clear your current scouting entry first.';return}
+   $('scoutView').click();scout.value=n;scout.dispatchEvent(new Event('input',{bubbles:true}));
+  };
+  add(actions,'button','Remove').onclick=()=>{const ns=split(query.value).filter(t=>t!==n);if(ns.length)openTeams(ns);else form.reset()};
+ }
  add(panel,'h3',[n,p?.team.team_name||s?.name].filter(Boolean).join('  ·  '));
  add(panel,'small',[p?.team.organization,p?.team.location?.region,s?.grade,'Override 2026–27'].filter(Boolean).join('  ·  '));
  if(!p&&!s){add(panel,'p','No data returned. Check the team number and connection.');return}
@@ -150,11 +168,158 @@ function profile(parent,n,s,p,compact=false){
  table(details,['Match','Alliance','Opponent','Score','Result'],p.rows.slice().reverse().map(g=>[g.name,(g.red.includes(n)?g.red:g.blue).join(' + '),(g.red.includes(n)?g.blue:g.red).join(' + '),g.own+' – '+g.opp,g.outcome]));
 }
 const form=$('profileSearch'),out=$('insights'),status=$('lookupMessage');
-$('leaders').onclick=()=>{form.reset();form.requestSubmit()};
+
+const query=form.elements.number, discovery=$('discover');
+const split=value=>[...new Set(value.trim().toUpperCase().split(/[\s,;]+/).filter(Boolean))];
+function openTeams(ns){query.value=ns.join(', ');form.requestSubmit()}
+function includeTeam(n){
+ const ns=split(query.value);
+ if(ns.includes(n)){query.value=ns.filter(t=>t!==n).join(', ');refreshSelected();return}
+ if(ns.length>=8){status.textContent='Remove a team before adding a ninth.';return}
+ query.value=[...ns,n].join(', ');refreshSelected();
+}
+function refreshSelected(){
+ const ns=split(query.value);
+ for(const b of document.querySelectorAll('[data-compare]')){
+ const yes=ns.includes(b.dataset.compare);
+ b.textContent=yes?'✓ Added':'+ Compare';b.setAttribute('aria-pressed',String(yes));
+ }
+ $('compareNow').hidden=!ns.length;
+ $('compareNow').textContent='Look up selected ('+ns.length+')';
+}
+const compareNow=add(discovery.querySelector('.rc-head'),'button','Look up selected');
+compareNow.id='compareNow';compareNow.hidden=true;
+compareNow.onclick=()=>{form.requestSubmit();form.scrollIntoView({block:'nearest'})};
+query.addEventListener('input',refreshSelected);
+let pins=[];
+try{pins=JSON.parse(localStorage.getItem('rc.favorites')||'[]').filter(n=>/^\d[A-Z0-9]*$/.test(n))}catch{}
+function favorites(){
+ const box=$('shortlist');box.replaceChildren();
+ add(box,'strong','Favorites');
+ if(!pins.length)add(box,'span','Star a team to keep it here on this device.');
+ for(const n of pins){
+ const b=add(box,'button',n);b.onclick=()=>openTeams([n]);
+ }
+ if(pins.length>=2&&pins.length<=8)add(box,'button','Compare favorites').onclick=()=>openTeams(pins);
+ for(const b of document.querySelectorAll('[data-fav]')){
+ const pinned=pins.includes(b.dataset.fav);
+ b.textContent=pinned?'★ Saved':'☆ Save';b.setAttribute('aria-pressed',String(pinned));
+ }
+}
+function star(parent,n){
+ const b=add(parent,'button',null,'rc-star');b.dataset.fav=n;
+ b.setAttribute('aria-label','Favorite '+n);
+ b.onclick=()=>{
+ pins=pins.includes(n)?pins.filter(t=>t!==n):[...pins,n];
+ try{localStorage.setItem('rc.favorites',JSON.stringify(pins))}catch{status.textContent='Favorites are available for this session only.'}
+ favorites();
+ };
+ favorites();
+}
+favorites();
+let count=8,leaderRun=0;
+async function leaders(){
+ const id=++leaderRun,box=$('topSkills'),grade=$('grade').value;
+ box.textContent='Loading World Skills…';
+ try{
+ const s=await api.skills();if(id!==leaderRun)return;
+ const list=[...s.values()].filter(t=>!grade||t.grade===grade).sort((a,b)=>b.score-a.score);
+ box.replaceChildren();
+ if(!list.length||s.partial)add(box,'p','Some standings are unavailable. Try again shortly.');
+ for(const t of list.slice(0,count)){
+ const row=add(box,'div',null,'rc-leader');
+ const b=add(row,'button',t.number);b.onclick=()=>{openTeams([t.number]);form.scrollIntoView({block:'nearest'})};
+ const label=add(row,'div');add(label,'strong',t.name||t.number);add(label,'small',(t.grade||'Skills')+' · #'+t.rank);
+ add(row,'strong',t.score+' pts');const plus=add(row,'button','+ Compare');plus.setAttribute('aria-label','Add '+t.number+' to comparison');plus.dataset.compare=t.number;plus.onclick=()=>includeTeam(t.number);
+ }
+ refreshSelected();
+ if(count<list.length)add(box,'button','Show more teams').onclick=()=>{count+=20;leaders()};
+ }catch{box.textContent='Standings unavailable. You can still look up a team by number.'}
+}
+$('grade').onchange=()=>{count=8;leaders()};
+$('teamsView').addEventListener('click',()=>{if(!discovery.hidden)leaders()});
+form.onreset=()=>{closeMenu();query.value='';refreshSelected();run++;out.replaceChildren();discovery.hidden=false;status.textContent='Choose a suggestion or enter up to eight team numbers.';leaders()};
+$('leaders').onclick=()=>{form.reset();count=30;leaders()};
+const simplify=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const results=add(document.body,'div',null,'rc-suggest');
+results.hidden=true;results.id='rc-options';results.setAttribute('role','listbox');
+let owner,epoch=0,active=-1,actions=[];
+function closeMenu(){
+ epoch++;results.hidden=true;results.replaceChildren();active=-1;actions=[];
+ if(owner){owner.setAttribute('aria-expanded','false');owner.removeAttribute('aria-activedescendant')}
+ owner=null;
+}
+function position(){
+ if(!owner)return;
+ const r=owner.getBoundingClientRect(),width=Math.min(innerWidth-24,Math.max(340,r.width));
+ const above=innerHeight-r.bottom<220&&r.top>innerHeight-r.bottom;
+ Object.assign(results.style,{width:width+'px',left:Math.max(12,Math.min(r.left,innerWidth-width-12))+'px',top:above?'auto':r.bottom+5+'px',bottom:above?innerHeight-r.top+5+'px':'auto',maxHeight:Math.min(360,Math.max(100,(above?r.top:innerHeight-r.bottom)-16))+'px'});
+}
+window.addEventListener('resize',position);
+window.addEventListener('scroll',position,true);
+function suggest(input,kind,multiple=false){
+ const event=kind==='event';
+ input.autocomplete='off';input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-controls',results.id);input.setAttribute('aria-expanded','false');
+ let choosing=false;
+ async function update(){
+ if(choosing)return;
+ closeMenu();
+ const value=input.value,parts=multiple?value.split(/[,;\n]/):[value],last=parts.pop(),q=simplify(last);
+ if(!q)return;
+ const id=epoch;owner=input;results.hidden=false;position();input.setAttribute('aria-expanded','true');results.textContent='Searching…';
+ try{
+ const source=event?await api.calendar():[...(await api.skills()).values()];
+ if(id!==epoch||value!==input.value)return;
+ const options=[];
+ for(const t of source){
+ const code=event?t.sku:t.number,location=event?[t.city,t.region,t.country].filter(Boolean).join(', '):'';
+ const key=simplify(code),name=simplify(t.name),text=key+' '+name+' '+simplify(location);
+ if(!q.split(/\s+/).every(word=>text.includes(word)))continue;
+ const priority=key===q?0:key.startsWith(q)?1:name.startsWith(q)?2:3;
+ options.push({code,t,location,priority});
+ }
+ results.replaceChildren();
+ if(!options.length){results.textContent=event?'No match. Try another city or enter a code.':'No Skills match. You can still enter a team number.';return}
+ options.sort((a,b)=>a.priority-b.priority||String(b.t.date||'').localeCompare(String(a.t.date||'')));
+ for(const {code,t,location} of options.slice(0,8)){
+ const row=add(results,'div');row.setAttribute('role','option');row.id='rc-opt-'+actions.length;
+ add(row,'strong',event?t.name:code+' · '+(t.name||''));
+ add(row,'small',event?[code,t.date,location].filter(Boolean).join(' · '):[t.grade,t.score+' Skills points'].filter(Boolean).join(' · '));
+ const select=()=>{
+ closeMenu();choosing=true;
+ input.value=multiple?[...new Set([...split(parts.join(',')),code])].join(', '):code;
+ input.dispatchEvent(new Event('input',{bubbles:true}));choosing=false;
+ if(input===query)form.requestSubmit();
+ };
+ actions.push(select);row.onpointerdown=e=>e.preventDefault();row.onmousedown=e=>e.preventDefault();row.onclick=select;
+ }
+ }catch{if(id===epoch)results.textContent='Suggestions unavailable. Enter a code directly.'}
+ }
+ input.addEventListener('input',update);
+ input.addEventListener('focus',update);
+ input.addEventListener('blur',()=>{if(owner===input)closeMenu()});
+ input.addEventListener('keydown',e=>{
+ if(owner!==input)return;
+ if(e.key==='Escape'){e.preventDefault();closeMenu();return}
+ if(!actions.length)return;
+ if(e.key==='Enter'&&active>=0){e.preventDefault();actions[active]();return}
+ if(!['ArrowDown','ArrowUp'].includes(e.key))return;
+ e.preventDefault();active=active<0?(e.key==='ArrowDown'?0:actions.length-1):(active+(e.key==='ArrowDown'?1:-1)+actions.length)%actions.length;
+ [...results.children].forEach((el,i)=>el.setAttribute('aria-selected',String(i===active)));
+ const chosen=results.children[active];input.setAttribute('aria-activedescendant',chosen.id);chosen.scrollIntoView?.({block:'nearest'});
+ });
+}
+suggest(query,'team',true);
+suggest($('eventSearch').elements.event,'event');
+suggest($('newScoutEvent'),'event');
+suggest($('scoutForm').elements.team,'team');
+suggest($('eventSearch').elements.teams,'team',true);
+suggest($('scrimForm').elements.teams,'team',true);
+
 let run=0;
 form.onsubmit=async e=>{
- e.preventDefault();const id=++run;
- const q=form.elements.number.value.trim().toUpperCase();out.replaceChildren();
+ e.preventDefault();closeMenu();const id=++run;discovery.hidden=true;
+ const q=form.elements.number.value.trim().toUpperCase().replace(/[,;]+$/,'');out.replaceChildren();
  status.textContent='Looking up teams…';
  const s=await api.skills().catch(()=>new Map());
  if(run!==id)return;
@@ -199,10 +364,15 @@ $('scoutView').addEventListener('click',async()=>{
 const comp=$('eventSearch'),cs=$('eventStatus'),board=$('compBoard');
 let lookup=0;
 comp.onsubmit=async e=>{
- e.preventDefault();const id=++lookup;
- const code=comp.elements.event.value.trim().toUpperCase(),numbers=comp.elements.teams.value.toUpperCase().split(/[\s,;]+/).filter(Boolean);
+ e.preventDefault();closeMenu();const id=++lookup;
+ let code=comp.elements.event.value.trim().toUpperCase();const numbers=comp.elements.teams.value.toUpperCase().split(/[\s,;]+/).filter(Boolean);
  board.replaceChildren();cs.textContent='Loading divisions…';
  try{
+ if(!/^(RE-V5RC|VE-V5)-\d{2}-\d{4,6}$/.test(code)){
+  const matches=(await api.calendar()).filter(e=>simplify(e.name).includes(simplify(code)));
+  if(matches.length!==1)throw Error('Choose a competition from the suggestions or enter its full code.');
+  code=matches[0].sku;if(id!==lookup)return;comp.elements.event.value=code;
+ }
  const ev=(await api.get('events?sku='+encodeURIComponent(code))).data.find(t=>t.sku===code);
  if(!ev?.divisions?.length)throw Error('Check the event code. No divisions found.');
  const groups=await Promise.all(ev.divisions.map(async d=>{

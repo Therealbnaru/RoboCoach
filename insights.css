@@ -38,3 +38,31 @@
 #scoutStats .rc-grid strong{font-size:17px}
 .rc-panel .tools{flex-wrap:wrap}
 .rc-panel h3{overflow-wrap:anywhere}
+#teams,#competition{max-width:1240px;width:100%;margin-inline:auto;min-width:0;box-sizing:border-box}
+.rc-head,.rc-actions,.rc-list{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rc-head{justify-content:space-between;margin-bottom:18px}
+.rc-head h1{margin:5px 0 0}
+.rc-head small{color:#a9ef80;letter-spacing:.11em;font-weight:650;font-size:11px}
+.rc-head select{background:#202c3a;color:#eef4fc;border:1px solid #47556a;padding:8px;border-radius:7px}
+.rc-search,#eventSearch{padding:18px;background:#161f2b;border:1px solid #354356;border-radius:14px;max-width:none}
+.rc-search input{box-sizing:border-box;min-width:0}
+.rc-search label{min-width:0}
+.rc-actions{margin-bottom:16px}
+.rc-list{margin:16px 0;font-size:14px;color:#b7c5d8}
+.rc-list button,.rc-actions button{padding:6px 11px;font-size:13px}
+.rc-star[aria-pressed=true]{color:#ffe086}
+.rc-leader{display:grid;grid-template-columns:100px minmax(0,1fr) 90px 110px;align-items:center;gap:16px;border-top:1px solid #304054;padding:11px 0;font-size:14px}
+.rc-leader small{display:block}
+.rc-leader strong{overflow-wrap:anywhere}
+.rc-leader>strong{color:#bafa85;font-variant-numeric:tabular-nums;text-align:right}
+.rc-leader button{padding:8px;font-size:14px}
+.rc-leader button:first-child{color:#a5d4ff;font-weight:700}
+.rc-suggest{position:fixed;z-index:10000;overflow:auto;overscroll-behavior:contain;background:#192332;color:#edf3fb;border:1px solid #50617a;box-shadow:0 12px 28px #0007;border-radius:10px;padding:6px;box-sizing:border-box;font-size:14px}
+.rc-suggest [role=option]{cursor:pointer;padding:10px;border-radius:6px}
+.rc-suggest [role=option]:hover,.rc-suggest [aria-selected=true]{background:#30425b}
+.rc-suggest small{display:block;color:#b7cce4;margin-top:4px;font-size:13px}
+input[role=combobox]:focus,textarea[role=combobox]:focus,.rc-leader button:focus-visible{outline:2px solid #a9ef80;outline-offset:2px}
+@media(max-width:650px){.rc-leader{grid-template-columns:82px minmax(0,1fr) 74px;gap:8px}.rc-leader button:last-child{grid-column:2/4;justify-self:start}.rc-search,#eventSearch{padding:12px}.rc-search input{font-size:16px}#eventSearch{grid-template-columns:1fr}.rc-head{gap:6px}}
+
+.rc-leader button[aria-pressed=true],#compareNow{background:#bafa85;color:#142315;border-color:#bafa85}
+.rc-head [hidden],.rc-suggest[hidden]{display:none!important}

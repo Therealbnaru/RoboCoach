@@ -2,8 +2,9 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>RoboCoach Video Review</title>
+<title>RoboCoach · Match review and scouting</title>
 <link rel="stylesheet" href="./styles.css?v=auto-score-1">
+<link rel="stylesheet" href="./insights.css?v=2">
 <style>
 header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap; }
 #noteDialog {
@@ -105,7 +106,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 #scrim th, #scrim td { white-space: nowrap; }
 </style>
 <main>
-<header><span class="app-brand">RoboCoach</span><nav class="tools" aria-label="RoboCoach views"><button id="reviewView" aria-pressed="true">Video Review</button><button id="scoutView" aria-pressed="false">Scouting</button><button id="teamsView" aria-pressed="false">Teams</button><button id="compView" aria-pressed="false">Comp View</button><button id="scrimView" aria-pressed="false">Scrim Maker</button><button id="profileView" aria-pressed="false">Profile</button></nav><span id="appVersion" class="app-version" aria-label="RoboCoach version 2026.12.20.1">v2026.12.20.1</span></header>
+<header><span class="app-brand">RoboCoach</span><nav class="tools" aria-label="RoboCoach views"><button id="reviewView" aria-pressed="true">Video Review</button><button id="scoutView" aria-pressed="false">Scouting</button><button id="teamsView" aria-pressed="false">Teams</button><button id="compView" aria-pressed="false">Comp View</button><button id="scrimView" aria-pressed="false">Scrim Maker</button><button id="profileView" aria-pressed="false">Profile</button></nav><span id="appVersion" class="app-version" aria-label="RoboCoach version 2026.12.20.2">v2026.12.20.2</span></header>
 <aside class="library" aria-label="Match library">
 <div class="explorer-title"><h2>Match library</h2><button id="newFolder" title="New folder" aria-label="New folder">＋</button></div>
 <div class="tools">
@@ -196,7 +197,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 <div class="scout-workspace" id="scoutWorkspace"><div class="scout-column"><div id="scoutStats" aria-live="polite"></div><form id="scoutForm" class="scout-form">
 <label>Entry type<select name="kind"><option>Match observation</option><option>Pit interview</option></select></label>
 <label>Team number<input name="team" required maxlength="30"></label>
-<label>Event<select name="event"><option value="">No event</option></select><input id="newScoutEvent" aria-label="New event name" placeholder="New event name" maxlength="100" hidden></label>
+<label>Event<select name="event"><option value="">No event</option></select><input id="newScoutEvent" aria-label="New event name" placeholder="Find an event or type a custom name" maxlength="100" hidden></label>
 <label>Scout<input name="scout" maxlength="80"></label><label>Robot type<input name="robotType" maxlength="100"></label>
 <label id="matchFields">Match # / alliance color<input name="match"></label>
 <fieldset class="scout-rating wide"><legend>Scoring / 10</legend><select name="scoring" hidden aria-label="Scoring rating"><option value=""></option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select><div class="scout-rating-buttons"><button type="button" aria-pressed="false" aria-label="1 out of 10">1</button><button type="button" aria-pressed="false" aria-label="2 out of 10">2</button><button type="button" aria-pressed="false" aria-label="3 out of 10">3</button><button type="button" aria-pressed="false" aria-label="4 out of 10">4</button><button type="button" aria-pressed="false" aria-label="5 out of 10">5</button><button type="button" aria-pressed="false" aria-label="6 out of 10">6</button><button type="button" aria-pressed="false" aria-label="7 out of 10">7</button><button type="button" aria-pressed="false" aria-label="8 out of 10">8</button><button type="button" aria-pressed="false" aria-label="9 out of 10">9</button><button type="button" aria-pressed="false" aria-label="10 out of 10">10</button></div></fieldset>
@@ -246,9 +247,9 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 </div>
 </section>
 <section class="review" id="competition" hidden aria-labelledby="compTitle">
-<h1 id="compTitle">Comp View</h1>
+<h1 id="compTitle">Comp View</h1><p class="hint">Choose an Override event to explore schedules and division ratings. Leave the team filter blank for the full field.</p>
 <form id="eventSearch" class="scout-form">
-<label>VEX event code<input name="event" required placeholder="RE-V5RC-26-4498"></label>
+<label>Competition<input name="event" required placeholder="Search by name, city or event code"></label>
 <label>Filter teams (optional)<input name="teams" placeholder="13722A, 13722Z"></label>
 <div class="tools wide"><button type="submit">Load competition</button></div></form>
 <p id="eventStatus" role="status"></p><div id="compBoard"></div><details><summary>Manual results backup</summary><form id="compForm" class="scout-form">
@@ -265,10 +266,13 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 </div>
 </details></section>
 <section class="review" id="teams" hidden aria-labelledby="teamsTitle">
-<h1 id="teamsTitle">Teams</h1>
-<form id="profileSearch" class="rc-search"><label>Team numbers or Skills team name<input name="number" maxlength="160" placeholder="11111Y, 13722A or Astraea"></label><button>Look up teams</button><button type="button" id="leaders">Skills leaders</button></form>
-<p id="lookupMessage" class="hint" role="status">Compare up to eight teams with comma-separated numbers.</p>
-<div id="insights"></div><details><summary>Saved teams and manual import</summary><form class="scout-form" id="teamLookup">
+<div class="rc-head"><div><small>V5RC &nbsp; / &nbsp; OVERRIDE 2026–27</small><h1 id="teamsTitle">Teams</h1></div><button id="leaders">Skills leaders</button></div>
+<form id="profileSearch" class="rc-search">
+<label>Find or compare teams<input name="number" maxlength="160" placeholder="Search by number or name, e.g. 11111Y or Astraea"></label>
+<button type="submit">Look up teams</button><button type="reset">Clear</button></form>
+<div id="shortlist" class="rc-list"></div>
+<p id="lookupMessage" class="hint" role="status">Choose a suggestion or enter up to eight numbers separated by commas.</p>
+<div id="insights"></div><section id="discover" class="rc-panel"><div class="rc-head"><h3>World Skills</h3><label>Grade <select id="grade"><option value="">All grades</option><option>High School</option><option>Middle School</option></select></label></div><p>Open a team profile or add teams to your comparison.</p><div id="topSkills" aria-live="polite"></div></section><details><summary>Saved teams and manual import</summary><form class="scout-form" id="teamLookup">
 <label>Team number<input name="number" maxlength="20" placeholder="2011D"></label>
 <label>Team name<input name="name" maxlength="100" placeholder="Defiance"></label>
 <div class="tools wide"><button type="submit">Find on OpenScout</button></div>
@@ -325,7 +329,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 <script src="./override-scoring.js?v=scoring-audit-1"></script>
 <script src="./match-archive.js?v=1"></script>
 <script src="./app.js?v=scrim-maker-1"></script>
-<script src="./teams.js?v=1"></script><script src="./competition.js?v=2"></script><script src="./insights.js?v=1"></script>
+<script src="./teams.js?v=1"></script><script src="./competition.js?v=2"></script><script src="./insights.js?v=2"></script>
 <script src="./scrim.js?v=2"></script>
 <script src="./vision-model.js?v=scoring-audit-1"></script>
 </html>

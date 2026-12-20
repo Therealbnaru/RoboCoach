@@ -14,10 +14,17 @@ Open the [hosted app](https://therealbnaru.github.io/RoboCoach/) and try one of 
 
 | Tab | Try this | What you'll see |
 | --- | --- | --- |
-| **Teams** | Enter `11111Y, 13722A` and click **Look up teams**. | Side-by-side records, Skills scores, scoring averages, and recent match charts. Compare up to eight team numbers or search by name in the Skills standings. |
-| **Scouting** | Enter a team number in the scouting form. | A team profile alongside your own observations and ratings. |
-| **Comp View** | Enter `RE-V5RC-26-4498` and click **Load competition**. Optionally filter by team number. | Division schedules, scores, records before each match, official rankings, and estimated team ratings. |
+| **Teams** | Enter `11111Y, 13722A` and click **Look up teams**. | Side-by-side records, Skills scores, scoring averages, and recent match charts. Compare up to eight teams. Search by number or name, filter Skills leaders by grade, and star teams to save them on this device. |
+| **Scouting** | Choose **Scout team** from a profile or enter a number in Scouting. Choose **Add new event…** to search the season calendar or enter a custom event. | A team profile alongside your own observations and ratings. |
+| **Comp View** | Type `Bangkok` and select the St. Andrews competition, or enter `RE-V5RC-26-4498`. Click **Load competition**. Optionally filter by team number. | Division schedules, scores, records before each match, official rankings, and estimated team ratings. |
 | **Scrim Maker** | Enter 4–80 distinct team numbers, choose a match count and rating, then click **Generate matches**. | A schedule that aims to balance alliance strength, distribute appearances evenly, and reduce repeated pairings. |
+
+### Find teams and events
+
+- **Autocomplete** searches the Override calendar by event name, city, region, country, or code. Use the arrow keys and Enter to choose a result, or Escape to dismiss the list.
+- **Team suggestions** come from World Skills standings. A team without a Skills entry can still be looked up by number. Separate numbers with commas to get suggestions for the next team.
+- **Compare** teams by selecting **+ Compare** on the Skills leaderboard and choosing **Look up selected**. Use **Save** to add a favorite or **Remove** to take a team out of the current comparison.
+- **Next steps** include opening an event from a profile, scouting a team, or sending a comparison of four or more teams to Scrim Maker.
 
 To practice with a competition roster, open **Comp View** and choose **Build scrims with these OPRs** in a division with 4–80 rated teams. Scrim Maker also supports World Skills scores, win percentage, average alliance score, average margin, and saved or manual OPR. Missing ratings use the median of available values. With no ratings, the scheduler can still balance appearances.
 
@@ -226,7 +233,7 @@ Training currently happens separately in Colab, with datasets and model artifact
 
 ### Data and hosting
 
-The hosted app sends team numbers and event codes to the [Cloudflare Worker](./cloudflare/worker.mjs), which queries [VEX Events](https://events.vex.com/api/v2). The cache holds division results for one minute, team matches for five minutes, Skills standings for 15 minutes, event details for 30 minutes, and team lookups for one hour. Newly posted results may take time to appear.
+The hosted app sends team numbers and event codes to the [Cloudflare Worker](./cloudflare/worker.mjs), which queries [VEX Events](https://events.vex.com/api/v2). The cache holds division results for one minute, team matches for five minutes, Skills standings for 15 minutes, event details for 30 minutes, team lookups for one hour, and the event calendar for six hours. Newly posted results may take time to appear.
 
 For a separate deployment, set `VEX_API_TOKEN` as a Cloudflare Worker secret, update the allowed origin in `cloudflare/worker.mjs`, and point `insights.js` at your Worker. The production Worker allows the GitHub Pages origin, so a local web server needs a matching Worker configuration for live lookups. Keep credentials out of browser code and Git.
 
@@ -237,7 +244,7 @@ For a separate deployment, set `VEX_API_TOKEN` as a Cloudflare Worker secret, up
 | [index.html](./index.html) | App structure and controls |
 | [styles.css](./styles.css) | Layout and styling |
 | [app.js](./app.js) | Video review, local storage, scouting, planners, scoring, and Toggle inference |
-| [insights.js](./insights.js) | VEX lookups, comparisons, charts, and qualification ratings |
+| [insights.js](./insights.js) | Team and event autocomplete, favorites, charts, and qualification ratings |
 | [insights.css](./insights.css) | Team cards, charts, and results tables |
 | [scrim.js](./scrim.js) | Rating selection and scrim scheduling |
 | [cloudflare/worker.mjs](./cloudflare/worker.mjs) | VEX Events API access and caching |
