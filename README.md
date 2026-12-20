@@ -44,6 +44,8 @@ Choose a match count and a balancing metric, then select **Generate matches**. T
 
 The console also supports Driving and Autonomous Coding Skills attempts, alliance selection, local elimination brackets and team coaching reports.
 
+**Optional Bluetooth clock** · Open the hosted console in desktop Chrome or Edge. Choose **Connect Field Controller** and select your VEX-Field device. The operator and projector clocks follow the reported AUTO or DRIVER mode and time. If readings stop, reconnect or choose **Use standalone**. Mode changes never update scores or select a Skills category. Tested with recorded ESP32-S3 status packets and a simulated browser connection. Physical browser pairing remains unverified.
+
 **Robot control stays on the V5 Brain.** RoboCoach runs the clock and displays. Stopping the browser timer does not disable robots. The console is designed for internal practice.
 
 ## Computer vision
