@@ -65,7 +65,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  await click('#localClock');assert.equal(await p.isVisible('#controls'),true);
  await click('[data-count="5"][data-step="1"]');await click('[data-set="0"][data-choice="Red"]');await click('[data-count="10"][data-step="1"]');await click('[data-count="2"][data-step="1"]');await click('[data-count="4"][data-step="1"]');await click('[data-set="auto"][data-choice="Blue"]');
  assert.equal(await p.inputValue('#score0'),'28');assert.equal(await p.inputValue('#score1'),'17');
- await p.reload();console.log('Confirm bottom',await p.locator('#final').evaluate(el=>el.getBoundingClientRect().bottom));assert.equal(await p.inputValue('#score0'),'28');
+ await click('#rotateMap');assert.equal(await p.getAttribute('[data-zone="0"]','data-pos'),'1');
+ await click('#focusScore');await click('[data-count="5"][data-step="1"]');assert.equal(await p.inputValue('#score0'),'38');
+ await click('#undoScore');assert.equal(await p.inputValue('#score0'),'28');await click('#focusScore');await p.reload();console.log('Confirm bottom',await p.locator('#final').evaluate(el=>el.getBoundingClientRect().bottom));assert.equal(await p.inputValue('#score0'),'28');
  await p.setViewportSize({width:375,height:780});
 
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

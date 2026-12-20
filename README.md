@@ -40,7 +40,7 @@ Choose a match count and a balancing metric, then select **Generate matches**. T
 1. Choose **Run schedule** to load the pairings, or **Field console** for a quick four-team match.
 2. Open **Audience window** on a second display and double-click for fullscreen. Use **Simulate** to rehearse the clock and sound cues.
 3. Start the 15-second autonomous clock. The timer waits at the scoring break until you start the 1:45 driver period.
-4. Tap the plus and minus controls in each quadrant, select the toggle colors and enter midfield counts. Totals update automatically. You can also type the scores directly. Record Autonomous Win Points and referee decisions, then confirm the result to update standings. Corrections preserve the earlier confirmed scores.
+4. Choose **Scoring view** and rotate the map to match your seat. Undo reverses the last score edit. Tap the plus and minus controls in each quadrant, select the toggle colors and enter midfield counts. Totals update automatically. You can also type the scores directly. Record Autonomous Win Points and referee decisions, then confirm the result to update standings. Corrections preserve the earlier confirmed scores.
 
 The console also supports Driving and Autonomous Coding Skills attempts, alliance selection, local elimination brackets and team coaching reports.
 
