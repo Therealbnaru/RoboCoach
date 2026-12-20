@@ -107,7 +107,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 #scrim th, #scrim td { white-space: nowrap; }
 </style>
 <main>
-<header><span class="app-brand">RoboCoach</span><nav class="tools" aria-label="RoboCoach views"><button id="reviewView" aria-pressed="true">Video Review</button><button id="scoutView" aria-pressed="false">Scouting</button><button id="teamsView" aria-pressed="false">Teams</button><button id="compView" aria-pressed="false">Events</button><button id="scrimView" aria-pressed="false">Scrim Maker</button><button id="profileView" aria-pressed="false">Profile</button></nav><span id="appVersion" class="app-version" aria-label="RoboCoach version 2026.12.20.7">v2026.12.20.7</span></header>
+<header><span class="app-brand">RoboCoach</span><nav class="tools" aria-label="RoboCoach views"><button id="reviewView" aria-pressed="true">Video Review</button><button id="scoutView" aria-pressed="false">Scouting</button><button id="teamsView" aria-pressed="false">Teams</button><button id="compView" aria-pressed="false">Events</button><button id="scrimView" aria-pressed="false">Scrim Maker</button><button id="profileView" aria-pressed="false">Profile</button></nav><span id="appVersion" class="app-version" aria-label="RoboCoach version 2026.12.20.8">v2026.12.20.8</span></header>
 <aside class="library" aria-label="Match library">
 <div class="explorer-title"><h2>Match library</h2><button id="newFolder" title="New folder" aria-label="New folder">＋</button></div>
 <div class="tools">
@@ -345,10 +345,10 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 <script src="./teams.js?v=1"></script><script src="./competition.js?v=2"></script><script src="./insights.js?v=4"></script>
 <script src="./scrim.js?v=3"></script>
 <script>
-document.getElementById('fieldOpen').onclick=()=>location.assign('./field.html?v=7');
+document.getElementById('fieldOpen').onclick=()=>location.assign('./field.html?v=8');
 document.getElementById('fieldRun').onclick=()=>{
  const rows=Array.from(document.getElementById('scrimMatches').rows,row=>Array.from(row.cells).slice(1,5).map(c=>c.textContent));
- if(rows.length){sessionStorage.setItem('rc.transfer',JSON.stringify(rows));location.assign('./field.html?v=7#schedule')}
+ if(rows.length){sessionStorage.setItem('rc.transfer',JSON.stringify(rows));location.assign('./field.html?v=8#schedule')}
 };
 </script>
 <script src="./workspace.js?v=1"></script>

@@ -9,10 +9,90 @@
 #bleState:before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:9px;background:currentColor}
 #bleState[data-state=connected]{color:#bafa83}#bleState[data-state=lost],#bleState[data-state=connecting]{color:#ffd092}
 #controls[hidden],#blePanel [hidden]{display:none}#connectBLE{border-color:#759b65}
+
+body:not(.aud){padding:14px 24px;font-size:14px;max-width:1280px}
+body:not(.aud) h1{font-size:21px;margin:0}
+body:not(.aud) header>div:first-child{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+body:not(.aud) header small{display:none}
+#back{text-decoration:none;font-weight:650}
+button,input,select{padding:8px 12px}
+#blePanel{margin:6px 0;padding:7px 12px;gap:14px}
+#blePanel>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#bleHint{font-size:12px}
+#battery{display:flex;align-items:center;gap:8px;font-weight:650;color:#c1d0df;font-size:13px}
+#battery i{width:28px;height:14px;border:1.5px solid currentColor;border-radius:4px;position:relative;padding:2px}
+#battery i:after{content:'';position:absolute;right:-4px;top:3px;background:currentColor;width:2px;height:6px}
+#battery em{display:block;height:100%;background:currentColor}
+#tabs{margin:0;padding:0;gap:5px}
+#tabs button{background:none;border:0;border-radius:0;color:#a8b9cd;border-bottom:2px solid transparent;padding:9px 14px}
+#tabs button.active,#tabs button:hover{color:#bafa83;border-color:#bafa83}
+#status,#saved{font-size:12px}
+.matchbar{display:flex;align-items:center;gap:8px;margin:10px 0;flex-wrap:wrap}
+.matchbar h2{font-size:17px;margin:0 auto 0 0}
+#panel .stage{gap:14px;grid-template-columns:1fr .8fr 1fr}
+#panel article{margin:0;padding:10px 15px;display:grid;align-items:center;grid-template-columns:1fr 92px;gap:4px 10px;text-align:left;border-top-width:2px}
+#panel article label{grid-column:2;grid-row:1/3;font-size:0}
+#panel article input{font-size:15px;min-width:0;margin:0;padding:6px 3px;background:#0b111b88}
+#panel article input[type=number]{font-size:38px;background:none;border:1px solid transparent;color:inherit;font-weight:750;appearance:textfield}
+#panel article input[type=number]:hover{border-color:currentColor}
+#panel article input::-webkit-inner-spin-button{appearance:none}
+#panel article b{letter-spacing:.12em;font-size:11px}
+.stations{display:flex;gap:6px}
+#panel #clock{font-size:clamp(38px,4.2vw,60px);line-height:1}
+#panel #phase{font-size:11px}
+#panel progress{height:5px;display:block;margin:7px auto 0}
+#panel progress[hidden]{display:none}
+#controls{margin:8px 0}
+.scoredesk{display:grid;grid-template-columns:1fr 1fr .95fr;gap:10px;margin:12px 0}
+.zone,.refbox{background:#151f2c;border:1px solid #2b3a4e;border-radius:14px;padding:12px 16px}
+.zone h3,.refbox h3{font-size:14px;margin:0;display:flex;align-items:center;justify-content:space-between}
+.rail{grid-column:3;grid-row:1/3;display:grid;gap:10px}
+.step{display:grid;grid-template-columns:1fr 44px 54px 44px;align-items:center;gap:4px;margin-top:5px}
+.step button{font-size:22px;line-height:1;padding:6px 0;color:var(--tone);background:#202e40;border:1px solid #35475d}
+.step button:last-child{background:var(--tone);color:#0e1826;border:0}
+.step span{color:var(--tone);font-weight:600}
+.step output{font-size:18px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+.choices{display:flex;gap:4px}
+.choices button{padding:6px 9px;font-size:12px;color:#c0ccdc;background:#0d1520;border-color:transparent}
+.choices button[aria-pressed=true]{background:#43556d;color:white}
+.choices button[data-choice=Red][aria-pressed=true]{background:#992e45}
+.choices button[data-choice=Blue][aria-pressed=true]{background:#195caa}
+.choices button[aria-pressed=true]{outline:1px solid #95a6bc}
+.refbox .choices{margin:10px 0}
+.refbox .choices button{flex:1}
+.refbox label{display:flex;align-items:center;gap:4px;font-weight:600}
+.refbox input{width:17px;height:17px;accent-color:#bafa83}
+.refbox #final{width:100%;margin-top:10px}
+#scoreHint{font-size:12px;color:#c2cfe0}
+#calc{font-size:13px;margin-top:6px;width:100%}
+@media(max-width:980px){
+.scoredesk{grid-template-columns:1fr 1fr}.rail{grid-column:1/-1;grid-row:auto;display:grid;grid-template-columns:1fr 1fr}
+#panel article{grid-template-columns:1fr;padding:8px}#panel article label{grid-column:1;grid-row:auto}
+body:not(.aud){padding:12px}
+}
+@media(max-width:720px){
+#panel .stage{grid-template-columns:1fr 1fr;gap:7px}.scoredesk,.rail{grid-template-columns:1fr}
+#tabs button{padding:8px}#panel article input[type=number]{font-size:26px;padding:0}
+#controls{gap:4px}#go{min-width:0}#controls button{padding:8px}
+#blePanel{gap:7px}#blePanel>div{gap:2px}
+}
+.scoredesk>.zone{display:grid;align-content:space-between}
+@media(min-width:981px) and (max-height:820px){
+body:not(.aud){padding:6px 16px}
+#blePanel{padding:4px 10px;margin:3px 0}
+#tabs button,.matchbar button,#controls button{padding:5px 10px}
+.matchbar,#controls,.scoredesk{margin:6px 0}
+.zone,.refbox{padding:9px 13px}
+.step{margin-top:3px}
+#panel article{padding:5px 12px}
+.refbox .choices{margin:5px 0}
+#scoreHint{margin:2px 0}
+.refbox #final{margin-top:4px}
+}
 </style>
 <header><div><a href="./index.html" id="back">← RoboCoach</a>　<small>Override / 2026–27</small><h1 id="title"></h1></div><div class="row"><select id="view" aria-label="Audience screen"></select><button id="project">Audience window ↗</button></div></header>
 <footer><span id="status"></span><span id="saved"></span></footer>
-<div id="blePanel"><div><b id="bleState" tabindex="-1" role="status">Standalone</b><p id="bleHint"></p></div><button id="connectBLE">Connect Field Controller</button><button id="localClock" hidden>Use standalone</button></div>
+<div id="blePanel"><div><b id="bleState" tabindex="-1" role="status">Standalone</b><p id="bleHint"></p></div><span id="battery" hidden><i><em></em></i><span></span></span><button id="connectBLE">Connect Field Controller</button><button id="localClock" hidden>Use standalone</button></div>
 <nav id="tabs"></nav><div id="message" role="alert"></div>
 <main id="panel"></main><div id="paper"></div>
 <details><summary>Field setup & shortcuts</summary>
@@ -88,7 +168,7 @@ const remote={
   const current=()=>this.session===s;
   s.lost=()=>{if(current())this.release('lost','Signal lost. Check the controller, then reconnect or choose standalone.')};
   try{
-   const device=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'VEX-Field-'}],optionalServices:[service]});
+   const device=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'VEX-Field-'}],optionalServices:[service,'battery_service']});
    if(!current())return;
    s.device=device;device.addEventListener('gattserverdisconnected',s.lost);
    this.reason='Waiting for controller status…';tick();
@@ -111,6 +191,20 @@ const remote={
      this.at=performance.now();this.name=device.name||'VEX field';this.state='connected';
      this.reason='Read only · Use the controller buttons to start or stop.';
      clearTimeout(s.watch);s.watch=setTimeout(s.lost,2400);
+     if(!s.checkedBattery||this.at-s.checkedBattery>=30000){
+      s.checkedBattery=this.at||1;
+      try{
+       if(!s.battery){
+        const batteryService=await server.getPrimaryService('battery_service');
+        if(!current())return;
+        s.battery=await batteryService.getCharacteristic('battery_level')
+       }
+       if(!current())return;
+       const level=await s.battery.readValue();
+       s.level=level.byteLength===1&&level.getUint8(0)<=100?level.getUint8(0):null;
+      }catch{s.level=null}
+      if(!current())return
+     }
      s.timer=setTimeout(poll,Math.max(0,600-(this.at-started)));
      tick()
     }catch(err){
@@ -132,6 +226,15 @@ const remote={
   return {time:fmt(Math.ceil(ms/1000)),label:x.mode+' · '+(x.running?'Running':'Stopped'),bar:null}
  },
  paint(){
+  const battery=$('battery'),level=this.session?.level;
+  battery.hidden=!this.sample;
+  const title=level==null?'Battery unavailable':level+'%';
+  if(battery.lastElementChild.textContent!==title){
+   battery.lastElementChild.textContent=title;
+   battery.title=level==null?'The controller has not reported its battery level.':'Field controller battery';
+   battery.querySelector('em').style.width=(level??0)+'%';
+   battery.style.color=level==null?'':level<=20?'#ff909b':'#bafa83'
+  }
   const button=$('connectBLE'),lost=this.state==='lost';
   const label=this.sample?'Connected · '+this.name+' · '+this.clock().label:lost?'Disconnected':this.active?'Connecting…':'Standalone';
   if($('bleState').textContent!==label)$('bleState').textContent=label;
@@ -237,18 +340,58 @@ function wire(){
  $('sound').onchange=()=>{e.sound=$('sound').checked;save()}
 }
 function loadMatch(i){e.i=i;skill=null;tab='Field';clockReset();$('view').value='Live clock';save();render()}
+function board(m){
+ const colors=['#ffdb66','#ff8494','#72bcff'];
+ const steps=(keys,place)=>keys.map((k,i)=>{
+ const name=k===2?'Red robots':k===3?'Blue robots':['Yellow','Red','Blue'][i],tone=k===2?1:k===3?2:i;
+ const control=delta=>'<button data-count="'+k+'" data-step="'+delta+'" aria-label="'+(delta>0?'Add ':'Remove ')+place+' '+name+'">'+(delta>0?'+':'−')+'</button>';
+ return '<div class="step" style="--tone:'+colors[tone]+'"><span>'+['◆','●','■'][tone]+' '+name+'</span>'+control(-1)+'<output id="n'+k+'"></output>'+control(1)+'</div>'
+ }).join('');
+ const select=(k,label,list)=>'<div class="choices" role="group" aria-label="'+label+'">'+list.map(v=>'<button data-set="'+k+'" data-choice="'+v+'">'+v+'</button>').join('')+'</div>';
+ const zones=['Left','Right','Far','Near'].map((title,i)=>'<div class="zone"><h3>'+title+' toggle'+select(i,title+' toggle',['Red','Neutral','Blue'])+'</h3>'+steps([5+i,9+i*2,10+i*2],title)+'</div>').join('');
+ return '<div class="scoredesk">'+zones+'<div class="rail"><div class="zone"><h3>Midfield</h3>'+steps([4,0,1],'Midfield')+steps([2,3],'Midfield')+'</div><div class="refbox"><h3>Autonomous bonus</h3>'+select('auto','Autonomous bonus',['None','Red','Tie','Blue'])+'<div class="row">'+['Red','Blue'].map((c,i)=>'<label><input type="checkbox" id="awp'+i+'" '+(m.awp[i]?'checked':'')+'>'+c+' AWP</label>').join('')+'</div><p id="scoreHint"></p>'+btn('calc','Use calculated totals')+btn('final',practice?'Finish simulation':m.final?'Confirm correction':'Confirm result','primary')+'</div></div></div>'
+}
 function field(){
  const m=match();
- const side=i=>'<article class="'+(i?'blue':'red')+'">'+['RED','BLUE'][i]+' ALLIANCE'+[2*i,2*i+1].map(j=>'<input data-lock id="team'+j+'" aria-label="Station '+(j+1)+'" placeholder="Team '+(j+1)+'" maxlength="16" value="'+esc(m.teams[j])+'" '+(m.final||m.playoff?'readonly':'')+'>').join('')+input('score'+i,'Total points',m.score[i],'number')+'</article>';
- $('panel').innerHTML='<div class="row"><h2>'+fieldName(m)+'</h2>'+btn('demo',practice?'Leave simulation':'Simulate')+btn('replay','Replay')+btn('next','Next match →')+'</div><div class="stage">'+side(0)+timer()+side(1)+'</div>'+controls()+
- '<section><div class="row">'+pick('auto','Autonomous bonus',['None','Red','Blue','Tie'],m.auto)+['Red','Blue'].map((c,i)=>'<label><span><input type="checkbox" id="awp'+i+'" '+(m.awp[i]?'checked':'')+'> '+c+' AWP</span></label>').join('')+btn('final',practice?'Finish simulation':m.final?'Confirm correction':'Confirm result','primary')+'</div><p>Enter complete totals above, including bonus, or calculate below. '+(m.final?'Confirmed '+m.final.score.join(' – ')+'. Edits stay in draft until confirmed.':'Check the field and confirm with the referee.')+'</p></section>'+
- '<details><summary>Override calculator · Pins, Cups, Toggles & Midfield</summary><p>Count visible placed halves. Exclude halves hidden inside goals or opaque cups. Cups determine eligibility and have no separate points.</p><div class="row">'+['Red halves','Blue halves','Red midfield robots','Blue midfield robots','Midfield yellow','Left yellow','Right yellow','Far yellow','Near yellow'].map((l,i)=>input('c'+i,l,m.counts[i],'number',[2,3].includes(i)?2:126)).join('')+'</div><div class="row">'+['Left','Right','Far','Near'].map((l,i)=>pick('t'+i,l+' toggle',['Neutral','Red','Blue'],m.toggles[i])).join('')+btn('calc','Apply calculated totals')+'<output id="estimate"></output></div></details>'+
+ while(m.counts.length<17)m.counts.push(0);
+ const side=i=>'<article class="'+(i?'blue':'red')+'"><b>'+['Red','Blue'][i]+' alliance</b><div class="stations">'+[2*i,2*i+1].map(j=>'<input data-lock id="team'+j+'" aria-label="Station '+(j+1)+'" placeholder="Team '+(j+1)+'" maxlength="16" value="'+esc(m.teams[j])+'" '+(m.final||m.playoff?'readonly':'')+'>').join('')+'</div>'+input('score'+i,(i?'Blue':'Red')+' total',m.score[i],'number')+'</article>';
+ $('panel').innerHTML='<div class="matchbar"><h2>'+fieldName(m)+'</h2>'+btn('demo',practice?'Leave simulation':'Simulate')+btn('replay','Replay')+btn('next','Next match →')+'</div><div class="stage">'+side(0)+timer()+side(1)+'</div>'+controls()+board(m)+
+ '<p>Count visible placed pin halves. Each toggle assigns yellow halves to its color. Midfield yellow goes to the alliance with more robots there. Ties award neither side.</p>'+
  '<details><summary>Referee review, coaching notes & history ('+m.history.length+')</summary><div class="row">'+m.flags.map((v,i)=>pick('flag'+i,['Red 1','Red 2','Blue 1','Blue 2'][i],m.playoff?['Play','DQ']:['Play','Surrogate','DQ','Absent'],v)).join('')+'</div><p>Record penalties, observed driver errors and mechanical issues. Leave unobserved attempts blank.</p><textarea id="notes">'+esc(m.notes)+'</textarea>'+input('video','Video URL or file reference',m.video)+m.history.map(h=>'<p>'+esc(h.at+' · '+h.score.join(' – ')+' · '+h.auto+' · '+h.flags.join(', ')+' · '+h.notes)+'</p>').join('')+'</details>';
  wire();
  function totals(){
  const c=m.counts;
- return ['Red','Blue'].map((color,i)=>5*c[i]+8*c[i+2]+10*((c[i+2]>c[3-i]?c[4]:0)+m.toggles.reduce((a,v,j)=>a+(v===color?c[5+j]:0),0))+(m.auto===color?12:m.auto==='Tie'?6:0))
+ return ['Red','Blue'].map((color,i)=>{
+ const own=c[i]+m.toggles.reduce((sum,_,j)=>sum+c[9+2*j+i],0);
+ const yellow=(c[i+2]>c[3-i]?c[4]:0)+m.toggles.reduce((a,v,j)=>a+(v===color?c[5+j]:0),0);
+ return 5*own+8*c[i+2]+10*yellow+(m.auto===color?12:m.auto==='Tie'?6:0)
+ })
  }
+ function manual(){return totals().some((v,i)=>m.score[i]!==v)}
+ function sync(apply=false){
+ if(apply){m.score=totals();m.score.forEach((v,i)=>$('score'+i).value=v)}
+ m.counts.forEach((v,i)=>$('n'+i).textContent=v);
+ for(const b of document.querySelectorAll('[data-count]')){
+ const k=+b.dataset.count;
+ b.disabled=+b.dataset.step<0?m.counts[k]===0:m.counts[k]>=([2,3].includes(k)?2:126)
+ }
+ for(const b of document.querySelectorAll('[data-set]')){
+ const k=b.dataset.set;
+ b.setAttribute('aria-pressed',String((k==='auto'?m.auto:m.toggles[k])===b.dataset.choice))
+ }
+ $('calc').hidden=!manual();$('calc').textContent='Use calculated score · '+totals().join(' – ');
+ $('scoreHint').textContent=(manual()?'Manual totals include bonus.':'Scores update as you tap.')+(m.final?' Confirmed '+m.final.score.join(' – '):'');
+ }
+ sync();
+ for(const b of document.querySelectorAll('[data-set],[data-count]'))b.onclick=()=>{
+ const {set,choice,count,step}=b.dataset;
+ if(set!==undefined&&choice===(set==='auto'?m.auto:m.toggles[set]))return;
+ if(manual()&&!confirm('Replace the typed totals with the calculator score?'))return;
+ if(set==='auto')m.auto=choice;
+ else if(set!==undefined)m.toggles[set]=choice;
+ else m.counts[count]+=Number(step);
+ sync(true);save()
+ };
  $('panel').oninput=ev=>{
  const n=ev.target,k=n.id,j=+k.slice(-1);
  if(n.type==='number'&&!n.validity.valid)return;
@@ -256,12 +399,10 @@ function field(){
  else if(k.startsWith('score'))m.score[j]=+n.value;
  else if(k.startsWith('awp'))m.awp[j]=n.checked;
  else if(k.startsWith('flag'))m.flags[j]=n.value;
- else if(/^c\d/.test(k))m.counts[j]=+n.value;
- else if(/^t\d/.test(k))m.toggles[j]=n.value;
- else if(['auto','notes','video'].includes(k))m[k]=n.value;
- $('estimate').textContent=totals().join(' – ');save()
+ else if(['notes','video'].includes(k))m[k]=n.value;
+ sync();save()
  };
- bind('calc',()=>{if($('panel').querySelector(':invalid'))return alert('Check the count limits.');m.score=totals();m.score.forEach((v,i)=>$('score'+i).value=v);save()});
+ bind('calc',()=>{sync(true);save()});
  bind('demo',()=>{practice=!practice;demo=fresh([...e.q[e.i].teams],'Practice');clockReset();render()});
  bind('replay',()=>{if(confirm('Clear draft scores and reset the clock? Confirmed history stays saved.')){
  Object.assign(m,{score:[0,0],auto:'None',awp:[false,false],counts:Array(9).fill(0),toggles:Array(4).fill('Neutral'),flags:Array(4).fill('Play'),replaying:true});clockReset();save();render()}});

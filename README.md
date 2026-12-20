@@ -40,11 +40,11 @@ Choose a match count and a balancing metric, then select **Generate matches**. T
 1. Choose **Run schedule** to load the pairings, or **Field console** for a quick four-team match.
 2. Open **Audience window** on a second display and double-click for fullscreen. Use **Simulate** to rehearse the clock and sound cues.
 3. Start the 15-second autonomous clock. The timer waits at the scoring break until you start the 1:45 driver period.
-4. Enter totals or use the Override calculator. Record Autonomous Win Points and referee decisions, then confirm the result to update standings. Corrections preserve the earlier confirmed scores.
+4. Tap the plus and minus controls in each quadrant, select the toggle colors and enter midfield counts. Totals update automatically. You can also type the scores directly. Record Autonomous Win Points and referee decisions, then confirm the result to update standings. Corrections preserve the earlier confirmed scores.
 
 The console also supports Driving and Autonomous Coding Skills attempts, alliance selection, local elimination brackets and team coaching reports.
 
-**Optional Bluetooth clock** · Open the hosted console in desktop Chrome or Edge. Choose **Connect Field Controller** and select your VEX-Field device. The operator and projector clocks follow the reported AUTO or DRIVER mode and time. If readings stop, reconnect or choose **Use standalone**. Mode changes never update scores or select a Skills category. Tested with recorded ESP32-S3 status packets and a simulated browser connection. Physical browser pairing remains unverified.
+**Optional Bluetooth clock** · Open the hosted console in desktop Chrome or Edge. Choose **Connect Field Controller** and select your VEX-Field device. The battery icon displays a percentage only when the controller provides a standard Bluetooth Battery Level. The operator and projector clocks follow the reported AUTO or DRIVER mode and time. If readings stop, reconnect or choose **Use standalone**. Mode changes never update scores or select a Skills category. Tested with recorded ESP32-S3 status packets and a simulated browser connection. Physical browser pairing remains unverified.
 
 **Robot control stays on the V5 Brain.** RoboCoach runs the clock and displays. Stopping the browser timer does not disable robots. The console is designed for internal practice.
 

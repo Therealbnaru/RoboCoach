@@ -2,7 +2,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
  const b=await chromium.launch({headless:true});
  try{
- const p=await b.newPage({viewport:{width:1320,height:900},deviceScaleFactor:.55});
+ const p=await b.newPage({viewport:{width:1366,height:768},deviceScaleFactor:.55});
  p.on('pageerror',e=>console.log('error',e.message.slice(0,140)));
 
  p.setDefaultTimeout(2400);
@@ -29,7 +29,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   device.gatt={
    async connect(){this.connected=true;return this},
    disconnect(){this.connected=false},
-   async getPrimaryService(uuid){if(uuid!==service)throw Error();return this},
+   async getPrimaryService(uuid){if(uuid==='battery_service')return {getCharacteristic:async()=>({readValue:async()=>new DataView(Uint8Array.of(53).buffer)})};if(uuid!==service)throw Error();return this},
    async getCharacteristic(uuid){if(uuid!==statusUUID)throw Error();return this},
    async readValue(){
     if(++concurrent>1)throw Error();
@@ -50,6 +50,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  await click('#connectBLE');await p.waitForFunction(()=>remote.sample?.running);
  assert.equal(await p.textContent('#clock'),'1:00');
  assert.equal(await p.isVisible('#controls'),false);
+ assert.match(await p.innerText('#battery'),/53%/);
 
  await p.keyboard.press('Space');assert.equal(await p.evaluate(()=>live()),false);
  await p.evaluate(()=>window.packet='01c5000010270000610600006cdc0300');
@@ -62,6 +63,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  await p.evaluate(()=>window.stall=true);
  await p.waitForTimeout(2700);assert.equal(await p.textContent('#clock'),'—:—');
  await click('#localClock');assert.equal(await p.isVisible('#controls'),true);
+ await click('[data-count="5"][data-step="1"]');await click('[data-set="0"][data-choice="Red"]');await click('[data-count="10"][data-step="1"]');await click('[data-count="2"][data-step="1"]');await click('[data-count="4"][data-step="1"]');await click('[data-set="auto"][data-choice="Blue"]');
+ assert.equal(await p.inputValue('#score0'),'28');assert.equal(await p.inputValue('#score1'),'17');
+ await p.reload();console.log('Confirm bottom',await p.locator('#final').evaluate(el=>el.getBoundingClientRect().bottom));assert.equal(await p.inputValue('#score0'),'28');
  await p.setViewportSize({width:375,height:780});
 
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
