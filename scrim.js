@@ -142,7 +142,7 @@
     const metric=form.elements.metric.value;
     if(metric!==mode){manual=new Map();mode=metric;}
     roster=teams;
-    if(metric==='eventOpr'&&!RCStats.eventRatings)throw Error('Open an event in Comp View and choose Build scrims with these OPRs.');
+    if(metric==='eventOpr'&&!RCStats.eventRatings)throw Error('Open an event in Events and choose Build scrims with these OPRs.');
     if(metric==='skills'&&(!fetched||force||Date.now()-loadedAt>60000)){
       status.textContent='Looking up official World Skills scores…';
       await fetchSkills();

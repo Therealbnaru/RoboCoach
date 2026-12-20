@@ -66,3 +66,38 @@ input[role=combobox]:focus,textarea[role=combobox]:focus,.rc-leader button:focus
 
 .rc-leader button[aria-pressed=true],#compareNow{background:#bafa85;color:#142315;border-color:#bafa85}
 .rc-head [hidden],.rc-suggest[hidden]{display:none!important}
+
+:is(#scrim,#profile,#scouting){width:100%;max-width:1440px;margin-inline:auto;box-sizing:border-box;min-width:0}
+#scrim{max-width:1240px}
+:is(#scrimForm,#profileForm,#scoutForm,#profileWorkspace .route-planner,#scoutPlanner){
+ background:#161f2b;border:1px solid #354356;border-radius:14px;padding:clamp(14px,2vw,22px);box-sizing:border-box;max-width:none;gap:15px;min-width:0
+}
+:is(#scrimForm,#profileForm,#scoutForm,#eventSearch) :is(input:not([type=radio],[type=checkbox]),textarea,select),#compBoard select{
+ font:inherit;background:#101821;border:1px solid #405069;color:#eef4fc;padding:10px;border-radius:8px;box-sizing:border-box
+}
+:is(#scrimForm,#profileForm,#scoutForm,#eventSearch) label{gap:7px;color:#c6d5e6}
+:is(#profileForm,#scoutForm) button[type=submit],#eventSearch button[type=submit]{color:#162210;background:#bafa85;border-color:#bafa85}
+#eventSearch button[type=reset]{background:#202c3a;color:#ecf3ff;border-color:#405069}
+#scrim .scout-results,#scoutResultPanel .scout-results{border-radius:12px;overflow:auto;background:#141c26;border:1px solid #354356}
+#videoReview:not(.review-expanded) :is(.playback-tools,.annotation-tools){background:#161f2b;border:1px solid #354356;border-radius:14px;padding:10px;box-sizing:border-box}
+#videoReview:not(.review-expanded) .stage{border-radius:14px;border-color:#354356}
+#eventDirectory[hidden]{display:none}
+.rc-modes{display:flex;flex-wrap:wrap;gap:4px;background:#0d141e;border-radius:10px;padding:4px}
+.rc-modes button{background:transparent;border:0;font-size:14px;padding:8px 12px;color:#bfcede}
+.rc-modes button[aria-pressed=true]{background:#263628;color:#bbfa85}
+.rc-event{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:14px;border-top:1px solid #304054;padding:14px 0}
+.rc-event:first-of-type{margin-top:12px}
+.rc-date{text-align:center;background:#223044;border-radius:10px;padding:6px}
+.rc-date small{display:block;text-transform:uppercase;letter-spacing:.05em;color:#9fcfff}
+.rc-date strong{font-size:21px}
+#eventList .rc-open,#compBoard .rc-link{background:transparent;border:0;color:#ecf4ff;text-align:left;padding:4px;white-space:normal;overflow-wrap:anywhere}
+#eventList .rc-open strong{line-height:1.45;font-size:16px}
+#eventList .rc-open small{display:block;margin-top:4px}
+#eventList .rc-open:hover strong,#compBoard .rc-link{color:#95cbff;text-decoration:underline;text-underline-offset:3px}
+#compBoard .rc-head>div{flex:1;min-width:190px}
+#compBoard .rc-head h2{font-size:clamp(18px,2vw,24px);margin:5px 0;overflow-wrap:anywhere}
+#compBoard .rc-head small{color:#a9ef80}
+#compBoard .rc-panel td:nth-child(2){color:#ffa3aa}
+#compBoard .rc-panel td:nth-child(4){color:#92ccff}
+#compBoard .rc-panel td:nth-child(3){font-weight:bold}
+@media(max-width:650px){.rc-event{grid-template-columns:45px minmax(0,1fr);gap:8px}.rc-event .rc-star{grid-column:2;justify-self:start}.rc-modes button{padding:8px;font-size:13px}#scrimForm,#profileForm,#scoutForm{grid-template-columns:minmax(0,1fr)}}

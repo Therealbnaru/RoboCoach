@@ -16,8 +16,14 @@ Open the [hosted app](https://therealbnaru.github.io/RoboCoach/) and try one of 
 | --- | --- | --- |
 | **Teams** | Enter `11111Y, 13722A` and click **Look up teams**. | Side-by-side records, Skills scores, scoring averages, and recent match charts. Compare up to eight teams. Search by number or name, filter Skills leaders by grade, and star teams to save them on this device. |
 | **Scouting** | Choose **Scout team** from a profile or enter a number in Scouting. Choose **Add new event…** to search the season calendar or enter a custom event. | A team profile alongside your own observations and ratings. |
-| **Comp View** | Type `Bangkok` and select the St. Andrews competition, or enter `RE-V5RC-26-4498`. Click **Load competition**. Optionally filter by team number. | Division schedules, scores, records before each match, official rankings, and estimated team ratings. |
+| **Events** | Type `Bangkok` and select the St. Andrews competition, or enter `RE-V5RC-26-4498`. Click **Open event**. Optionally filter by team number. | Division schedules, scores, records before each match, official rankings, and estimated team ratings. |
 | **Scrim Maker** | Enter 4–80 distinct team numbers, choose a match count and rating, then click **Generate matches**. | A schedule that aims to balance alliance strength, distribute appearances evenly, and reduce repeated pairings. |
+
+### Browse the season
+
+Open **Events** to browse upcoming or past competitions, or choose **All** to see the full calendar. Use **Save** to keep an event in **Saved** on this device. Open an event to see participation, completed matches, and the highest alliance score. Sort division ratings by rank, CCWM, OPR, DPR, or win points. Click a team number to open its profile, or filter the schedule by match status.
+
+**View team stats** opens the team entered in Scouting or Robot Profile. **Add favorite teams** in Scrim Maker adds saved teams to the current roster without duplicating numbers.
 
 ### Find teams and events
 
@@ -26,13 +32,13 @@ Open the [hosted app](https://therealbnaru.github.io/RoboCoach/) and try one of 
 - **Compare** teams by selecting **+ Compare** on the Skills leaderboard and choosing **Look up selected**. Use **Save** to add a favorite or **Remove** to take a team out of the current comparison.
 - **Next steps** include opening an event from a profile, scouting a team, or sending a comparison of four or more teams to Scrim Maker.
 
-To practice with a competition roster, open **Comp View** and choose **Build scrims with these OPRs** in a division with 4–80 rated teams. Scrim Maker also supports World Skills scores, win percentage, average alliance score, average margin, and saved or manual OPR. Missing ratings use the median of available values. With no ratings, the scheduler can still balance appearances.
+To practice with a competition roster, open **Events** and choose **Build scrims with these OPRs** in a division with 4–80 rated teams. Scrim Maker also supports World Skills scores, win percentage, average alliance score, average margin, and saved or manual OPR. Missing ratings use the median of available values. With no ratings, the scheduler can still balance appearances.
 
 ### Reading the numbers
 
 - **Team profiles** exclude practice matches. Scores and margins describe the team's entire alliance. The recent-match chart shows up to 12 matches, with green for the team's alliance and blue for its opponents.
 - **World Skills** shows the team's driving and autonomous scores and its rank within its grade level.
-- **Comp View** shows official win points (WP), autonomous points (AP), and strength of schedule points (SP) when available. The record beside each match includes only earlier completed qualifications in that division.
+- **Events** shows official win points (WP), autonomous points (AP), and strength of schedule points (SP) when available. The record beside each match includes only earlier completed qualifications in that division.
 - **Division estimates** use completed qualification matches with two teams per alliance. Offensive Power Rating (OPR) estimates points contributed to an alliance. Defensive Power Rating (DPR) estimates points allowed. Calculated Contribution to Winning Margin (CCWM) equals OPR minus DPR. Treat early estimates cautiously when teams have played few matches.
 
 ## What you can use today

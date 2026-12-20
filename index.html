@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RoboCoach · Match review and scouting</title>
 <link rel="stylesheet" href="./styles.css?v=auto-score-1">
-<link rel="stylesheet" href="./insights.css?v=2">
+<link rel="stylesheet" href="./insights.css?v=3">
 <style>
 header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap; }
 #noteDialog {
@@ -106,7 +106,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 #scrim th, #scrim td { white-space: nowrap; }
 </style>
 <main>
-<header><span class="app-brand">RoboCoach</span><nav class="tools" aria-label="RoboCoach views"><button id="reviewView" aria-pressed="true">Video Review</button><button id="scoutView" aria-pressed="false">Scouting</button><button id="teamsView" aria-pressed="false">Teams</button><button id="compView" aria-pressed="false">Comp View</button><button id="scrimView" aria-pressed="false">Scrim Maker</button><button id="profileView" aria-pressed="false">Profile</button></nav><span id="appVersion" class="app-version" aria-label="RoboCoach version 2026.12.20.2">v2026.12.20.2</span></header>
+<header><span class="app-brand">RoboCoach</span><nav class="tools" aria-label="RoboCoach views"><button id="reviewView" aria-pressed="true">Video Review</button><button id="scoutView" aria-pressed="false">Scouting</button><button id="teamsView" aria-pressed="false">Teams</button><button id="compView" aria-pressed="false">Events</button><button id="scrimView" aria-pressed="false">Scrim Maker</button><button id="profileView" aria-pressed="false">Profile</button></nav><span id="appVersion" class="app-version" aria-label="RoboCoach version 2026.12.20.3">v2026.12.20.3</span></header>
 <aside class="library" aria-label="Match library">
 <div class="explorer-title"><h2>Match library</h2><button id="newFolder" title="New folder" aria-label="New folder">＋</button></div>
 <div class="tools">
@@ -193,7 +193,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 </section>
 </section>
 <section id="scouting" class="review" hidden aria-label="Scouting View">
-<h1>Scouting View</h1>
+<div class="rc-head"><div><small>V5RC &nbsp; / &nbsp; OVERRIDE 2026–27</small><h1>Scouting</h1></div><button id="scoutLookup">View team stats</button></div>
 <div class="scout-workspace" id="scoutWorkspace"><div class="scout-column"><div id="scoutStats" aria-live="polite"></div><form id="scoutForm" class="scout-form">
 <label>Entry type<select name="kind"><option>Match observation</option><option>Pit interview</option></select></label>
 <label>Team number<input name="team" required maxlength="30"></label>
@@ -247,12 +247,15 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 </div>
 </section>
 <section class="review" id="competition" hidden aria-labelledby="compTitle">
-<h1 id="compTitle">Comp View</h1><p class="hint">Choose an Override event to explore schedules and division ratings. Leave the team filter blank for the full field.</p>
+<div class="rc-head"><div><small>V5RC &nbsp; / &nbsp; OVERRIDE 2026–27</small><h1 id="compTitle">Events</h1></div><button id="allEvents">Browse calendar</button></div><p class="hint">Choose an Override event to explore schedules and division ratings. Leave the team filter blank for the full field.</p>
 <form id="eventSearch" class="scout-form">
 <label>Competition<input name="event" required placeholder="Search by name, city or event code"></label>
 <label>Filter teams (optional)<input name="teams" placeholder="13722A, 13722Z"></label>
-<div class="tools wide"><button type="submit">Load competition</button></div></form>
-<p id="eventStatus" role="status"></p><div id="compBoard"></div><details><summary>Manual results backup</summary><form id="compForm" class="scout-form">
+<div class="tools wide"><button type="submit">Open event</button><button type="reset">Clear</button></div></form>
+<p id="eventStatus" role="status"></p><section id="eventDirectory" class="rc-panel">
+<div class="rc-head"><h3>Season calendar</h3><div class="rc-modes" id="eventModes" role="group" aria-label="Calendar filters"><button aria-pressed="true">Upcoming</button><button aria-pressed="false">Past</button><button aria-pressed="false">Saved</button><button aria-pressed="false">All</button></div></div>
+<div id="eventList" aria-live="polite"></div></section>
+<div id="compBoard"></div><details><summary>Manual results backup</summary><form id="compForm" class="scout-form">
 <label>Competition name or event code<input name="event" required maxlength="160"></label>
 <label>Team numbers<input name="teams" placeholder="16921A, 11111Y, 86800X" required></label>
 <label>Division<input name="division" placeholder="Optional for single-division events" maxlength="80"></label>
@@ -290,11 +293,11 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 <div id="savedTeams"></div>
 </section></details></section>
 <section class="review" id="scrim" hidden aria-labelledby="scrimTitle">
-<h1 id="scrimTitle">Scrim Maker</h1>
+<div class="rc-head"><div><small>V5RC &nbsp; / &nbsp; OVERRIDE 2026–27</small><h1 id="scrimTitle">Scrim Maker</h1></div><button id="useSaved">Add favorite teams</button></div>
 <form id="scrimForm" class="scout-form">
 <label class="wide">Team numbers<textarea name="teams" rows="3" required placeholder="16921A, 11111Y, 86800X, 63780D"></textarea></label>
 <label>Total matches<input name="matches" type="number" min="1" max="200" required value="12"></label>
-<label>Balance using<select name="metric"><option value="skills">World Skills scores</option><option value="margin">Average match margin</option><option value="win">Win percentage</option><option value="avg">Average alliance score</option><option value="eventOpr">Division OPR from Comp View</option><option value="opr">Saved or manual OPR</option></select></label>
+<label>Balance using<select name="metric"><option value="skills">World Skills scores</option><option value="margin">Average match margin</option><option value="win">Win percentage</option><option value="avg">Average alliance score</option><option value="eventOpr">Division OPR from Events</option><option value="opr">Saved or manual OPR</option></select></label>
 <div class="tools wide"><button id="scrimLoad" type="button">Load team ratings</button><button type="submit">Generate matches</button></div>
 </form>
 <p class="hint">If a rating is missing, enter it below or use the median of available ratings. With no ratings, the schedule balances appearances, partners, opponents and colors.</p>
@@ -305,7 +308,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 <div class="scout-results" role="region" aria-label="Scrim matches" tabindex="0"><table><thead><tr><th>Match</th><th class="scrim-red">Red 1</th><th class="scrim-red">Red 2</th><th class="scrim-blue">Blue 1</th><th class="scrim-blue">Blue 2</th><th>Ratings (R / B)</th><th>Gap</th></tr></thead><tbody id="scrimMatches"></tbody></table></div>
 </section>
 <section class="review" id="profile" hidden aria-labelledby="profileTitle">
-<h1 id="profileTitle">Robot Profile</h1>
+<div class="rc-head"><div><small>V5RC &nbsp; / &nbsp; OVERRIDE 2026–27</small><h1 id="profileTitle">Robot Profile</h1></div><button id="profileLookup">View team stats</button></div>
 <div class="scout-workspace" id="profileWorkspace"><form class="scout-form" id="profileForm">
 <label>Team number<input name="team" maxlength="30"></label>
 <label>Team name<input name="teamName" maxlength="100"></label>
@@ -329,8 +332,8 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 <script src="./override-scoring.js?v=scoring-audit-1"></script>
 <script src="./match-archive.js?v=1"></script>
 <script src="./app.js?v=scrim-maker-1"></script>
-<script src="./teams.js?v=1"></script><script src="./competition.js?v=2"></script><script src="./insights.js?v=2"></script>
-<script src="./scrim.js?v=2"></script>
+<script src="./teams.js?v=1"></script><script src="./competition.js?v=2"></script><script src="./insights.js?v=3"></script>
+<script src="./scrim.js?v=3"></script>
 <script src="./vision-model.js?v=scoring-audit-1"></script>
 </html>
 

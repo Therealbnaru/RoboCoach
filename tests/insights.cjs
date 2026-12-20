@@ -16,13 +16,21 @@ w.eval(fs.readFileSync('scrim.js','utf8'));
  for(const metric of ['skills','margin','avg','win']){
  f.elements.metric.value=metric;await submit('scrimForm');assert.equal($('scrimMatches').rows.length,3,$('scrimStatus').textContent);assert.equal(+$('scrimRatings').querySelector('input').value,({skills:130,margin:5,avg:105,win:50})[metric]);}
  $('scoutForm').elements.team.value='1A';$('scoutForm').elements.team.dispatchEvent(new w.Event('input'));await new Promise(r=>setTimeout(r,650));assert.match($('scoutStats').textContent,/130/);
- $('compBoard').querySelector('button').click();await new Promise(r=>setTimeout(r,5));assert.match($('scrimRatings').textContent,/Division OPR/);
+ const board=$('compBoard');
+ const filter=board.querySelector('[aria-label="Match status"]');filter.selectedIndex=2;filter.dispatchEvent(new w.Event('change'));assert.equal(board.querySelectorAll('.rc-panel tbody tr').length,1);
+ board.querySelector('.rc-star').click();assert.match(w.localStorage.getItem('rc.events'),/4498/);
+ const sort=board.querySelector('[aria-label="Sort division standings"]');sort.value='OPR';sort.dispatchEvent(new w.Event('change'));assert.equal(board.querySelectorAll('.rc-link').length,4);
+ board.querySelector('details>button').click();await new Promise(r=>setTimeout(r,5));assert.match($('scrimRatings').textContent,/Division OPR/);
  const tick=()=>new Promise(resolve=>setTimeout(resolve,20));
  const search=async(input,value)=>{input.value=value;input.dispatchEvent(new w.Event('input'));await tick();assert.ok($('rc-options').children.length);for(const key of ['ArrowDown','Enter'])input.dispatchEvent(new w.KeyboardEvent('keydown',{key}));await tick()};
  for(const el of [$('eventSearch').elements.event,$('newScoutEvent')]){await search(el,'bangkok');assert.equal(el.value,'RE-V5RC-26-4498')}
  const q=$('profileSearch').elements.number;await search(q,'1A, Team 2B');assert.equal(q.value,'1A, 2B');
  w.document.querySelector('[data-fav]').click();assert.match($('shortlist').textContent,/1A/);
  $('profileSearch').reset();await tick();const buttons=w.document.querySelectorAll('[data-compare]');buttons[0].click();buttons[1].click();assert.equal(q.value,'1A, 2B');$('compareNow').click();await tick();assert.equal(w.document.querySelectorAll('.rc-chart').length,2);
+ $('allEvents').click();await tick();assert.equal(w.document.querySelectorAll('.rc-event').length,1);
+ $('eventModes').children[2].click();await tick();assert.match($('eventList').textContent,/Bangkok/);
+ $('eventList').querySelector('.rc-open').click();await tick();assert.match($('compBoard').textContent,/High score/);
+ console.log('Events directory, favorites, rankings and schedule filters passed');
  console.log('Autocomplete, saved teams and comparison selection passed');
  console.log('Profiles, schedule, qualification ratings, four scrim metrics passed')
 })()

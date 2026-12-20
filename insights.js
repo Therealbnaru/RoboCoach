@@ -189,7 +189,7 @@ function refreshSelected(){
 }
 const compareNow=add(discovery.querySelector('.rc-head'),'button','Look up selected');
 compareNow.id='compareNow';compareNow.hidden=true;
-compareNow.onclick=()=>{form.requestSubmit();form.scrollIntoView({block:'nearest'})};
+compareNow.onclick=()=>{form.requestSubmit();form.scrollIntoView?.({block:'nearest'})};
 query.addEventListener('input',refreshSelected);
 let pins=[];
 try{pins=JSON.parse(localStorage.getItem('rc.favorites')||'[]').filter(n=>/^\d[A-Z0-9]*$/.test(n))}catch{}
@@ -228,7 +228,7 @@ async function leaders(){
  if(!list.length||s.partial)add(box,'p','Some standings are unavailable. Try again shortly.');
  for(const t of list.slice(0,count)){
  const row=add(box,'div',null,'rc-leader');
- const b=add(row,'button',t.number);b.onclick=()=>{openTeams([t.number]);form.scrollIntoView({block:'nearest'})};
+ const b=add(row,'button',t.number);b.onclick=()=>{openTeams([t.number]);form.scrollIntoView?.({block:'nearest'})};
  const label=add(row,'div');add(label,'strong',t.name||t.number);add(label,'small',(t.grade||'Skills')+' · #'+t.rank);
  add(row,'strong',t.score+' pts');const plus=add(row,'button','+ Compare');plus.setAttribute('aria-label','Add '+t.number+' to comparison');plus.dataset.compare=t.number;plus.onclick=()=>includeTeam(t.number);
  }
@@ -363,10 +363,76 @@ $('scoutView').addEventListener('click',async()=>{
 });
 const comp=$('eventSearch'),cs=$('eventStatus'),board=$('compBoard');
 let lookup=0;
+const directory=$('eventDirectory'),listing=$('eventList'),modes=$('eventModes');
+let savedEvents=[],mode='Upcoming',limit=12,calendarId=0;
+try{const list=JSON.parse(localStorage.getItem('rc.events')||'[]');if(Array.isArray(list))savedEvents=list}catch{}
+function bookmark(parent,code){
+ const b=add(parent,'button',null,'rc-star');
+ function paint(){const yes=savedEvents.includes(code);b.textContent=yes?'★ Saved':'☆ Save';b.setAttribute('aria-pressed',String(yes));b.setAttribute('aria-label','Save event '+code)}
+ paint();
+ b.onclick=()=>{
+  savedEvents=savedEvents.includes(code)?savedEvents.filter(n=>n!==code):[code,...savedEvents];
+  try{localStorage.setItem('rc.events',JSON.stringify(savedEvents))}catch{cs.textContent='Saved for this session only.'}
+  paint();if(mode==='Saved'&&!directory.hidden)browse();
+ };
+}
+async function browse(){
+ const id=++calendarId;
+ const q=simplify(comp.elements.event.value);
+ for(const b of modes.children)b.setAttribute('aria-pressed',String(b.textContent===mode));
+ listing.textContent='Loading events…';
+ try{
+ const calendar=await api.calendar();if(id!==calendarId)return;
+ const today=new Date();today.setHours(0,0,0,0);
+ const events=calendar.filter(e=>{
+ const future=new Date(e.date+'T00:00:00')>=today;
+ if(mode==='Saved'&&!savedEvents.includes(e.sku)||mode==='Past'&&future||mode==='Upcoming'&&!future)return false;
+ const text=simplify([e.sku,e.name,e.city,e.region,e.country].join(' '));
+ return q.split(/\s+/).every(w=>text.includes(w));
+ }).sort((a,b)=>(mode==='Past'?-1:1)*String(a.date).localeCompare(String(b.date)));
+ listing.replaceChildren();
+ if(!events.length){
+ add(listing,'p',mode==='Saved'&&!savedEvents.length?'Use ☆ Save to keep events on this device.':'No matches in this view. Try All or clear your search.');
+ return;
+ }
+ add(listing,'small',events.length+' events · listed by start date');
+ for(const e of events.slice(0,limit)){
+ const row=add(listing,'div',null,'rc-event');
+ const date=new Date(e.date+'T00:00:00');
+ const day=add(row,'div',null,'rc-date');add(day,'small',date.toLocaleString('en-US',{month:'short'}));add(day,'strong',date.getDate());
+ const open=add(row,'button',null,'rc-open');
+ add(open,'strong',e.name);add(open,'small',[e.city,e.region,e.country,e.sku].filter(Boolean).join(' · '));
+ open.onclick=()=>{comp.elements.event.value=e.sku;comp.requestSubmit();comp.scrollIntoView?.({block:'start'})};
+ bookmark(row,e.sku);
+ }
+ if(events.length>limit)add(listing,'button','Show more events').onclick=()=>{limit+=12;browse()};
+ }catch{if(id===calendarId)listing.textContent='Calendar unavailable. Enter an event code above to open it directly.'}
+}
+function calendarView(){
+ lookup++;cs.textContent='';board.replaceChildren();directory.hidden=false;limit=12;browse();
+}
+for(const b of modes.children)b.onclick=()=>{mode=b.textContent;limit=12;browse()};
+$('compView').addEventListener('click',()=>{if(directory.hidden===false)browse()});
+$('allEvents').onclick=()=>{comp.elements.event.value='';mode='All';calendarView()};
+comp.onreset=()=>{closeMenu();comp.elements.event.value='';mode='Upcoming';calendarView()};
+comp.elements.event.addEventListener('input',()=>{mode='All';calendarView()});
+function teamLink(n){$('teamsView').click();openTeams([n])}
+for(const [btn,formId] of [['scoutLookup','scoutForm'],['profileLookup','profileForm']]){
+ const field=$(formId).elements.team;
+ $(btn).onclick=()=>{const n=field.value.trim().toUpperCase();if(n)teamLink(n);else field.focus()};
+}
+$('useSaved').onclick=()=>{
+ const f=$('scrimForm').elements.teams;
+ if(!pins.length){$('scrimStatus').textContent='Save a team in Teams to add it here.';return}
+ f.value=[...new Set([...split(f.value),...pins])].join(', ');
+ f.dispatchEvent(new Event('input',{bubbles:true}));
+ $('scrimStatus').textContent='Favorites added. Choose a rating and generate matches.';
+};
+
 comp.onsubmit=async e=>{
  e.preventDefault();closeMenu();const id=++lookup;
  let code=comp.elements.event.value.trim().toUpperCase();const numbers=comp.elements.teams.value.toUpperCase().split(/[\s,;]+/).filter(Boolean);
- board.replaceChildren();cs.textContent='Loading divisions…';
+ directory.hidden=true;calendarId++;board.replaceChildren();cs.textContent='Loading divisions…';
  try{
  if(!/^(RE-V5RC|VE-V5)-\d{2}-\d{4,6}$/.test(code)){
   const matches=(await api.calendar()).filter(e=>simplify(e.name).includes(simplify(code)));
@@ -381,7 +447,15 @@ comp.onsubmit=async e=>{
  return [d.name,matches.map(api.game).filter(g=>g.round!==1),new Map(rankings.filter(r=>r.team?.name).map(r=>[r.team.name.toUpperCase(),r]))];
  }));
  if(id!==lookup)return;
- cs.textContent=ev.name+' · Records include earlier completed qualifications in the same division.';
+ cs.textContent='';
+ const heading=add(board,'div',null,'rc-head');
+ const title=add(heading,'div');add(title,'small',code);add(title,'h2',ev.name);bookmark(heading,code);
+ const all=groups.flatMap(g=>g[1]);
+ const played=all.filter(g=>g.played);
+ cards(board,{'Divisions':groups.length,'Teams':new Set(all.flatMap(g=>[...g.red,...g.blue])).size,'Matches played':played.length+' / '+all.length,'High score':played.length?Math.max(...played.flatMap(g=>[g.r,g.b])):'—'});
+ if(!all.length){add(board,'p','The match schedule has not been posted yet. Save this event to check back later.');return}
+ if(numbers.length)add(board,'p','Event totals include all teams. Showing matches for '+numbers.join(', ')+'.','hint');
+ let matched=false;
  for(const [name,games,ranking] of groups){
  games.sort((a,b)=>a.round-b.round||a.order-b.order||a.id-b.id);
  const previous=[],rows=[];
@@ -391,16 +465,28 @@ comp.onsubmit=async e=>{
  if(g.round===2&&g.played)previous.push(g);
  }
  if(!rows.length)continue;
- add(board,'h3',name+' · '+rows.length+' matches');
+ matched=true;add(board,'h3',name+' · '+rows.length+' matches');
  const ranks=api.ratings(games).filter(r=>!numbers.length||numbers.includes(r.n));
  if(ranks.length){
   const detail=add(board,'details');detail.open=true;
   add(detail,'summary','Qualification ratings · '+ranks.length+' teams');
   add(detail,'p','Estimates from two-team alliances. OPR estimates points scored, DPR estimates opponent points, and CCWM is their difference. Early results can be noisy.','hint');
-  table(detail,['Team','Rank','W–L–T','WP','AP','SP','OPR','DPR','CCWM'],ranks.map(r=>{
+  const standings=add(detail,'div');
+  const sort=add(detail,'select');sort.setAttribute('aria-label','Sort division standings');
+  for(const key of ['Rank','CCWM','OPR','DPR','WP'])add(sort,'option',key);
+  const showRanks=()=>{
+  standings.replaceChildren();
+  const value=r=>({Rank:ranking.get(r.n)?.rank??Infinity,WP:ranking.get(r.n)?.wp??-1,OPR:r.opr,DPR:r.dpr,CCWM:r.ccwm})[sort.value];
+  const ordered=ranks.slice().sort((a,b)=>(['Rank','DPR'].includes(sort.value)?1:-1)*(value(a)-value(b)));
+  table(standings,['Team','Rank','W–L–T','WP','AP','SP','OPR','DPR','CCWM'],ordered.map(r=>{
     const official=ranking.get(r.n);
     return [r.n,official?.rank,official?[official.wins,official.losses,official.ties].join('–'):api.stats(previous,r.n).record,official?.wp,official?.ap,official?.sp,fmt(r.opr),fmt(r.dpr),fmt(r.ccwm)];
   }));
+  for(const td of standings.querySelectorAll('tbody td:first-child')){
+   const n=td.textContent;td.replaceChildren();add(td,'button',n,'rc-link').onclick=()=>teamLink(n);
+  }
+  };
+  sort.onchange=showRanks;showRanks();detail.insertBefore(sort,standings);
   const leaders=ranks.filter(r=>r.opr>0).sort((a,b)=>b.opr-a.opr).slice(0,5);
   if(leaders.length){
    add(detail,'h4','Top offensive ratings');
@@ -418,9 +504,21 @@ comp.onsubmit=async e=>{
    };
   }
  }
- table(board,['Match','Red','Score','Blue','Prior W–L–T'],rows);
+ const area=add(board,'section',null,'rc-panel');
+ const line=add(area,'div',null,'rc-head');add(line,'h3','Match schedule');
+ const stage=add(line,'select');stage.setAttribute('aria-label','Match status');
+ for(const label of ['All matches','Completed','Upcoming'])add(stage,'option',label);
+ add(area,'p','Prior W–L–T counts earlier qualifications in this division.','hint');
+ const matches=add(area,'div');
+ const draw=()=>{
+  const shown=rows.filter(r=>!stage.selectedIndex||(r[2]==='Upcoming')===(stage.selectedIndex===2));
+  matches.replaceChildren();
+  if(!shown.length){add(matches,'p','No matches in this view.');return}
+  table(matches,['Match','Red','Score','Blue','Prior W–L–T'],shown);
+ };
+ stage.onchange=draw;draw();
  }
- if(!board.children.length)cs.textContent='No matches found for this filter.';
+ if(!matched)cs.textContent='No matches found for this filter.';
  }catch(err){if(id===lookup)cs.textContent=err.message}
 };
 })();
