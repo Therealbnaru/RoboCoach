@@ -8,6 +8,19 @@ The long-term goal is an AI coach that connects video evidence, score swings, au
 
 The app also supports autonomous route planning and manual scoring. Vision-assisted scoring is experimental. Fully automatic scoring and the coaching chatbot are still in development.
 
+## Run a scrimmage
+
+Open **Scrim Maker → Field console** for a quick four-team match, or generate matches and choose **Run schedule**. [Open the console directly](https://therealbnaru.github.io/RoboCoach/field.html).
+
+1. Use Setup to create or reopen a local event. Enter one team per line with an optional comma and team name. Review repeated appearances and simultaneous assignments in Schedule. One operator runs one clock at a time.
+2. Download the offline console before leaving Wi-Fi. Open that HTML file and keep using that same copy and browser. It includes a snapshot of all saved field events, scores and private notes. Copies save independently. Export JSON for archival. Schedule CSV import reads the team pairings and regenerates times from Setup.
+3. Open Audience window, move it to the projector and double-click for fullscreen. Use Simulate to rehearse. Start autonomous, wait at the scoring break and start driver control separately. Space starts a ready phase and Escape stops the clock.
+4. Enter final totals including bonuses or apply the Override calculator. Set AWP and referee decisions separately. Confirm results to update standings. Corrections retain previous confirmations. Reopening always resets the clock.
+
+**Timer only.** Control robots on the Brain. The [VEX loader](https://vrcfieldapp.vex.com/) documents USB program installation. We found no verified third-party command interface for the Match app. Web Serial and a desktop bridge would both require a supported protocol and physical fail-safe testing. No robot control, telemetry or station readiness is inferred. Browser timers can be throttled in background tabs.
+
+For internal practice under [Override v2.2](https://manuals.vex.com/pdf/vex-v5-override-game-manual-v2.2.pdf). Referees determine legal placements and penalties. Local variations include team-number final ranking ties, simple single-match elimination with replayed ties, and Skills ranked by combined best then coding score. No official tournament certification or networked referee synchronization.
+
 ## Try it with live competition data
 
 Open the [hosted app](https://therealbnaru.github.io/RoboCoach/) and try one of these workflows. Public statistics load automatically from VEX Events through a Cloudflare cache.
@@ -252,6 +265,7 @@ For a separate deployment, set `VEX_API_TOKEN` as a Cloudflare Worker secret, up
 | [app.js](./app.js) | Video review, local storage, scouting, planners, scoring, and Toggle inference |
 | [insights.js](./insights.js) | Team and event autocomplete, favorites, charts, and qualification ratings |
 | [insights.css](./insights.css) | Team cards, charts, and results tables |
+| [field.html](./field.html) | Offline-capable operator console and audience display |
 | [scrim.js](./scrim.js) | Rating selection and scrim scheduling |
 | [cloudflare/worker.mjs](./cloudflare/worker.mjs) | VEX Events API access and caching |
 | [tests/insights.cjs](./tests/insights.cjs) | Sample-data tests for lookups, charts, and scrim ratings |

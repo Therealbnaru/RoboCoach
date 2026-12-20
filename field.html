@@ -1,0 +1,325 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Field console · RoboCoach</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;background:#0d121a;color:#f1f6ff;font:15px/1.5 system-ui;max-width:1320px;padding:2vw}header,nav,.row,footer{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header,footer{justify-content:space-between}a,small{color:#bafa83}small{font-weight:700;letter-spacing:.1em;text-transform:uppercase}h1,h2,h3,p{margin:.4em 0}nav{border-bottom:1px solid #384557;padding:14px 0;margin-bottom:16px}section,details,article{background:#161f2c;border:1px solid #304055;border-radius:14px;padding:18px;margin:12px 0;overflow:auto}button,select,input,textarea{background:#0d1520;border:1px solid #415268;color:inherit;border-radius:8px;padding:10px;font:inherit;max-width:100%}button,summary{cursor:pointer;font-weight:650}button{background:#223044}button:hover{border-color:#bafa83}button:disabled{opacity:.45;cursor:default}.active,#go,.primary{background:#bafa83;color:#111b15}#stop{color:#ff9fa6;border-color:#994451}label,footer,p{color:#b8c7dc}label{display:grid;gap:5px;font-size:14px}input[type=number]{width:88px}textarea{width:100%}.stage{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:2vw;align-items:center;text-align:center}.red,.blue{border-top:4px solid #ff6677;background:#301c29;color:#ffabb2}.blue{border-color:#5baaff;background:#112743;color:#98cdff}article input{width:100%;font-size:clamp(16px,2vw,34px);text-align:center;margin:4px 0}article input[type=number]{width:100%;font-size:clamp(28px,4vw,78px);font-weight:700;color:white}strong{font:750 min(11vw,150px)/1.2 system-ui;letter-spacing:-.06em;font-variant-numeric:tabular-nums;display:block}progress{width:90%;accent-color:#bafa83}#controls{justify-content:center}#go{min-width:200px}table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{text-align:left;padding:10px;border-bottom:1px solid #314055}th{color:#b3c6de}tr:hover{background:#212d3e}.warn,#message{color:#ffcf89}.aud{max-width:none;text-align:center;padding:4vw;font-size:clamp(17px,2vw,50px)}.aud article{font-size:3vw;font-weight:700}.aud b{display:block;color:white;font-size:6vw}.aud .stage{margin-top:6vh}.aud td,.aud th{padding:.35em}.aud h1{font-size:4vw}#paper{display:none}
+@media(max-width:720px){body:not(.aud) .stage{grid-template-columns:1fr 1fr}#center{grid-row:1;grid-column:span 2}strong{font-size:18vw}article,section{padding:10px}button{padding:8px}.aud strong{font-size:11vw}}
+@media print{body>*{display:none!important}#paper{display:block!important;color:black}td,th{padding:4px;color:black}}
+</style>
+<header><div><a href="./index.html" id="back">← RoboCoach</a>　<small>Override / 2026–27</small><h1 id="title"></h1></div><div class="row"><select id="view" aria-label="Audience screen"></select><button id="project">Audience window ↗</button></div></header>
+<footer><span id="status"></span><span id="saved"></span></footer>
+<nav id="tabs"></nav><div id="message" role="alert"></div>
+<main id="panel"></main><div id="paper"></div>
+<details><summary>Field setup & shortcuts</summary>
+<p>Timer only. Use the V5 Brain to enable and disable robots. Stopping this clock never stops a robot. Practice mode uses separate records.</p>
+<p>In Chrome, connect the powered spare Brain with a USB data cable. Open the <a href="https://vrcfieldapp.vex.com/" target="_blank" rel="noopener">V5 Field Application Loader</a>, choose an empty slot and download Match. On Windows select VEX Robotics Communications Port. Install Skills in another slot. Follow the VEX instructions for controller cabling. Verify station assignments and readiness on the Brain before each phase.</p>
+<p>Move the audience window to a second display and double-click it for fullscreen. Space starts a ready clock. Escape stops the clock. Keep this tab active. Use one operator per event. Save an offline copy before leaving Wi-Fi.</p>
+<p>Internal practice only · <a href="https://manuals.vex.com/pdf/vex-v5-override-game-manual-v2.2.pdf" target="_blank" rel="noopener">Override 2.2 reference</a> · Referee decides placement, bonus, AWP and penalties. Local playoff and Skills formats.</p></details>
+<script src="./scrim.js?v=3"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const btn=(id,label,cls='')=>'<button id="'+id+'" class="'+cls+'">'+label+'</button>';
+const options=(list,v)=>list.map(x=>'<option '+(x==v?'selected':'')+'>'+esc(x)+'</option>').join('');
+const table=(head,rows)=>'<table><thead><tr>'+head.split('|').map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+const input=(k,label,v,type='text',max=9999)=>'<label>'+label+'<input id="'+k+'" type="'+type+'" value="'+esc(v)+'" '+(type==='number'?'min="0" max="'+max+'"':'')+'></label>';
+const pick=(k,label,list,v)=>'<label>'+label+'<select id="'+k+'">'+options(list,v)+'</select></label>';
+const bind=(id,fn)=>$(id).onclick=fn;
+const fresh=(teams=['','','',''],name='Q1')=>({name,teams,score:[0,0],auto:'None',awp:[false,false],flags:Array(4).fill('Play'),history:[],notes:'',video:'',counts:Array(9).fill(0),toggles:Array(4).fill('Neutral')});
+const init=()=>({name:'V5 Scrimmage',q:[fresh()],i:0,roster:'',fields:1,cycle:5,start:'09:00',pause:0,after:0,rounds:6,auton:15,driver:105,skills:60,limit:3,size:4,attempts:[],pairs:[],log:[],awards:'',sound:true});
+const embedded=null;
+const key='rc.field.v1'+(embedded?'.'+embedded.id:'');
+let db=JSON.parse(localStorage.getItem(key)||'null')||embedded||{events:[init()],index:0};
+let e=db.events[db.index], practice=false, demo,tab='Field',phase='Ready',deadline=0,span=0,left=0,audio,win,prev='',skill=null;
+const match=()=>practice?demo:e.q[e.i],live=()=>!!deadline;
+const screens=['Live clock','Welcome','Up next','Introductions','Autonomous results','Final scores','Rankings','Alliance selection','Bracket','Skills leaderboard','Awards'];
+$('view').innerHTML=options(screens,'Live clock');
+function save(){
+ try{localStorage.setItem(key,JSON.stringify(db));$('saved').textContent='Saved on this device'}catch{$('saved').textContent='Save failed · download backup'}
+ project()
+}
+function clockReset(){deadline=0;phase='Ready';left=span=skill?e.skills:e.auton}
+function cue(freq){
+ if(!e.sound||!window.AudioContext)return;
+ try{audio??=new AudioContext();audio.resume();const o=audio.createOscillator(),g=audio.createGain();g.gain.value=.12;o.frequency.value=freq;o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.3)}catch{}
+}
+function start(){
+ if(live()||!['Ready','Scoring break'].includes(phase))return;
+ if(!skill&&!valid(match()))return alert('Enter four different team numbers.');
+ if(!skill&&match().final&&!match().replaying&&!practice)return alert('Choose Replay before restarting a confirmed match.');
+ phase=skill?skill.type:phase==='Ready'?'Autonomous':'Driver control';
+ span=left=skill?e.skills:phase==='Autonomous'?e.auton:e.driver;
+ deadline=performance.now()+span*1000;$('view').value='Live clock';cue(880);tick()
+}
+function stop(){if(live()){left=Math.max(0,Math.ceil((deadline-performance.now())/1000));deadline=0;phase='Clock stopped';cue(220);tick()}}
+const fmt=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
+function tick(){
+ if(live()){
+ left=Math.max(0,Math.ceil((deadline-performance.now())/1000));
+ if(!left){deadline=0;phase=phase==='Autonomous'?'Scoring break':'Complete';cue(330)}
+ }
+ if($('clock')){
+ $('clock').textContent=fmt(left);$('phase').textContent=phase;$('progress').value=left/span;
+ $('go').textContent=phase==='Scoring break'?'Start driver · '+fmt(e.driver):skill?'Start Skills':'Start autonomous';
+ $('go').disabled=!['Ready','Scoring break'].includes(phase);$('stop').disabled=!live();
+ }
+ document.querySelectorAll('[data-lock]').forEach(n=>n.disabled=live());project()
+}
+const valid=m=>new Set(m.teams).size===4&&m.teams.every(t=>/^[A-Z0-9-]{1,16}$/.test(t));
+const names=()=>[...new Set([...e.roster.split('\n').map(l=>l.trim().split(/[,\s]/)[0].toUpperCase()),...e.q.flatMap(m=>m.teams)].filter(t=>/^[A-Z0-9-]{1,16}$/.test(t)))];
+const teamName=t=>esc(e.roster.split('\n').find(l=>l.split(',')[0].trim().toUpperCase()===t)?.split(',').slice(1).join(',')||'');
+function rank(){
+ const rows=names().map(t=>{
+ let w=0,l=0,d=0,wp=0,ap=0,sp=0,aw=0,scores=[],partners=[],ids=[];
+ e.q.forEach((m,i)=>{
+ const f=m.final,j=f?.teams.indexOf(t)??-1;if(!f||m.playoff||j<0||f.flags[j]==='Surrogate')return;
+ const side=j>>1,bad=f.flags[j]!=='Play',dq=s=>f.flags.slice(s*2,s*2+2).filter(x=>x==='DQ').length;
+ const a=f.score[side],b=f.score[1-side],result=dq(0)&&dq(1)?0:dq(1-side)?1:Math.sign(a-b);
+ scores.push(bad?0:a);partners.push(f.teams[j^1]);ids.push(i);
+ if(bad){l++;return}
+ if(result>0)w++;else if(result<0)l++;else d++;
+ aw+=+f.awp[side];wp+=result+1+Number(f.awp[side]);ap+=f.auto==='Tie'?5:f.auto===['Red','Blue'][side]?10:0;sp+=dq(1-side)===2?a:Math.min(a,b)
+ });
+ const n=scores.length,top=[...scores].sort((a,b)=>b-a);
+ return {t,n,w,l,d,wp,ap,sp,aw,scores,partners,ids,order:[wp,ap,sp].map(v=>v/(n||1)).concat(top[0]||0,top[1]||0)}
+ });
+ return rows.sort((a,b)=>{for(let i=0;i<5;i++)if(a.order[i]!==b.order[i])return b.order[i]-a.order[i];return a.t.localeCompare(b.t)})
+}
+const standings=()=>table('#|Team|Played|W–L–T|WP|AP|SP|WP / game',rank().map((r,i)=>[i+1,esc(r.t)+' '+teamName(r.t),r.n,[r.w,r.l,r.d].join('–'),r.wp,r.ap,r.sp,r.order[0].toFixed(2)]));
+
+function project(){
+ if(!win||win.closed)return;
+ try{
+ const m=match(),s=$('view').value,f=m.final,show=s==='Final scores',data=show?f:m;
+ const side=i=>'<article class="'+(i?'blue':'red')+'">'+['RED','BLUE'][i]+'<hr>'+data.teams.slice(i*2,i*2+2).map(t=>esc(t)||'—').join('<br>')+(s==='Introductions'?'':'<b>'+data.score[i]+'</b>')+'</article>';
+ let body;
+ switch(s){
+ case 'Welcome':body='<h1>Welcome</h1>'+esc(e.name);break;
+ case 'Rankings':body=standings();break;
+ case 'Skills leaderboard':body=skillsBoard();break;
+ case 'Up next':body=schedule(false,e.q.slice(e.i+1,e.i+6));break;
+ case 'Bracket':body=schedule(false,e.q.filter(x=>x.playoff));break;
+ case 'Alliance selection':body=pairs();break;
+ case 'Awards':body='<h1>'+esc(e.awards).replaceAll('\n','<br>')+'</h1>';break;
+ case 'Autonomous results':body='<h1>Autonomous · '+m.auto+'</h1>'+['Red','Blue'].filter((x,i)=>m.awp[i]).join(' + ')+(m.awp.some(Boolean)?' AWP':'');break;
+ default:body=skill?'<h1>'+esc(skill.team)+' · '+skill.type+'</h1><strong>'+fmt(left)+'</strong>'+phase:!data?'Awaiting referee confirmation':'<div class="stage">'+side(0)+'<div><h2>'+(show?'Final':s==='Introductions'?'On field':phase)+'</h2>'+(s==='Live clock'?'<strong>'+fmt(left)+'</strong><progress max="1" value="'+left/span+'"></progress>':'')+'</div>'+side(1)+'</div>'
+ }
+ const html='<header><small>'+esc(e.name)+'</small>'+ (practice?'SIMULATION · ':'')+(skill?'Skills':fieldName(m))+'</header>'+body;
+ if(html!==prev){win.document.body.innerHTML=html;prev=html}
+ }catch{win=null}
+}
+bind('project',()=>{
+ if(win&&!win.closed){win.focus();return}
+ win=window.open('','_blank','width=1200,height=760');if(!win)return alert('Allow pop-ups to open the audience display.');
+ const d=win.document;d.title='RoboCoach · Audience';d.head.append(document.querySelector('style').cloneNode(true));d.body.className='aud';d.ondblclick=()=>d.fullscreenElement?d.exitFullscreen():d.documentElement.requestFullscreen();prev='';project()
+});
+$('view').onchange=project;
+const fieldName=m=>'Field '+(m.field||1)+' · '+esc(m.name);
+const timer=()=>'<div id="center"><small id="phase"></small><strong id="clock"></strong><progress id="progress" max="1"></progress></div>';
+const controls=()=>'<div id="controls" class="row">'+btn('reset','Reset clock')+btn('go','Start')+btn('stop','Stop clock')+'<label><span><input id="sound" type="checkbox" '+(e.sound?'checked':'')+'> Sound cues</span></label></div>';
+function wire(){
+ bind('go',start);bind('stop',stop);bind('reset',()=>{clockReset();tick()});$('reset').dataset.lock='';
+ $('sound').onchange=()=>{e.sound=$('sound').checked;save()}
+}
+function loadMatch(i){e.i=i;skill=null;tab='Field';clockReset();$('view').value='Live clock';save();render()}
+function field(){
+ const m=match();
+ const side=i=>'<article class="'+(i?'blue':'red')+'">'+['RED','BLUE'][i]+' ALLIANCE'+[2*i,2*i+1].map(j=>'<input data-lock id="team'+j+'" aria-label="Station '+(j+1)+'" placeholder="Team '+(j+1)+'" maxlength="16" value="'+esc(m.teams[j])+'" '+(m.final||m.playoff?'readonly':'')+'>').join('')+input('score'+i,'Total points',m.score[i],'number')+'</article>';
+ $('panel').innerHTML='<div class="row"><h2>'+fieldName(m)+'</h2>'+btn('demo',practice?'Leave simulation':'Simulate')+btn('replay','Replay')+btn('next','Next match →')+'</div><div class="stage">'+side(0)+timer()+side(1)+'</div>'+controls()+
+ '<section><div class="row">'+pick('auto','Autonomous bonus',['None','Red','Blue','Tie'],m.auto)+['Red','Blue'].map((c,i)=>'<label><span><input type="checkbox" id="awp'+i+'" '+(m.awp[i]?'checked':'')+'> '+c+' AWP</span></label>').join('')+btn('final',practice?'Finish simulation':m.final?'Confirm correction':'Confirm result','primary')+'</div><p>Enter complete totals above, including bonus, or calculate below. '+(m.final?'Confirmed '+m.final.score.join(' – ')+'. Edits stay in draft until confirmed.':'Check the field and confirm with the referee.')+'</p></section>'+
+ '<details><summary>Override calculator · Pins, Cups, Toggles & Midfield</summary><p>Count visible placed halves. Exclude halves hidden inside goals or opaque cups. Cups determine eligibility and have no separate points.</p><div class="row">'+['Red halves','Blue halves','Red midfield robots','Blue midfield robots','Midfield yellow','Left yellow','Right yellow','Far yellow','Near yellow'].map((l,i)=>input('c'+i,l,m.counts[i],'number',[2,3].includes(i)?2:126)).join('')+'</div><div class="row">'+['Left','Right','Far','Near'].map((l,i)=>pick('t'+i,l+' toggle',['Neutral','Red','Blue'],m.toggles[i])).join('')+btn('calc','Apply calculated totals')+'<output id="estimate"></output></div></details>'+
+ '<details><summary>Referee review, coaching notes & history ('+m.history.length+')</summary><div class="row">'+m.flags.map((v,i)=>pick('flag'+i,['Red 1','Red 2','Blue 1','Blue 2'][i],m.playoff?['Play','DQ']:['Play','Surrogate','DQ','Absent'],v)).join('')+'</div><p>Record penalties, observed driver errors and mechanical issues. Leave unobserved attempts blank.</p><textarea id="notes">'+esc(m.notes)+'</textarea>'+input('video','Video URL or file reference',m.video)+m.history.map(h=>'<p>'+esc(h.at+' · '+h.score.join(' – ')+' · '+h.auto+' · '+h.flags.join(', ')+' · '+h.notes)+'</p>').join('')+'</details>';
+ wire();
+ function totals(){
+ const c=m.counts;
+ return ['Red','Blue'].map((color,i)=>5*c[i]+8*c[i+2]+10*((c[i+2]>c[3-i]?c[4]:0)+m.toggles.reduce((a,v,j)=>a+(v===color?c[5+j]:0),0))+(m.auto===color?12:m.auto==='Tie'?6:0))
+ }
+ $('panel').oninput=ev=>{
+ const n=ev.target,k=n.id,j=+k.slice(-1);
+ if(n.type==='number'&&!n.validity.valid)return;
+ if(k.startsWith('team')){n.value=n.value.toUpperCase().replace(/[^A-Z0-9-]/g,'');m.teams[j]=n.value}
+ else if(k.startsWith('score'))m.score[j]=+n.value;
+ else if(k.startsWith('awp'))m.awp[j]=n.checked;
+ else if(k.startsWith('flag'))m.flags[j]=n.value;
+ else if(/^c\d/.test(k))m.counts[j]=+n.value;
+ else if(/^t\d/.test(k))m.toggles[j]=n.value;
+ else if(['auto','notes','video'].includes(k))m[k]=n.value;
+ $('estimate').textContent=totals().join(' – ');save()
+ };
+ bind('calc',()=>{if($('panel').querySelector(':invalid'))return alert('Check the count limits.');m.score=totals();m.score.forEach((v,i)=>$('score'+i).value=v);save()});
+ bind('demo',()=>{practice=!practice;demo=fresh([...e.q[e.i].teams],'Practice');clockReset();render()});
+ bind('replay',()=>{if(confirm('Clear draft scores and reset the clock? Confirmed history stays saved.')){
+ Object.assign(m,{score:[0,0],auto:'None',awp:[false,false],counts:Array(9).fill(0),toggles:Array(4).fill('Neutral'),flags:Array(4).fill('Play'),replaying:true});clockReset();save();render()}});
+ bind('next',()=>{
+ if((!m.final||m.replaying)&&!confirm('Move on without confirming this match? Draft scores stay saved.'))return;
+ if(m.playoff&&e.i+1===e.q.length){tab='Playoffs';clockReset();render();return}
+ if(e.i+1===e.q.length)e.q.push(fresh(undefined,'Q'+(e.q.length+1)));
+ loadMatch(e.i+1)
+ });
+ $('next').disabled=practice;
+ bind('final',()=>{
+ if(!valid(m)||$('panel').querySelector(':invalid'))return alert('Check team numbers and score limits.');
+ if(practice){phase='Complete';left=0;tick();return}
+ if(m.playoff&&e.q.some(x=>x.round>m.round))return alert('Undo later rounds in Playoffs before correcting this result.');
+ if(!confirm('Referee confirmed '+m.name+' · Red '+m.score[0]+' / Blue '+m.score[1]+'?'))return;
+ const {history,final,...draft}=m;m.final=structuredClone({...draft,at:new Date().toLocaleString()});history.push(m.final);m.replaying=false;
+ phase='Complete';left=0;$('view').value='Final scores';save();render()
+ });
+ for(const id of ['final','demo','replay','next'])if(!$(id).disabled)$(id).dataset.lock='';
+}
+function schedule(edit=true,list=e.q){
+ return table('Match|Field|Time|Red 1|Red 2|Blue 1|Blue 2|Result'+(edit?'|Action':''),list.map(m=>{
+ const i=e.q.indexOf(m),prev=e.q[i-1],conflict=e.q.some(x=>x!==m&&x.time&&x.time===m.time&&((x.field===m.field)||m.teams.some(t=>x.teams.includes(t))));
+ const warning=conflict?'Double booking':prev&&prev.teams.some(t=>m.teams.includes(t))?'Back to back':'';
+ return [esc(m.name),m.field||1,m.time||'—',...m.teams.map((t,j)=>esc(t)+(m.flags[j]==='Surrogate'?' *':'')),m.final?m.final.score.join(' – '):'—',...(edit?['<button data-match="'+i+'">Open</button> <span class="warn">'+warning+'</span>']:[])]
+ }))
+}
+function download(name,data){
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:name.endsWith('html')?'text/html':'text/plain'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+function replaceSchedule(rows){
+ if(!rows.length||rows.length>200||rows.some(r=>r.length!==4||!valid({teams:r})))return alert('Use 1–200 rows of four distinct team numbers.');
+ if(e.q.some(m=>m.teams.some(Boolean))&&!confirm('Create a new event for this schedule? The old one stays saved.'))return false;
+ const next={...init(),...Object.fromEntries(['name','roster','fields','cycle','start','after','pause','rounds','auton','driver','skills','limit','size'].map(k=>[k,e[k]]))};
+ if(e.q.some(m=>m.teams.some(Boolean))){next.name+=' · '+(db.events.length+1);db.events.push(next);db.index=db.events.length-1;e=next}
+ let mins=e.start.split(':').reduce((a,b)=>60*a+Number(b),0);
+ e.q=rows.map((r,i)=>{
+ if(i&&i%e.fields===0)mins+=e.cycle;
+ if(i&&i===e.after)mins+=e.pause;
+ return {...fresh(r,'Q'+(i+1)),field:i%e.fields+1,time:fmt(mins)}
+ });
+ loadMatch(0)
+}
+
+function setup(){
+ $('panel').innerHTML='<section><div class="row">'+pick('event','Saved events',db.events.map((x,i)=>(i+1)+' · '+x.name),(db.index+1)+' · '+e.name)+btn('new','New event')+btn('offline','Download offline console')+btn('backup','Export backup')+'</div><p>Offline copies include your event data and save independently. Reopen the same file in the same browser. Keep backups private.</p></section><section>'+
+ '<div class="row">'+input('name','Event name',e.name)+input('start','First match',e.start,'time')+Object.entries({fields:'Fields',rounds:'Matches / team',cycle:'Cycle (min)',after:'Break after #',pause:'Break (min)',auton:'Auto (s)',driver:'Driver (s)',skills:'Skills (s)',limit:'Attempts / type'}).map(([k,l])=>input(k,l,e[k],'number',3600)).join('')+'</div><p>Roster · one team per line, optional comma and team name</p><textarea rows="5" id="roster" placeholder="3131V, Drumroll Please">'+esc(e.roster)+'</textarea>'+btn('generate','Build qualifications','primary')+'<p>Settings apply to new schedules. Multiple fields share a time slot. Run one clock at a time. Review conflicts before play.</p></section>';
+ $('event').onchange=()=>{db.index=$('event').selectedIndex;e=db.events[db.index];loadMatch(e.i)};
+ bind('new',()=>{db.index=db.events.push(init())-1;e=db.events[db.index];clockReset();save();render()});
+ $('panel').oninput=({target:n})=>{
+ if(n.id==='event')return;
+ if(n.type==='number'&&(!n.validity.valid||+n.value<(['after','pause'].includes(n.id)?0:1)))return;
+ if(n.value||n.id==='roster')e[n.id]=n.type==='number'?+n.value:n.value;
+ $('title').textContent=e.name;save()
+ };
+ bind('generate',()=>{
+ try{
+ const roster=RoboCoachScrim.parseTeams(e.roster.split('\n').map(l=>l.split(',')[0]).join(' '));
+ const count=Math.ceil(roster.length*e.rounds/4);
+ const rows=RoboCoachScrim.generate(roster,count,new Map()).matches.map(m=>[...m.red,...m.blue]);
+ for(let i=0;i<rows.length;i++){
+ const occupied=rows.slice(i-i%e.fields,i).flat();
+ const j=rows.findIndex((r,k)=>k>=i&&!r.some(t=>occupied.includes(t)));
+ if(j>i)[rows[i],rows[j]]=[rows[j],rows[i]]
+ }
+ if(replaceSchedule(rows)!==false&&count===e.q.length){
+ const used=new Map();
+ for(const m of e.q)m.teams.forEach((t,j)=>{const n=(used.get(t)||0)+1;used.set(t,n);if(n>e.rounds)m.flags[j]='Surrogate'});
+ save();tab='Schedule';render()
+ }
+ }catch(err){alert(err.message)}
+ });
+ bind('backup',()=>download('robocoach-events.json',JSON.stringify(db)));
+ bind('offline',async()=>{
+ try{
+ const src=await fetch('./field.html').then(r=>r.text()),lib=await fetch('./scrim.js?v=3').then(r=>r.text());
+ if(!src.includes('const embedded=null;')||!lib.includes('RoboCoachScrim'))throw Error();
+ const payload=JSON.stringify({...db,id:Date.now()}).replaceAll('<','\\u003c');
+ download('RoboCoach-field.html',src.replace('<script src="./scrim.js?v=3"><'+'/script>',()=>'<script>'+lib+'<'+'/script>').replace('const embedded=null;',()=>'const embedded='+payload+';'))
+ }catch{alert('Open the online console to download an offline copy.')}
+ });
+ $('offline').hidden=!!embedded
+}
+function queue(){
+ $('panel').innerHTML='<div class="row">'+btn('csv','Export schedule CSV')+btn('print','Print schedule')+'<label>Import schedule CSV<input id="file" type="file" accept=".csv"></label></div><p>Open a match to edit stations and mark surrogates (*). Check highlighted conflicts before play.</p><section>'+schedule()+'</section>';
+ bind('print',()=>{$('paper').innerHTML='<h2>'+esc(e.name)+'</h2>'+schedule(false);window.print()});
+ bind('csv',()=>download('schedule.csv',['Match,Red 1,Red 2,Blue 1,Blue 2,Field,Time,Red,Blue',...e.q.map(m=>[m.name,...m.teams,m.field||1,m.time,...(m.final?.score||[])].join(','))].join('\n')));
+ $('file').onchange=async()=>{const file=$('file').files[0];if(file)replaceSchedule((await file.text()).trim().toUpperCase().split(/\r?\n/).filter(l=>!l.startsWith('MATCH,')).map(l=>{const a=l.split(',').map(t=>t.trim());return a.length===4?a:a.slice(1,5)}))}
+}
+const types=['Driving','Autonomous coding'];
+function skillsBoard(){
+ const rows=names().map(t=>{
+ const sets=types.map(type=>e.attempts.filter(a=>a.team===t&&a.type===type).map(a=>a.score));
+ const best=sets.map(a=>Math.max(0,...a));
+ return [esc(t),...best,best[0]+best[1],...sets.map(a=>a.join(', ')||'—')]
+ }).sort((a,b)=>b[3]-a[3]||b[2]-a[2]);
+ return table('Team|Drive|Coding|Total|Drive runs|Coding runs',rows)
+}
+function skills(){
+ if(!names().length){$('panel').textContent='Add teams in Setup first.';return}
+ skill??={team:names()[0],type:types[0]};clockReset();
+ const remaining=e.limit-e.attempts.filter(a=>a.type===skill.type&&a.team===skill.team).length;
+ $('panel').innerHTML='<section><div class="row">'+pick('who','Team',names(),skill.team)+pick('kind','Challenge',types,skill.type)+remaining+' attempts left</div><div style="text-align:center">'+timer()+'</div>'+controls()+'<div class="row">'+input('points','Referee total',0,'number')+btn('record','Save attempt','primary')+'</div></section><section><h2>Skills · local best of each</h2>'+skillsBoard()+'</section>';
+ wire();for(const id of ['who','kind','record'])$(id).dataset.lock='';
+ $('who').onchange=$('kind').onchange=()=>{skill={team:$('who').value,type:$('kind').value};render()};
+ bind('record',()=>{if(remaining<=0)return alert('Attempt limit reached.');if($('points').checkValidity()&&confirm('Confirm '+$('points').value+' points for '+skill.team+'?')){e.attempts.push({...skill,score:+$('points').value});save();render()}})
+}
+const pairs=()=>table('Seed|Captain|Partner',e.pairs.map((p,i)=>[i+1,...p.map(esc)]));
+function playoff(){
+ const free=rank().map(r=>r.t).filter(t=>!e.pairs.flat().includes(t)),partners=free.slice(1).filter(t=>!e.log.includes(t));
+ const last=Math.max(0,...e.q.map(m=>m.round||0)),round=e.q.filter(m=>m.round===last);
+ $('panel').innerHTML='<section><h2>Alliance selection</h2><p>Local single elimination · one match per round, replay ties. Declined teams can captain.</p><div class="row">'+pick('size','Alliance count',[2,4,8,16],e.size)+' Captain '+esc(free[0]||'—')+pick('partner','Invite',partners)+btn('yes','Accept')+btn('no','Decline')+btn('draw',last?'Advance winners':'Draw bracket','primary')+'</div>'+pairs()+ (last?btn('undoRound','Undo latest round'):'')+'<p>Declined · '+e.log.map(esc).join(', ')+'</p></section><section>'+schedule(true,e.q.filter(m=>m.playoff))+'</section><label>Awards for projector<textarea id="awards">'+esc(e.awards)+'</textarea></label>';
+ if(last)bind('undoRound',()=>{
+ if(!confirm('Archive the latest playoff round and remove it from the active bracket?'))return;
+ (e.archived??=[]).push(round);e.q=e.q.filter(m=>m.round!==last);e.i=Math.min(e.i,e.q.length-1);save();render()
+ });
+ $('awards').oninput=()=>{e.awards=$('awards').value;save()};
+ $('size').disabled=!!last;$('size').onchange=()=>{e.size=+$('size').value;save()};
+ for(const id of ['yes','no'])bind(id,()=>{
+ if(last||!$('partner').value||e.pairs.length>=e.size)return alert('No invitation available.');
+ if(id==='yes')e.pairs.push([free[0],$('partner').value]);else e.log.push($('partner').value);save();render()
+ });
+ bind('draw',()=>{
+ let teams=e.pairs;
+ if(last){
+ teams=round.map(m=>{
+ const f=m.final;if(!f)return;
+ const dq=[0,1].map(i=>f.flags.slice(i*2,i*2+2).includes('DQ'));
+ if(dq.every(Boolean)||(!dq.some(Boolean)&&f.score[0]===f.score[1]))return;
+ return dq[1]||(!dq[0]&&f.score[0]>f.score[1])?f.teams.slice(0,2):f.teams.slice(2)
+ });
+ if(teams.some(t=>!t))return alert('Finish this round and replay tied matches.');
+ if(teams.length===1)return alert('Champions · '+teams[0].join(' + '))
+ }else if(teams.length!==e.size)return alert('Complete alliance selection first.');
+ const order=[1,2];while(order.length<teams.length)order.splice(0,order.length,...order.flatMap(n=>[n,order.length*2+1-n]));
+ if(!last)teams=order.map(i=>teams[i-1]);
+ const i=e.q.length;
+ for(let j=0;j<teams.length;j+=2)e.q.push({...fresh([...teams[j],...teams[j+1]],(teams.length===2?'Final':'R'+teams.length+' · '+(1+j/2))),round:last+1,playoff:true});
+ loadMatch(i)
+ })
+}
+function reports(){
+ $('panel').innerHTML='<section>'+standings()+'<p>Confirmed qualifications only. Surrogates excluded. Ranked by average WP, AP, SP and two best scores. Local final tie order by team number.</p></section><h2>Coaching reports</h2>'+rank().filter(r=>r.n).map(r=>{
+ const avg=r.scores.reduce((a,b)=>a+b,0)/r.n,dev=Math.sqrt(r.scores.reduce((a,v)=>a+(v-avg)**2,0)/r.n);
+ return '<details><summary>'+esc(r.t)+' · '+r.n+' matches · '+Math.round(100*r.w/r.n)+'% wins</summary><p>Alliance average '+avg.toFixed(1)+' · Best '+Math.max(...r.scores)+' · Standard deviation '+dev.toFixed(1)+' · AWP '+Math.round(r.aw*100/r.n)+'% · Auto points '+r.ap+'</p><p>'+(r.aw*2<r.n?'Review autonomous objectives in the matches without AWP.':'Compare the highest and lowest alliance scores for repeatable plays.')+'</p>'+table('Match|Partner|Alliance score|Auto|AWP|Observations|Video',r.ids.map((i,j)=>{
+ const m=e.q[i],f=m.final;return ['<button data-match="'+i+'">'+esc(m.name)+'</button>',esc(r.partners[j]),r.scores[j],f.auto,f.awp[f.teams.indexOf(r.t)>>1]?'Yes':'—',esc(m.notes),esc(m.video)]
+ }))+'</details>'
+ }).join('')
+}
+const pages={Field:field,Schedule:queue,Standings:reports,Skills:skills,Playoffs:playoff,Setup:setup};
+function render(){
+ $('title').textContent=e.name;
+ $('status').textContent=(practice?'Simulation':'Timer only')+' · Control robots separately on the Brain';
+ $('tabs').innerHTML=Object.keys(pages).map(k=>'<button data-lock data-page="'+k+'" class="'+(k===tab?'active':'')+'">'+k+'</button>').join('');
+ $('panel').oninput=null;pages[tab]();tick()
+}
+document.addEventListener('click',ev=>{
+ const d=ev.target.dataset;
+ if(live())return;
+ if(d.page&&d.page!==tab){
+ if((phase==='Scoring break'||practice)&&!confirm('Leave this session and reset the clock?'))return;
+ practice=false;skill=null;tab=d.page;clockReset();render()
+ }else if(d.match!==undefined)loadMatch(+d.match)
+});
+document.addEventListener('keydown',ev=>{
+ if(ev.key==='Escape')stop();
+ if(ev.code==='Space'&&!ev.repeat&&$('go')&&!ev.target.closest('input,textarea,select,button,a,summary')){ev.preventDefault();start()}
+});
+window.onbeforeunload=ev=>{if(live()){ev.preventDefault();ev.returnValue=''}};
+window.addEventListener('pagehide',()=>{stop();if(win&&!win.closed)win.close()});
+if(embedded)$('back').hidden=true;
+clockReset();render();
+if(location.hash==='#schedule'&&sessionStorage.getItem('rc.transfer')){
+ const rows=JSON.parse(sessionStorage.getItem('rc.transfer'));sessionStorage.removeItem('rc.transfer');history.replaceState(null,'',location.pathname);replaceSchedule(rows)
+}
+setInterval(()=>{if(live())tick()},100);
+</script></html>
