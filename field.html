@@ -299,17 +299,19 @@ bind('connectBLE',()=>remote.session?remote.release('lost','Disconnected. Robot 
 bind('localClock',()=>{clockReset();remote.release('local')});
 window.addEventListener('pagehide',()=>{if(remote.active)remote.release('lost','Reconnect to resume monitoring.')});
 
-function clockReset(){deadline=0;phase='Ready';left=span=skill?e.skills:e.auton}
+let rehearsal='match';
+function practiceSeconds(){return rehearsal==='match'?e.auton:60}
+function clockReset(){deadline=0;phase='Ready';left=span=skill?e.skills:practice?practiceSeconds():e.auton}
 function cue(freq){
  if(!e.sound||!window.AudioContext)return;
  try{audio??=new AudioContext();audio.resume();const o=audio.createOscillator(),g=audio.createGain();g.gain.value=.12;o.frequency.value=freq;o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.3)}catch{}
 }
 function start(){
  if(remote.active||live()||!['Ready','Scoring break'].includes(phase))return;
- if(!skill&&!valid(match()))return alert('Enter four different team numbers.');
+ if(!skill&&!practice&&!valid(match()))return alert('Enter four different team numbers.');
  if(!skill&&match().final&&!match().replaying&&!practice)return alert('Choose Replay before restarting a confirmed match.');
- phase=skill?skill.type:phase==='Ready'?'Autonomous':'Driver control';
- span=left=skill?e.skills:phase==='Autonomous'?e.auton:e.driver;
+ phase=practice&&rehearsal==='driver'?'Driver control':skill?skill.type:phase==='Ready'?'Autonomous':'Driver control';
+ span=left=practice&&rehearsal!=='match'?60:skill?e.skills:phase==='Autonomous'?e.auton:e.driver;
  deadline=performance.now()+span*1000;$('view').value='Live clock';cue(880);tick()
 }
 function stop(){if(live()){left=Math.max(0,Math.ceil((deadline-performance.now())/1000));deadline=0;phase='Clock stopped';cue(220);tick()}}
@@ -318,13 +320,14 @@ function tick(){
  if(remote.sample&&performance.now()-remote.at>=2400)return remote.release('lost','Status expired. Reconnect or choose standalone.');
  if(live()){
  left=Math.max(0,Math.ceil((deadline-performance.now())/1000));
- if(!left){deadline=0;phase=phase==='Autonomous'?'Scoring break':'Complete';cue(330)}
+ if(!left){deadline=0;phase=phase==='Autonomous'&&(!practice||rehearsal==='match')?'Scoring break':'Complete';cue(330)}
  }
  if($('clock')){
  const display=remote.clock();
  $('clock').textContent=display.time;$('phase').textContent=display.label;
  $('progress').hidden=display.bar===null;$('progress').value=display.bar??0;
  $('go').textContent=phase==='Scoring break'?'Start driver · '+fmt(e.driver):skill?'Start Skills':'Start autonomous';
+ if(practice){$('go').textContent=phase==='Scoring break'?'Start driver':rehearsal==='driver'?'Start DRIVER':'Start AUTO';$('phase').textContent='Simulation · '+display.label}
  $('go').disabled=!['Ready','Scoring break'].includes(phase);$('stop').disabled=!live();
  }
  document.querySelectorAll('[data-lock]').forEach(n=>n.disabled=live()||(!n.dataset.page&&!!remote.busy));remote.paint();project()
@@ -380,8 +383,12 @@ bind('project',()=>{
 $('view').onchange=project;
 const fieldName=m=>'Field '+(m.field||1)+' · '+esc(m.name);
 const timer=()=>'<div id="center"><small id="phase"></small><strong id="clock"></strong><progress id="progress" max="1"></progress></div>';
-const controls=()=>'<div id="controls" class="row">'+btn('reset','Reset clock')+btn('go','Start')+btn('stop','Stop clock')+'<label><span><input id="sound" type="checkbox" '+(e.sound?'checked':'')+'> Sound cues</span></label></div>';
+const controls=()=> (practice?'<div class="row" style="justify-content:center;margin-top:10px"><b>Simulation only</b>'+['match','auto','driver'].map((mode,i)=>'<button data-lock data-mode="'+mode+'" aria-pressed="'+(mode===rehearsal)+'" class="'+(mode===rehearsal?'active':'')+'">'+['Match sequence','AUTO · 1:00','DRIVER · 1:00'][i]+'</button>').join('')+'<span>No hardware commands</span></div>':'')+'<div id="controls" class="row">'+btn('reset','Reset clock')+btn('go','Start')+btn('stop','Stop clock')+'<label><span><input id="sound" type="checkbox" '+(e.sound?'checked':'')+'> Sound cues</span></label></div>';
 function wire(){
+ for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{
+  if(!practice||remote.active||live())return;
+  rehearsal=b.dataset.mode;clockReset();render()
+ };
  bind('go',start);bind('stop',stop);bind('reset',()=>{clockReset();tick()});$('reset').dataset.lock='';
  $('sound').onchange=()=>{e.sound=$('sound').checked;save()}
 }
@@ -469,7 +476,7 @@ function field(){
  sync();save()
  };
  bind('calc',()=>{keep();sync(true);save()});
- bind('demo',()=>{practice=!practice;demo=fresh([...e.q[e.i].teams],'Practice');clockReset();render()});
+ bind('demo',()=>{practice=!practice;rehearsal='match';demo=fresh([...e.q[e.i].teams],'Practice');clockReset();render()});
  bind('replay',()=>{if(confirm('Clear draft scores and reset the clock? Confirmed history stays saved.')){
  Object.assign(m,{score:[0,0],auto:'None',awp:[false,false],counts:Array(9).fill(0),toggles:Array(4).fill('Neutral'),flags:Array(4).fill('Play'),replaying:true});clockReset();save();render()}});
  bind('next',()=>{
