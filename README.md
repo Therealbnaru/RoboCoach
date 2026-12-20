@@ -1,18 +1,70 @@
 # RoboCoach
 
-RoboCoach helps VEX V5 teams review matches, scout opponents and run practice events for **Override 2026–27**.
+A browser-based workspace for VEX V5 Robotics Competition teams playing **Override 2026–27**. Review match footage, compare teams, plan autonomous routes and run a practice tournament from the same laptop.
 
-**[Open RoboCoach](https://therealbnaru.github.io/RoboCoach/)** · [Launch the field console](https://therealbnaru.github.io/RoboCoach/field.html)
+**[Open RoboCoach](https://therealbnaru.github.io/RoboCoach/)** · [Launch the field console](https://therealbnaru.github.io/RoboCoach/field.html) · [User guide](./GUIDE.md)
 
-| To… | Open |
+## Try it in two minutes
+
+1. Open **Teams**, enter `11111Y, 13722A` and choose **Look up teams**. Compare their records, Skills scores and recent match charts.
+2. Click a competition name to open **Events**. Search its roster by team number, name, school or city. You can check registrations even before the match schedule comes out.
+3. Once matches are posted, filter the schedule to the teams you care about. Check their records going into each match, then open **Scouting** to record what you saw.
+
+## Match review
+
+Upload a recording or share a browser tab playing match footage. Pause at a turning point, zoom in on the field and draw over the frame. Add a timestamped note and move it out of the way while you review the play.
+
+- **Notes summary** lists your observations and takes you back to the corresponding moments.
+- **Download video** saves the footage. **Export match review** bundles it with editable drawings and notes for a teammate to import.
+- **Analyze** pauses an uploaded video so you can inspect detected game elements. Use **Live score** to review estimated counts and make manual corrections.
+
+## Scouting and strategy
+
+| View | What you can do |
 | --- | --- |
-| Draw on match footage, add timestamped notes and share reviews | Video Review |
-| Compare teams, check registrations and find upcoming competitions | Teams & Events |
-| Rate robots, save observations and sketch autonomous routes | Scouting & Profile |
-| Generate balanced matches and run a scrimmage with a projector | Scrim Maker |
+| **Teams** | Compare up to eight teams, browse Skills leaders by grade, save favorites and check upcoming competitions. |
+| **Events** | Browse the season calendar, inspect registered teams, filter matches and compare official division standings with estimated ratings. |
+| **Scouting** | Record ratings and observations by team and event alongside public performance data. |
+| **Robot Profile** | Document your robot’s strengths, sketch autonomous paths and save multiple routes for either alliance. |
 
-**Running a scrimmage?** Choose **Run schedule** after generating matches. The console handles timing, scoring and standings. Use the V5 Brain to start and stop robots.
+Public competition data comes through RoboCoach’s Cloudflare cache. A registration tells you a team is listed for the event. Check the posted results to see which matches it played.
 
-Videos, notes and scouting data stay in your browser. Export a backup before switching devices or clearing browser data.
+## Run a scrimmage
 
-[User guide](GUIDE.md) · [Vision experiments and roadmap](RESEARCH.md) · [Local setup and source layout](DEVELOPMENT.md)
+In **Scrim Maker**, enter 4–80 team numbers or add favorites. You can also open an event division and choose **Build scrims with these OPRs** to bring in its roster and ratings.
+
+Choose a match count and a balancing metric, then select **Generate matches**. The scheduler tries to balance alliance strength, appearances and colors while limiting repeat partners and opponents. Without ratings, it can still distribute playing time.
+
+### From the schedule to the field
+
+1. Choose **Run schedule** to load the pairings, or **Field console** for a quick four-team match.
+2. Open **Audience window** on a second display and double-click for fullscreen. Use **Simulate** to rehearse the clock and sound cues.
+3. Start the 15-second autonomous clock. The timer waits at the scoring break until you start the 1:45 driver period.
+4. Enter totals or use the Override calculator. Record Autonomous Win Points and referee decisions, then confirm the result to update standings. Corrections preserve the earlier confirmed scores.
+
+The console also supports Driving and Autonomous Coding Skills attempts, alliance selection, local elimination brackets and team coaching reports.
+
+**Robot control stays on the V5 Brain.** RoboCoach runs the clock and displays. Stopping the browser timer does not disable robots. The console is designed for internal practice.
+
+## Computer vision
+
+Load a compatible ONNX model through **Analyze**. The four-class model detects Toggles, pin halves, goals and matchloaders in one pass. You can inspect the boxes, adjust confidence and check how detected stacks contribute to the score estimate.
+
+| Latest four-class training run | Result |
+| --- | --- |
+| Reviewed Label Studio frames | 70 |
+| Bounding boxes after deduplication | 2,025 |
+| Additional training | 50 epochs at 960 × 960 |
+| mAP50 on training frames | 98.9% |
+
+Evaluation on a separate labeled recording is still pending. The training score measures detection on familiar frames. It cannot tell you how accurately RoboCoach will assign stacks or score a new match. Review close calls, especially when robots obscure goals.
+
+[Model experiments and roadmap](./RESEARCH.md) · [Training and ONNX export](./docs/TRAINING.md)
+
+## Offline use and storage
+
+Before leaving Wi-Fi, open **Field console → Setup → Download offline console**. Reopen the same file in the same browser to continue the event. Each downloaded copy saves independently.
+
+Videos, reviews, scouting entries and profiles are stored in your browser. Export important work before switching devices or clearing browser data.
+
+For local development, serve the repository through a local HTTP server. See [Development and source layout](./DEVELOPMENT.md) for setup and hosting details.
