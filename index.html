@@ -98,9 +98,14 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 .scout-rating-buttons { display: flex; flex-wrap: wrap; gap: .35rem; }
 .scout-rating-buttons button { min-inline-size: 2.5rem; min-block-size: 2.5rem; padding: .25rem; }
 .scout-rating-buttons button[aria-pressed="true"] { background: #b6ee78; color: #17220d; border-color: #b6ee78; font-weight: 700; }
+#scrimRatings input { width: min(100%, 110px); min-width: 74px; padding: 6px; font: inherit; color: inherit; background: var(--rc-surface,#171e28); border: 1px solid var(--rc-border,#46566b); border-radius: 6px; }
+#scrim .scrim-red { color: #ff9da5; }
+#scrim .scrim-blue { color: #8ec5ff; }
+#scrim .scout-results { overflow: auto; }
+#scrim th, #scrim td { white-space: nowrap; }
 </style>
 <main>
-<header><span class="app-brand">RoboCoach</span><nav class="tools" aria-label="RoboCoach views"><button id="reviewView" aria-pressed="true">Video Review</button><button id="scoutView" aria-pressed="false">Scouting</button><button id="teamsView" aria-pressed="false">Teams</button><button id="compView" aria-pressed="false">Comp View</button><button id="profileView" aria-pressed="false">Profile</button></nav><span id="appVersion" class="app-version" aria-label="RoboCoach version 2026.12.16.11">v2026.12.16.11</span></header>
+<header><span class="app-brand">RoboCoach</span><nav class="tools" aria-label="RoboCoach views"><button id="reviewView" aria-pressed="true">Video Review</button><button id="scoutView" aria-pressed="false">Scouting</button><button id="teamsView" aria-pressed="false">Teams</button><button id="compView" aria-pressed="false">Comp View</button><button id="scrimView" aria-pressed="false">Scrim Maker</button><button id="profileView" aria-pressed="false">Profile</button></nav><span id="appVersion" class="app-version" aria-label="RoboCoach version 2026.12.16.12">v2026.12.16.12</span></header>
 <aside class="library" aria-label="Match library">
 <div class="explorer-title"><h2>Match library</h2><button id="newFolder" title="New folder" aria-label="New folder">＋</button></div>
 <div class="tools">
@@ -275,6 +280,21 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 <div id="savedTeams"></div>
 </section>
 </section>
+<section class="review" id="scrim" hidden aria-labelledby="scrimTitle">
+<h1 id="scrimTitle">Scrim Maker</h1>
+<form id="scrimForm" class="scout-form">
+<label class="wide">Team numbers<textarea name="teams" rows="3" required placeholder="16921A, 11111Y, 86800X, 63780D"></textarea></label>
+<label>Total matches<input name="matches" type="number" min="1" max="200" required value="12"></label>
+<label>Balance using<select name="metric"><option value="skills">World Skills scores</option><option value="opr">OpenScout OPR (saved or manual)</option></select></label>
+<div class="tools wide"><button id="scrimLoad" type="button">Load team ratings</button><button type="submit">Generate matches</button></div>
+</form>
+<p class="hint">If a rating is missing, enter it below or use the median of available ratings. With no ratings, the schedule balances appearances, partners, opponents and colors.</p>
+<p id="scrimStatus" role="status" class="hint"></p>
+<div class="scout-results" role="region" aria-label="Team ratings" tabindex="0"><table><thead><tr><th>Team</th><th>Strength rating</th><th>Source</th></tr></thead><tbody id="scrimRatings"></tbody></table></div>
+<div class="tools" style="margin-top:16px"><h2 style="margin:0">Match schedule</h2><button id="scrimCopy" type="button" disabled>Copy CSV</button></div>
+<p id="scrimSummary" class="hint" role="status"></p>
+<div class="scout-results" role="region" aria-label="Scrim matches" tabindex="0"><table><thead><tr><th>Match</th><th class="scrim-red">Red 1</th><th class="scrim-red">Red 2</th><th class="scrim-blue">Blue 1</th><th class="scrim-blue">Blue 2</th><th>Ratings (R / B)</th><th>Gap</th></tr></thead><tbody id="scrimMatches"></tbody></table></div>
+</section>
 <section class="review" id="profile" hidden aria-labelledby="profileTitle">
 <h1 id="profileTitle">Robot Profile</h1>
 <div class="scout-workspace" id="profileWorkspace"><form class="scout-form" id="profileForm">
@@ -299,9 +319,10 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 </style>
 <script src="./override-scoring.js?v=scoring-audit-1"></script>
 <script src="./match-archive.js?v=1"></script>
-<script src="./app.js?v=root-import-1"></script>
+<script src="./app.js?v=scrim-maker-1"></script>
 <script src="./teams.js?v=1"></script>
 <script src="./competition.js?v=2"></script>
+<script src="./scrim.js?v=1"></script>
 <script src="./vision-model.js?v=scoring-audit-1"></script>
 </html>
 
