@@ -74,8 +74,8 @@
     const map=new Map();
     for(const row of rows){
       const team=row.team;
-      const number=team?.number??team?.teamNumber??team?.team_number??team?.code??row.teamNumber??row.team_number;
-      const score=row.score??row.totalScore??row.total_score??row.total;
+      const number=team?.team??team?.number??team?.teamNumber??team?.team_number??team?.code??row.teamNumber??row.team_number;
+      const score=row.scores?.score??row.score??row.totalScore??row.total_score??row.total;
       if((typeof number==='string'||typeof number==='number')&&score!==null&&score!==''&&Number.isFinite(Number(score))){
         const key=String(number).toUpperCase();map.set(key,Math.max(map.get(key)??-Infinity,Number(score)));
       }
@@ -95,16 +95,18 @@
   const summary=document.getElementById('scrimSummary');
   const copy=document.getElementById('scrimCopy');
   let roster=[], mode='', values=new Map(), manual=new Map(), result;
-  let publicSkills, fetched=false;
+  let publicSkills, fetched=false, profiles=new Map(), loadedAt=0;
   const readStorage=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key)||'null')??fallback;}catch{return fallback;}};
   const cell=(row,value,cls)=>{const td=document.createElement('td');td.textContent=value;if(cls)td.className=cls;row.append(td);return td;};
   function clearSchedule(){result=undefined;matchBody.replaceChildren();summary.textContent='';copy.disabled=true;}
   function renderRatings(teams, metric) {
-    const saved=savedRatings(metric,readStorage('robocoach.worldSkills',[]),readStorage('robocoach.openscoutTeams',[]));
+    const saved=['skills','opr'].includes(metric)?savedRatings(metric,readStorage('robocoach.worldSkills',[]),readStorage('robocoach.openscoutTeams',[])):new Map();
     const current=new Map();
     for(const team of teams){
       if(manual.has(team))current.set(team,{value:manual.get(team),source:'Manual'});
       else if(metric==='skills'&&publicSkills?.has(team))current.set(team,{value:publicSkills.get(team),source:'VEX World Skills'});
+      else if(metric==='eventOpr'&&RCStats.eventRatings?.has(team))current.set(team,{value:+RCStats.eventRatings.get(team).toFixed(2),source:'Division OPR'});
+      else if(profiles.get(team)?.[metric]!=null&&['win','margin','avg'].includes(metric))current.set(team,{value:+profiles.get(team)[metric].toFixed(2),source:'VEX · '+profiles.get(team).record+' W–L–T'});
       else if(saved.has(team))current.set(team,{value:saved.get(team),source:metric==='skills'?'Saved World Skills CSV':'Saved OpenScout OPR'});
     }
     values=current;
@@ -113,7 +115,7 @@
       const row=document.createElement('tr');cell(row,team);
       const td=cell(row,'');const input=document.createElement('input');
       input.type='number';input.step='any';input.placeholder='Unknown';
-      input.setAttribute('aria-label',team+' '+(metric==='skills'?'Skills score':'OPR'));
+      input.setAttribute('aria-label',team+' '+form.elements.metric.selectedOptions[0].textContent);
       if(metric==='skills')input.min='0';
       input.value=values.get(team)?.value??'';
       td.append(input);
@@ -130,32 +132,31 @@
     }
   }
   async function fetchSkills(){
-    const grades=['High School','Middle School'];
-    const results=await Promise.allSettled(grades.map(async grade=>{
-      const response=await fetch('https://events.vex.com/api/seasons/204/skills?grade_level='+encodeURIComponent(grade),
-        {signal:AbortSignal.timeout(10000)});
-      if(!response.ok)throw new Error('HTTP '+response.status);
-      return parsePublicSkills(await response.json());
-    }));
-    publicSkills=new Map();
-    for(const entry of results)if(entry.status==='fulfilled')for(const [team,value] of entry.value)publicSkills.set(team,Math.max(publicSkills.get(team)??-Infinity,value));
-    fetched=true;
-    return results.filter(entry=>entry.status==='fulfilled').length;
+    const rows=await RCStats.skills().catch(()=>new Map());
+    publicSkills=new Map([...rows].map(([n,t])=>[n,t.score]));
+    fetched=publicSkills.size>0;loadedAt=Date.now();
   }
   async function prepare(force=false){
+    clearSchedule();
     const teams=parseTeams(form.elements.teams.value);
     const metric=form.elements.metric.value;
     if(metric!==mode){manual=new Map();mode=metric;}
     roster=teams;
-    if(metric==='skills'&&(!fetched||force)){
+    if(metric==='eventOpr'&&!RCStats.eventRatings)throw Error('Open an event in Comp View and choose Build scrims with these OPRs.');
+    if(metric==='skills'&&(!fetched||force||Date.now()-loadedAt>60000)){
       status.textContent='Looking up official World Skills scores…';
       await fetchSkills();
     }
+    if(['win','margin','avg'].includes(metric)){
+      status.textContent='Loading match records…';
+      profiles=await RCStats.batch(teams);
+    }
+    if(metric!==form.elements.metric.value||teams.join()!==parseTeams(form.elements.teams.value).join())throw Error('Roster changed. Reload ratings.');
     renderRatings(roster,mode);
     const found=values.size;
     status.textContent=found+' of '+roster.length+' team ratings available.'
       +(found<roster.length?' Enter missing values, or generate using the median of known ratings.':'')
-      +(metric==='skills'&&fetched&&!publicSkills?.size?' Live Skills lookup was unavailable; saved or manual scores are used.':'');
+      +(metric==='skills'&&!publicSkills?.size?' Live Skills lookup was unavailable; saved or manual scores are used.':'');
   }
   async function run(action){
     for(const button of form.querySelectorAll('button'))button.disabled=true;

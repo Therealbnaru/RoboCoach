@@ -1,0 +1,256 @@
+const RCStats=(()=>{
+const base='https://robocoach-vex-events.bhuvannaru5.workers.dev/api/';
+const cache=new Map();
+function get(path){
+ const prior=cache.get(path);
+ if(prior?.until>Date.now())return prior.promise;
+ const promise=fetch(base+path,{signal:AbortSignal.timeout(18000)}).then(async r=>{
+  if(!r.ok)throw Error(r.status===429?'VEX is busy. Retry in a minute.':'VEX lookup unavailable ('+r.status+').');
+  return r.json();
+ }).catch(async e=>{
+  cache.delete(path);
+  if(!path.startsWith('skills?grade='))throw e;
+  const r=await fetch('https://events.vex.com/api/seasons/204/skills?grade_level='+path.split('=')[1],{signal:AbortSignal.timeout(12000)});
+  if(!r.ok)throw e;
+  return r.json();
+ });
+ cache.set(path,{promise,until:Date.now()+60000});return promise;
+}
+async function pages(path){
+ const rows=[];
+ for(let page=1;page<=50;page++){
+  const result=await get(path+(path.includes('?')?'&':'?')+'page='+page);
+  if(!Array.isArray(result.data))throw Error('Unexpected match data.');
+  rows.push(...result.data);
+  if(!result.meta?.next_page_url&&!(page<result.meta?.last_page))return rows;
+ }
+ throw Error('Too many pages to show complete results.');
+}
+async function skills(){
+ const grades=await Promise.allSettled(['High School','Middle School'].map(g=>get('skills?grade='+encodeURIComponent(g))));
+ const list=new Map();
+ for(const g of grades)if(g.status==='fulfilled')for(const row of g.value.data??g.value){
+  const t=row.team,s=row.scores??row,n=String(t.team??t.number??'').toUpperCase();
+  if(!n||s.score==null||!Number.isFinite(+s.score))continue;
+  list.set(n,{number:n,name:t.teamName,rank:row.rank,grade:t.gradeLevel,score:+s.score,driving:s.driver,programming:s.programming});
+ }
+ if(!list.size)throw Error('World Skills unavailable.');
+ list.partial=grades.some(g=>g.status==='rejected');return list;
+}
+function game(m){
+ const side=c=>m.alliances?.find(x=>x.color===c);
+ const nums=a=>a?.teams?.filter(t=>!t.sitting).map(t=>String(t.team?.name??'').toUpperCase())??[];
+ const r=side('red'),b=side('blue');
+ const played=Number.isFinite(r?.score)&&Number.isFinite(b?.score)&&r.score>=0&&b.score>=0&&!!(r.score||b.score||m.scored);
+ return {id:m.id,order:m.matchnum,name:m.name,code:m.event?.code,event:m.event?.name,round:m.round,time:m.started||m.scheduled||'',red:nums(r),blue:nums(b),r:r?.score,b:b?.score,played};
+}
+function stats(games,n){
+ const rows=[];
+ for(const g of games){
+  const red=g.red.includes(n);
+  if(g.round===1||!g.played||(!red&&!g.blue.includes(n)))continue;
+  const own=red?g.r:g.b,opp=red?g.b:g.r;
+  rows.push({...g,own,opp,diff:own-opp,outcome:own===opp?'T':own>opp?'W':'L'});
+ }
+ const count=rows.length,avg=k=>count?rows.reduce((a,r)=>a+r[k],0)/count:null;
+ const w=rows.filter(r=>r.diff>0).length,t=rows.filter(r=>!r.diff).length;
+ return {rows,count,record:[w,count-w-t,t].join('–'),win:count?100*w/count:null,avg:avg('own'),against:avg('opp'),margin:avg('diff'),best:count?Math.max(...rows.map(r=>r.own)):null};
+}
+async function profile(n){
+ const team=(await get('teams?number='+encodeURIComponent(n))).data.find(t=>t.number.toUpperCase()===n);
+ if(!team)throw Error('Team '+n+' was not found.');
+ const games=(await pages('teams/'+team.id+'/matches?season=204')).map(game).sort((a,b)=>(Date.parse(a.time)||0)-(Date.parse(b.time)||0)||a.id-b.id);
+ return {team,games,...stats(games,n)};
+}
+async function batch(numbers){
+ const queue=[...numbers],out=new Map();
+ await Promise.all([1,2,3].map(async()=>{while(queue.length){const n=queue.shift();try{out.set(n,await profile(n))}catch{out.set(n,null)}}}));
+ return out;
+}
+// Fit additive alliance ratings with a small ridge penalty for sparse schedules.
+function ratings(games){
+ const sides=[];
+ for(const g of games)if(g.round===2&&g.played&&g.red.length===2&&g.blue.length===2){
+  sides.push([g.red,g.r,g.b],[g.blue,g.b,g.r]);
+ }
+ const byTeam=new Map();
+ for(const side of sides)for(const n of side[0]){
+  if(!byTeam.has(n))byTeam.set(n,[]);
+  byTeam.get(n).push(side);
+ }
+ function solve(k){
+  const values=new Map();
+  for(let i=0;i<100;i++)for(const [n,rows] of byTeam){
+    const total=rows.reduce((a,row)=>a+row[k]-(values.get(row[0].find(t=>t!==n))??0),0);
+    values.set(n,total/(rows.length+0.1));
+  }
+  return values;
+ }
+ const off=solve(1),def=solve(2);
+ return [...byTeam.keys()].map(n=>({n,opr:off.get(n),dpr:def.get(n),ccwm:off.get(n)-def.get(n)})).sort((a,b)=>b.ccwm-a.ccwm);
+}
+return {ratings,get,pages,game,stats,skills,profile,batch};
+})();
+(()=>{
+const $=id=>document.getElementById(id), api=RCStats;
+function add(parent,tag,value,cls){
+ const el=document.createElement(tag);if(cls)el.className=cls;
+ if(value!=null)el.textContent=value;
+ parent.append(el);return el;
+}
+const fmt=x=>x==null?'—':Number(x.toFixed(1)).toString();
+function cards(parent,values){
+ const grid=add(parent,'div',null,'rc-grid');
+ for(const [label,v] of Object.entries(values)){
+ const box=add(grid,'div');add(box,'small',label);add(box,'strong',v??'—');
+ }
+}
+function table(parent,headers,rows){
+ const t=add(add(parent,'div',null,'rc-scroll'),'table');
+ const tr=add(add(t,'thead'),'tr');headers.forEach(h=>add(tr,'th',h));
+ const body=add(t,'tbody');
+ for(const row of rows){const r=add(body,'tr');row.forEach(v=>add(r,'td',v??'—'))}
+}
+function bar(parent,label,value,max,color){
+ const line=add(parent,'div',null,'rc-bar');add(line,'span',label);
+ const b=add(add(line,'div'),'i');b.style.width=(100*value/Math.max(1,max))+'%';b.style.background=color;
+ add(line,'b',fmt(value));
+}
+function profile(parent,n,s,p,compact=false){
+ const panel=add(parent,'article',null,'rc-panel');
+ add(panel,'h3',[n,p?.team.team_name||s?.name].filter(Boolean).join('  ·  '));
+ add(panel,'small',[p?.team.organization,p?.team.location?.region,s?.grade,'Override 2026–27'].filter(Boolean).join('  ·  '));
+ if(!p&&!s){add(panel,'p','No data returned. Check the team number and connection.');return}
+ cards(panel,{'Skills':s?.score,'Grade rank':s?'#'+s.rank:null,'W–L–T':p?.record,'Win rate':p?.count?fmt(p.win)+'%':null,'Avg scored':fmt(p?.avg),'Avg allowed':fmt(p?.against),'Avg margin':fmt(p?.margin),'High score':p?.best});
+ if(s){bar(panel,'Driving',s.driving,s.score,'#a9ef80');bar(panel,'Autonomous',s.programming,s.score,'#77bcff')}
+ if(!p?.count){add(panel,'p',p?'No completed matches found.':'Match history unavailable.');return}
+ if(compact)return;
+ const recent=p.rows.slice(-12);
+ add(panel,'h4','Last '+recent.length+' matches · oldest first');
+ const chart=add(panel,'div',null,'rc-chart');
+ const max=Math.max(1,...recent.flatMap(g=>[g.own,g.opp]));
+ for(const g of recent){
+  const col=add(chart,'div');col.title=[g.event,g.name,g.own+' – '+g.opp].join(' · ');col.tabIndex=0;col.setAttribute('aria-label',col.title);
+  for(const v of [g.own,g.opp])add(col,'i').style.height=100*v/max+'%';
+  add(col,'small',g.outcome);
+ }
+ add(panel,'small','Green · team alliance     Blue · opposing alliance');
+ const last=api.stats(p.rows.slice(-5),n);
+ add(panel,'p','Last five or fewer · '+last.record+'   /   '+fmt(last.margin)+' average margin');
+ const groups=new Map();
+ for(const g of p.rows){if(!groups.has(g.event))groups.set(g.event,[]);groups.get(g.event).push(g)}
+ add(panel,'h4','By competition');
+ table(panel,['Event','W–L–T','Avg','Margin'],[...groups].reverse().map(([e,g])=>{const a=api.stats(g,n);return [e,a.record,fmt(a.avg),fmt(a.margin)]}));
+ const events=add(panel,'div',null,'tools');
+ for(const [e,g] of groups)if(g[0].code){
+  const b=add(events,'button',g[0].code);b.title='Open '+e;
+  b.onclick=()=>{$('compView').click();comp.elements.event.value=g[0].code;comp.elements.teams.value='';comp.requestSubmit()};
+ }
+ const details=add(panel,'details');add(details,'summary','Match history ('+p.count+')');
+ table(details,['Match','Alliance','Opponent','Score','Result'],p.rows.slice().reverse().map(g=>[g.name,(g.red.includes(n)?g.red:g.blue).join(' + '),(g.red.includes(n)?g.blue:g.red).join(' + '),g.own+' – '+g.opp,g.outcome]));
+}
+const form=$('profileSearch'),out=$('insights'),status=$('lookupMessage');
+$('leaders').onclick=()=>{form.reset();form.requestSubmit()};
+let run=0;
+form.onsubmit=async e=>{
+ e.preventDefault();const id=++run;
+ const q=form.elements.number.value.trim().toUpperCase();out.replaceChildren();
+ status.textContent='Looking up teams…';
+ const s=await api.skills().catch(()=>new Map());
+ if(run!==id)return;
+ if(!q||!/^\d[0-9A-Z]*(?:[\s,;]+\d[0-9A-Z]*)*$/.test(q)){
+ const found=[...s.values()].filter(t=>!q||t.name?.toUpperCase().includes(q)).sort((a,b)=>b.score-a.score).slice(0,30);
+ status.textContent=found.length?'World Skills · select a team to open its profile.':'No Skills results. Try a team number.';
+ for(const t of found){
+ const b=add(out,'button',t.number+' · '+t.name+' · '+t.grade+' · '+t.score,'rc-choice');b.onclick=()=>{form.elements.number.value=t.number;form.requestSubmit()};
+ }return;
+ }
+ const nums=[...new Set(q.split(/[\s,;]+/))];
+ if(nums.length>8){status.textContent='Compare up to eight teams.';return}
+ const ps=await api.batch(nums);if(run!==id)return;
+ status.textContent='VEX Events · Alliance scores and margins exclude practice. Skills rank is within grade.'+(!s.size||s.partial?' Some Skills results are unavailable.':'');
+ if(nums.length>1)table(out,['Team','Skills','Played','W–L–T','Win %','Avg scored','Avg allowed','Margin'],nums.map(n=>{const p=ps.get(n);return [n,s.get(n)?.score,p?.count,p?.record,fmt(p?.win),fmt(p?.avg),fmt(p?.against),fmt(p?.margin)]}));
+ if(nums.length>1){
+  const chart=add(out,'div',null,'rc-panel');
+  add(chart,'h3','Average alliance score');
+  const max=Math.max(1,...nums.map(n=>ps.get(n)?.avg??0));
+  for(const n of nums)if(ps.get(n)?.count)bar(chart,n,ps.get(n).avg,max,'#77bcff');
+  if(nums.length>=4){
+   const send=add(chart,'button','Use these teams in Scrim Maker');
+   send.onclick=()=>{const f=$('scrimForm');f.elements.teams.value=nums.join(', ');f.elements.metric.value='skills';f.elements.metric.dispatchEvent(new Event('change'));$('scrimView').click();$('scrimLoad').click()};
+  }
+ }
+ const grid=add(out,'div',null,'rc-profiles');nums.forEach(n=>profile(grid,n,s.get(n),ps.get(n)));
+};
+const scout=$('scoutForm').elements.team;
+let timer,seq=0;
+function preview(){
+ clearTimeout(timer);const id=++seq,n=scout.value.trim().toUpperCase(),dest=$('scoutStats');dest.replaceChildren();
+ if(!/^\d{1,8}[A-Z0-9]{0,8}$/.test(n))return;
+ timer=setTimeout(async()=>{
+ const [s,p]=await Promise.all([api.skills().catch(()=>new Map()),api.profile(n).catch(()=>null)]);
+ if(id===seq)profile(dest,n,s.get(n),p,true);
+ },550);
+}
+scout.addEventListener('input',preview);scout.form.addEventListener('reset',()=>setTimeout(preview));
+$('scoutView').addEventListener('click',async()=>{
+ preview();try{const s=await api.skills();for(const [n,row] of s)skillsRanks.set(n,row);renderScoutRows()}catch{}
+});
+const comp=$('eventSearch'),cs=$('eventStatus'),board=$('compBoard');
+let lookup=0;
+comp.onsubmit=async e=>{
+ e.preventDefault();const id=++lookup;
+ const code=comp.elements.event.value.trim().toUpperCase(),numbers=comp.elements.teams.value.toUpperCase().split(/[\s,;]+/).filter(Boolean);
+ board.replaceChildren();cs.textContent='Loading divisions…';
+ try{
+ const ev=(await api.get('events?sku='+encodeURIComponent(code))).data.find(t=>t.sku===code);
+ if(!ev?.divisions?.length)throw Error('Check the event code. No divisions found.');
+ const groups=await Promise.all(ev.divisions.map(async d=>{
+ const path='events/'+ev.id+'/divisions/'+d.id;
+ const [matches,rankings]=await Promise.all([api.pages(path+'/matches'),api.pages(path+'/rankings').catch(()=>[])]);
+ return [d.name,matches.map(api.game).filter(g=>g.round!==1),new Map(rankings.filter(r=>r.team?.name).map(r=>[r.team.name.toUpperCase(),r]))];
+ }));
+ if(id!==lookup)return;
+ cs.textContent=ev.name+' · Records include earlier completed qualifications in the same division.';
+ for(const [name,games,ranking] of groups){
+ games.sort((a,b)=>a.round-b.round||a.order-b.order||a.id-b.id);
+ const previous=[],rows=[];
+ for(const g of games){
+ const selected=[...g.red,...g.blue].filter(n=>!numbers.length||numbers.includes(n));
+ if(selected.length)rows.push([g.name,g.red.join(' + '),g.played?g.r+' – '+g.b:'Upcoming',g.blue.join(' + '),selected.map(n=>n+' '+api.stats(previous,n).record).join(' · ')]);
+ if(g.round===2&&g.played)previous.push(g);
+ }
+ if(!rows.length)continue;
+ add(board,'h3',name+' · '+rows.length+' matches');
+ const ranks=api.ratings(games).filter(r=>!numbers.length||numbers.includes(r.n));
+ if(ranks.length){
+  const detail=add(board,'details');detail.open=true;
+  add(detail,'summary','Qualification ratings · '+ranks.length+' teams');
+  add(detail,'p','Estimates from two-team alliances. OPR estimates points scored, DPR estimates opponent points, and CCWM is their difference. Early results can be noisy.','hint');
+  table(detail,['Team','Rank','W–L–T','WP','AP','SP','OPR','DPR','CCWM'],ranks.map(r=>{
+    const official=ranking.get(r.n);
+    return [r.n,official?.rank,official?[official.wins,official.losses,official.ties].join('–'):api.stats(previous,r.n).record,official?.wp,official?.ap,official?.sp,fmt(r.opr),fmt(r.dpr),fmt(r.ccwm)];
+  }));
+  const leaders=ranks.filter(r=>r.opr>0).sort((a,b)=>b.opr-a.opr).slice(0,5);
+  if(leaders.length){
+   add(detail,'h4','Top offensive ratings');
+   for(const r of leaders)bar(detail,r.n,Math.max(0,r.opr),leaders[0].opr,'#a9ef80');
+  }
+  if(ranks.length>=4&&ranks.length<=80){
+   const send=add(detail,'button','Build scrims with these OPRs');
+   send.onclick=()=>{
+    const f=$('scrimForm');
+    f.elements.teams.value=ranks.map(r=>r.n).join(', ');
+    f.elements.metric.value='eventOpr';
+    f.elements.metric.dispatchEvent(new Event('change'));
+    api.eventRatings=new Map(ranks.map(r=>[r.n,r.opr]));
+    $('scrimView').click();$('scrimLoad').click();
+   };
+  }
+ }
+ table(board,['Match','Red','Score','Blue','Prior W–L–T'],rows);
+ }
+ if(!board.children.length)cs.textContent='No matches found for this filter.';
+ }catch(err){if(id===lookup)cs.textContent=err.message}
+};
+})();

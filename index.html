@@ -105,7 +105,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 #scrim th, #scrim td { white-space: nowrap; }
 </style>
 <main>
-<header><span class="app-brand">RoboCoach</span><nav class="tools" aria-label="RoboCoach views"><button id="reviewView" aria-pressed="true">Video Review</button><button id="scoutView" aria-pressed="false">Scouting</button><button id="teamsView" aria-pressed="false">Teams</button><button id="compView" aria-pressed="false">Comp View</button><button id="scrimView" aria-pressed="false">Scrim Maker</button><button id="profileView" aria-pressed="false">Profile</button></nav><span id="appVersion" class="app-version" aria-label="RoboCoach version 2026.12.16.12">v2026.12.16.12</span></header>
+<header><span class="app-brand">RoboCoach</span><nav class="tools" aria-label="RoboCoach views"><button id="reviewView" aria-pressed="true">Video Review</button><button id="scoutView" aria-pressed="false">Scouting</button><button id="teamsView" aria-pressed="false">Teams</button><button id="compView" aria-pressed="false">Comp View</button><button id="scrimView" aria-pressed="false">Scrim Maker</button><button id="profileView" aria-pressed="false">Profile</button></nav><span id="appVersion" class="app-version" aria-label="RoboCoach version 2026.12.20.1">v2026.12.20.1</span></header>
 <aside class="library" aria-label="Match library">
 <div class="explorer-title"><h2>Match library</h2><button id="newFolder" title="New folder" aria-label="New folder">＋</button></div>
 <div class="tools">
@@ -193,7 +193,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 </section>
 <section id="scouting" class="review" hidden aria-label="Scouting View">
 <h1>Scouting View</h1>
-<div class="scout-workspace" id="scoutWorkspace"><div class="scout-column"><form id="scoutForm" class="scout-form">
+<div class="scout-workspace" id="scoutWorkspace"><div class="scout-column"><div id="scoutStats" aria-live="polite"></div><form id="scoutForm" class="scout-form">
 <label>Entry type<select name="kind"><option>Match observation</option><option>Pit interview</option></select></label>
 <label>Team number<input name="team" required maxlength="30"></label>
 <label>Event<select name="event"><option value="">No event</option></select><input id="newScoutEvent" aria-label="New event name" placeholder="New event name" maxlength="100" hidden></label>
@@ -247,7 +247,11 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 </section>
 <section class="review" id="competition" hidden aria-labelledby="compTitle">
 <h1 id="compTitle">Comp View</h1>
-<form id="compForm" class="scout-form">
+<form id="eventSearch" class="scout-form">
+<label>VEX event code<input name="event" required placeholder="RE-V5RC-26-4498"></label>
+<label>Filter teams (optional)<input name="teams" placeholder="13722A, 13722Z"></label>
+<div class="tools wide"><button type="submit">Load competition</button></div></form>
+<p id="eventStatus" role="status"></p><div id="compBoard"></div><details><summary>Manual results backup</summary><form id="compForm" class="scout-form">
 <label>Competition name or event code<input name="event" required maxlength="160"></label>
 <label>Team numbers<input name="teams" placeholder="16921A, 11111Y, 86800X" required></label>
 <label>Division<input name="division" placeholder="Optional for single-division events" maxlength="80"></label>
@@ -259,10 +263,12 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 <div class="scout-results" tabindex="0" role="region" aria-label="Competition matches">
 <table><thead><tr><th>Division</th><th>Match</th><th>Red alliance</th><th>Score</th><th>Blue alliance</th><th>Selected teams</th><th>Qualification record before match</th></tr></thead><tbody id="compRows"></tbody></table>
 </div>
-</section>
+</details></section>
 <section class="review" id="teams" hidden aria-labelledby="teamsTitle">
 <h1 id="teamsTitle">Teams</h1>
-<form class="scout-form" id="teamLookup">
+<form id="profileSearch" class="rc-search"><label>Team numbers or Skills team name<input name="number" maxlength="160" placeholder="11111Y, 13722A or Astraea"></label><button>Look up teams</button><button type="button" id="leaders">Skills leaders</button></form>
+<p id="lookupMessage" class="hint" role="status">Compare up to eight teams with comma-separated numbers.</p>
+<div id="insights"></div><details><summary>Saved teams and manual import</summary><form class="scout-form" id="teamLookup">
 <label>Team number<input name="number" maxlength="20" placeholder="2011D"></label>
 <label>Team name<input name="name" maxlength="100" placeholder="Defiance"></label>
 <div class="tools wide"><button type="submit">Find on OpenScout</button></div>
@@ -278,14 +284,13 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 <section aria-labelledby="savedTeamsTitle">
 <h2 id="savedTeamsTitle">Saved teams</h2>
 <div id="savedTeams"></div>
-</section>
-</section>
+</section></details></section>
 <section class="review" id="scrim" hidden aria-labelledby="scrimTitle">
 <h1 id="scrimTitle">Scrim Maker</h1>
 <form id="scrimForm" class="scout-form">
 <label class="wide">Team numbers<textarea name="teams" rows="3" required placeholder="16921A, 11111Y, 86800X, 63780D"></textarea></label>
 <label>Total matches<input name="matches" type="number" min="1" max="200" required value="12"></label>
-<label>Balance using<select name="metric"><option value="skills">World Skills scores</option><option value="opr">OpenScout OPR (saved or manual)</option></select></label>
+<label>Balance using<select name="metric"><option value="skills">World Skills scores</option><option value="margin">Average match margin</option><option value="win">Win percentage</option><option value="avg">Average alliance score</option><option value="eventOpr">Division OPR from Comp View</option><option value="opr">Saved or manual OPR</option></select></label>
 <div class="tools wide"><button id="scrimLoad" type="button">Load team ratings</button><button type="submit">Generate matches</button></div>
 </form>
 <p class="hint">If a rating is missing, enter it below or use the median of available ratings. With no ratings, the schedule balances appearances, partners, opponents and colors.</p>
@@ -320,9 +325,8 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 <script src="./override-scoring.js?v=scoring-audit-1"></script>
 <script src="./match-archive.js?v=1"></script>
 <script src="./app.js?v=scrim-maker-1"></script>
-<script src="./teams.js?v=1"></script>
-<script src="./competition.js?v=2"></script>
-<script src="./scrim.js?v=1"></script>
+<script src="./teams.js?v=1"></script><script src="./competition.js?v=2"></script><script src="./insights.js?v=1"></script>
+<script src="./scrim.js?v=2"></script>
 <script src="./vision-model.js?v=scoring-audit-1"></script>
 </html>
 
