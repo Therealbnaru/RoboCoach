@@ -25,6 +25,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  async getCharacteristic(uuid){
  if(uuid===statusUUID)return {async readValue(){return new DataView(Uint8Array.of(1,196+(flags>>1),flags&1,0,96,234,0,0,0,0,0,0,0,0,0,0).buffer)}};
  if(uuid.startsWith('ad3e0003'))return {async readValue(){return new TextEncoder().encode(JSON.stringify({device_name:device.name,firmware_version:window.version||'1.3.7',chip_model:'ESP32-S3'}))}};
+ if(uuid.startsWith('ad3e0005'))return {async readValue(){return new TextEncoder().encode('{"battery_percent":72}')}};
  if(uuid.startsWith('ad3e0004'))return {properties:{write:true},async writeValueWithResponse(v){
  const cmd={'1,1,0,0':'AUTO','1,1,1,0':'DRIVER','1,2,0,0':'START','1,3,0,0':'STOP'}[v.join(',')];window.received.push(cmd);
  if(cmd==='AUTO')flags=0;if(cmd==='DRIVER')flags=1;if(cmd==='START')flags|=2;if(cmd==='STOP')flags&=1;
@@ -35,22 +36,35 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  });
 
  await click('[data-page="Field Control"]');
- await click('#driverMode');await click('[data-port="0"]');
+ await click('[data-format="Auto Skills"]');
+ assert.equal(await p.locator('[data-port]:visible').count(),1);
+ assert.equal(await p.innerText('#clock'),'1:00');
+ await click('[data-format="Driver Skills"]');
  
  await click('#project');
  await click('#go');assert.equal(await p.innerText('#clock'),'3');
  assert.equal(await p.evaluate(()=>win.document.querySelector('strong').textContent),'3');
  await p.evaluate(()=>win.close());
  await p.keyboard.press('Escape');await click('#go');
- await p.waitForFunction(()=>phase==='Driver control'&&live());
+ await p.waitForFunction(()=>phase==='Driver Skills'&&live());
  await click('#allOff');assert.equal(await p.evaluate(()=>live()),false);
  assert(await p.isDisabled('#go'));
- await click('[data-port="1"]');
+ await click('[data-format="Match play"]');
+ assert.equal(await p.locator('[data-port]:visible').count(),4);
+ await click('#go');await p.waitForFunction(()=>live());
+ const finish=()=>p.evaluate(()=>{deadline=performance.now()-1;tick()});
+ await finish(); assert.equal(await p.evaluate(()=>phase),'Scoring break');
+ assert.equal(await p.evaluate(()=>live()),false);
+ await click('#go');await p.waitForFunction(()=>live()&&phase==='Driver control');
+ assert.equal(await p.innerText('#clock'),'1:45');
+ await finish();assert.equal(await p.evaluate(()=>phase),'Complete');
+ await click('#reset');
  await p.setViewportSize({width:390,height:840});
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await p.setViewportSize({width:1320,height:900});
  await click('#connectBLE');
  await p.waitForFunction(()=>remote.sample?.mode==='AUTO');
+ await p.waitForFunction(()=>document.querySelector('#battery').textContent.includes('72%'));
  assert.equal(await p.isVisible('#timerKeys'),false);
  assert.deepEqual(await p.evaluate(()=>window.received),[]);
  await click('#timerAccessToggle');
