@@ -135,14 +135,18 @@ body.focusScore .pitch .step button{width:46px;height:46px}
 .pitch .step{margin:2px 0}.pitch .step button{height:38px}.quad{gap:5px}
 }
 @media(max-width:570px){.quad .marker{font-size:9px;top:2px;left:2px}.quad[data-pos="1"] .marker,.quad[data-pos="2"] .marker{right:2px}.quad[data-pos="2"] .marker,.quad[data-pos="3"] .marker{bottom:2px}}
+#timerAccess{margin:8px 0}#timerKeys button[aria-pressed=true]{color:#bafa83;border-color:#bafa83}#timerKeys [data-op=STOP]{background:#8c263d}#commandStatus{color:#ffcf89}
 </style>
 <header><div><a href="./index.html" id="back">← RoboCoach</a>　<small>Override / 2026–27</small><h1 id="title"></h1></div><div class="row"><select id="view" aria-label="Audience screen"></select><button id="project">Audience window ↗</button></div></header>
 <footer><span id="status"></span><span id="saved"></span></footer>
 <div id="blePanel"><div><b id="bleState" tabindex="-1" role="status">Standalone</b><p id="bleHint"></p></div><span id="battery" hidden><i><em></em></i><span></span></span><button id="connectBLE">Connect Field Controller</button><button id="localClock" hidden>Use standalone</button></div>
+<div id="timerAccess" tabindex="-1" hidden><button id="timerAccessToggle">Enable bench controls</button>
+ <span id="timerKeys" hidden><button data-op="AUTO">AUTO</button> <button data-op="DRIVER">DRIVER</button> <button data-op="START">Start timer</button> <button data-op="STOP">Stop timer</button></span>
+ <span id="commandStatus" role="status"></span></div>
 <nav id="tabs"></nav><div id="message" role="alert"></div>
 <main id="panel"></main><div id="paper"></div>
 <details><summary>Field setup & shortcuts</summary>
-<p>For Bluetooth, open the HTTPS console in desktop Chrome or Edge. With competition cables disconnected, hold either button on the tested ESP32 for five seconds until it flashes white. Choose Connect Field Controller and select VEX-Field-… . The clock follows AUTO or DRIVER automatically. Select your Skills category separately. The connection only reads the timer and cannot verify robot enable state.</p>
+<p>For Bluetooth, open the HTTPS console in desktop Chrome or Edge. With competition cables disconnected, hold either button on the tested ESP32 for five seconds until it flashes white once. Choose Connect Field Controller and select VEX-Field-… . The clock follows AUTO or DRIVER automatically. Select your Skills category separately. Connections start read-only. For the tested firmware 1.3.7 board, Enable bench controls allows timer tests with all four ports disconnected. The controller can continue running after signal loss. Always check it directly. This does not verify robot enable state.</p>
 <p>Timer only. Use the V5 Brain to enable and disable robots. Stopping this clock never stops a robot. Practice mode uses separate records.</p>
 <p>In Chrome, connect the powered spare Brain with a USB data cable. Open the <a href="https://vrcfieldapp.vex.com/" target="_blank" rel="noopener">V5 Field Application Loader</a>, choose an empty slot and download Match. On Windows select VEX Robotics Communications Port. Install Skills in another slot. Follow the VEX instructions for controller cabling. Verify station assignments and readiness on the Brain before each phase.</p>
 <p>Move the audience window to a second display and double-click it for fullscreen. Space starts a ready clock. Escape stops the clock. Keep this tab active. Use one operator per event. Save an offline copy before leaving Wi-Fi.</p>
@@ -188,12 +192,71 @@ function decodeStatus(view) {
 }
 
 // The controller reports a clock only. Never infer robot readiness or edit results.
+// Hardware writes are available only for the explicitly selected, verified bench unit.
+// A transport ACK does not confirm a mode change. Wait for a new status report.
+const commands=Object.freeze({
+ AUTO:[1,1,0,0], DRIVER:[1,1,1,0], START:[1,2,0,0], STOP:[1,3,0,0]
+});
+async function identifyTimer(primary,device){
+ try{
+  // Limit the experimental UI to the tested unit. This is not authentication.
+  if(!device.name?.startsWith('VEX-Field-'))return null;
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(device.name));
+  if(Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('')!=='1749333f4367ff42c9f75442508c139536c7fcbb8529172f0eb301b9ee175a4c')return null;
+  const info=await primary.getCharacteristic(service.replace('0001-','0003-'));
+  const id=JSON.parse(new TextDecoder().decode(await info.readValue()));
+  if(id.device_name!==device.name||id.firmware_version!=='1.3.7'||id.chip_model!=='ESP32-S3')return null;
+  const control=await primary.getCharacteristic(service.replace('0001-','0004-'));
+  if(control.properties.write&&control.writeValueWithResponse)return control;
+ }catch{/* Unknown firmware stays read-only. */}
+ return null
+}
+function clearRequest(s){s.request=null;s.sent=0}
+function checkRequest(s,x){
+ const op=s.request;
+ if(!op||!s.sent)return;
+ const ok=op==='STOP'?!x.running:op==='START'?x.running:x.mode===op&&!x.running;
+ if(ok){clearRequest(s);s.feedback=op+' confirmed by timer'}
+ else if(performance.now()-s.sent>1400){
+  clearRequest(s);s.feedback=op+' unconfirmed. Check the board directly.'
+ }
+}
+function paintCommands(s,x){
+ $('timerAccess').hidden=!s?.control||!x;
+ if(!s?.control||!x)return;
+ $('timerAccessToggle').textContent=s.armed?'Return to read only':'Enable bench controls';
+ $('timerAccessToggle').disabled=x.running||!!s.request;
+ $('timerKeys').hidden=!s.armed;
+ $('commandStatus').textContent=s.armed?(s.request?'Waiting for '+s.request+'…':s.feedback||'All four ports must stay unplugged.'):'';
+ for(const b of $('timerKeys').querySelectorAll('button')){
+  const op=b.dataset.op;
+  b.disabled=op==='STOP'?(!x.running&&s.request!=='START')||s.request==='STOP':x.running||!!s.request||op===x.mode;
+  if(op==='AUTO'||op==='DRIVER')b.setAttribute('aria-pressed',String(op===x.mode))
+ }
+}
+$('timerAccessToggle').onclick=()=>{
+ const s=remote.session;
+ if(!s?.control||!remote.sample||remote.sample.running||s.request)return;
+ if(!s.armed&&!confirm('Bench test only. Starting this timer could enable connected robots. Confirm all four competition cables are unplugged and will stay unplugged.'))return;
+ s.armed=!s.armed;s.feedback='';tick()
+};
+for(const b of $('timerKeys').querySelectorAll('button'))b.onclick=()=>{
+ const s=remote.session,op=b.dataset.op;
+ if(!s?.armed||!s.control||b.disabled||!remote.sample||!Object.hasOwn(commands,op))return;
+ if(op!=='STOP'&&(s.request||remote.sample.running||performance.now()-remote.at>1000))return;
+ s.request=op;s.queued=performance.now();s.sent=0;
+ $('timerAccess').focus({preventScroll:true});
+ remote.paint();
+ if(!s.polling){clearTimeout(s.timer);s.poll()}
+};
+
 const remote={
  session:null, state:'local', sample:null, at:0, reason:'', name:'',
  get active(){return this.state!=='local'},
  get busy(){return this.state==='connecting'||this.sample?.running===true},
  release(next,message=''){
   const s=this.session;
+  if(s?.armed&&next==='lost')message='Timer state unknown. Check the physical board now. Disconnecting does not stop it.';
   this.session=null;
   this.sample=null;this.name='';this.state=next;this.reason=message;
   if(s){
@@ -225,14 +288,27 @@ const remote={
    if(!current())return;
    const status=await primary.getCharacteristic(statusUUID);
    if(!current())return;
-   const poll=async()=>{
+   s.control=await identifyTimer(primary,device);
+   if(!current())return;
+   const poll=s.poll=async()=>{
     if(!current())return;
+    s.polling=true;
     const started=performance.now();
     try{
+     if(s.control&&s.armed&&s.request&&!s.sent){
+      const op=s.request;
+      if(op!=='STOP'&&(started-s.queued>800||started-this.at>1300||document.hidden)){
+       clearRequest(s);s.feedback='Command expired. Try again.'
+      }else{
+       s.sent=performance.now();
+       await s.control.writeValueWithResponse(Uint8Array.from(commands[op]));
+       if(!current())return;
+      }
+     }
      const value=await status.readValue();
      if(!current())return;
      if(performance.now()-started>2200)return s.lost();
-     this.sample=decodeStatus(value);
+     this.sample=decodeStatus(value);checkRequest(s,this.sample);
      if(this.state==='connecting'&&document.activeElement===$('connectBLE'))$('bleState').focus({preventScroll:true});
      this.at=performance.now();this.name=device.name||'VEX field';this.state='connected';
      this.reason='Read only · Use the controller buttons to start or stop.';
@@ -251,7 +327,8 @@ const remote={
       }catch{s.level=null}
       if(!current())return
      }
-     s.timer=setTimeout(poll,Math.max(0,600-(this.at-started)));
+     s.polling=false;
+     s.timer=setTimeout(poll,s.request?100:Math.max(0,600-(this.at-started)));
      tick()
     }catch(err){
      if(current())this.release('lost',err.name==='Error'?'Unsupported status packet. Check the controller version.':'Status unavailable. Check Bluetooth and reconnect.')
@@ -272,6 +349,8 @@ const remote={
   return {time:fmt(Math.ceil(ms/1000)),label:x.mode+' · '+(x.running?'Running':'Stopped'),bar:null}
  },
  paint(){
+  const s=this.session;
+  paintCommands(s,this.sample);
   const battery=$('battery'),level=this.session?.level;
   battery.hidden=!this.sample;
   const title=level==null?'Battery unavailable':level+'%';
@@ -285,11 +364,11 @@ const remote={
   const label=this.sample?'Connected · '+this.name+' · '+this.clock().label:lost?'Disconnected':this.active?'Connecting…':'Standalone';
   if($('bleState').textContent!==label)$('bleState').textContent=label;
   $('bleState').dataset.state=this.state;
-  if(this.active)$('status').textContent='Read-only clock · Robot enable state unknown';
+  if(s?.armed)$('status').textContent='Bench only · Keep all competition cables unplugged';else if(this.active)$('status').textContent='Read-only clock · Robot enable state unknown';
   else if(!practice)$('status').textContent='Timer only · Control robots separately on the Brain';
-  $('bleHint').textContent=this.reason||(practice?'Leave simulation to connect.':live()||phase==='Scoring break'?'Finish or reset the local clock before connecting.':'Optional · Mirror the ESP32 clock over Bluetooth.');
+  $('bleHint').textContent=s?.armed?'Board timer only · Robot state unknown':this.reason||(practice?'Leave simulation to connect.':live()||phase==='Scoring break'?'Finish or reset the local clock before connecting.':'Optional · Mirror the ESP32 clock over Bluetooth.');
   button.textContent=this.session?(this.sample?'Disconnect':'Cancel'):lost?'Reconnect':'Connect Field Controller';
-  button.disabled=live()||practice||phase==='Scoring break';
+  button.disabled=!!(s?.armed&&(s.request||this.sample?.running))||live()||practice||phase==='Scoring break';
   $('localClock').hidden=!lost;
   if($('controls'))$('controls').hidden=this.active;
   for(const id of ['replay','demo'])if($(id)&&this.active)$(id).disabled=true;
@@ -642,10 +721,10 @@ document.addEventListener('click',ev=>{
  }else if(d.match!==undefined)loadMatch(+d.match)
 });
 document.addEventListener('keydown',ev=>{
- if(ev.key==='Escape'){if(live())stop();else if(document.body.classList.contains('focusScore'))$('focusScore').click()}
+ if(ev.key==='Escape'){if(remote.session?.armed&&remote.sample?.running){$('timerKeys').querySelector('[data-op=STOP]').click();return}if(live())stop();else if(document.body.classList.contains('focusScore'))$('focusScore').click()}
  if(ev.code==='Space'&&!ev.repeat&&$('go')&&!ev.target.closest('input,textarea,select,button,a,summary')){ev.preventDefault();start()}
 });
-window.onbeforeunload=ev=>{if(live()){ev.preventDefault();ev.returnValue=''}};
+window.onbeforeunload=ev=>{if(live()||remote.session?.armed&&(remote.session.request||remote.sample?.running)){ev.preventDefault();ev.returnValue=''}};
 window.addEventListener('pagehide',()=>{stop();if(win&&!win.closed)win.close()});
 if(embedded)$('back').hidden=true;
 clockReset();render();

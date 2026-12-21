@@ -1,0 +1,57 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict');
+(async()=>{
+ const b=await chromium.launch({headless:true});
+ try{
+ const p=await b.newPage({viewport:{width:1320,height:900},deviceScaleFactor:.55});
+ p.on('pageerror',e=>console.log('error',e.message.slice(0,140)));
+
+ p.setDefaultTimeout(2400);
+ await p.route('https://rc.test/**',r=>r.fulfill({path:new URL(r.request().url()).pathname.slice(1)}));
+ await p.goto('https://rc.test/field.html');
+ await p.evaluate(()=>{
+ const originalDigest=crypto.subtle.digest.bind(crypto.subtle);
+ crypto.subtle.digest=(algo,data)=>new TextDecoder().decode(data)==='VEX-Field-MOCK'
+ ?Promise.resolve(Uint8Array.from('1749333f4367ff42c9f75442508c139536c7fcbb8529172f0eb301b9ee175a4c'.match(/../g),n=>parseInt(n,16)).buffer)
+ :originalDigest(algo,data);
+ });
+ p.on('dialog',d=>{console.log(d.message());d.accept()});
+ const click=s=>p.click(s),tab=s=>click('[data-page='+s+']');
+
+ await p.evaluate(()=>{
+ const device=new EventTarget();device.name='VEX-Field-MOCK';
+ let flags=0;window.received=[];
+ device.gatt={async connect(){this.connected=true;return this},disconnect(){this.connected=false},
+ async getPrimaryService(uuid){if(uuid!==service)throw Error();return this},
+ async getCharacteristic(uuid){
+ if(uuid===statusUUID)return {async readValue(){return new DataView(Uint8Array.of(1,196+(flags>>1),flags&1,0,96,234,0,0,0,0,0,0,0,0,0,0).buffer)}};
+ if(uuid.startsWith('ad3e0003'))return {async readValue(){return new TextEncoder().encode(JSON.stringify({device_name:device.name,firmware_version:window.version||'1.3.7',chip_model:'ESP32-S3'}))}};
+ if(uuid.startsWith('ad3e0004'))return {properties:{write:true},async writeValueWithResponse(v){
+ const cmd={'1,1,0,0':'AUTO','1,1,1,0':'DRIVER','1,2,0,0':'START','1,3,0,0':'STOP'}[v.join(',')];window.received.push(cmd);
+ if(cmd==='AUTO')flags=0;if(cmd==='DRIVER')flags=1;if(cmd==='START')flags|=2;if(cmd==='STOP')flags&=1;
+ }};
+ throw Error()
+ }};
+ Object.defineProperty(navigator,'bluetooth',{value:{requestDevice:async()=>device}})
+ });
+
+ await click('#connectBLE');
+ await p.waitForFunction(()=>remote.sample?.mode==='AUTO');
+ assert.equal(await p.isVisible('#timerKeys'),false);
+ assert.deepEqual(await p.evaluate(()=>window.received),[]);
+ await click('#timerAccessToggle');
+ for(const [cmd,mode,running] of [['DRIVER','DRIVER',false],['START','DRIVER',true],['STOP','DRIVER',false],['AUTO','AUTO',false]]){
+ await click('[data-op='+cmd+']');
+ await p.waitForFunction(([m,r])=>remote.sample?.mode===m&&remote.sample.running===r,[mode,running]);
+ }
+ assert.deepEqual(await p.evaluate(()=>window.received),['DRIVER','START','STOP','AUTO']);
+ await click('#connectBLE');assert.equal(await p.isVisible('#timerAccess'),false);
+ await click('#connectBLE');
+ await p.waitForFunction(()=>remote.sample?.mode==='AUTO');
+ assert.equal(await p.isVisible('#timerKeys'),false);
+ await click('#connectBLE');
+ await p.evaluate(()=>window.version='1.3.8');
+ await click('#connectBLE');await p.waitForFunction(()=>remote.sample?.mode==='AUTO');
+ assert.equal(await p.isVisible('#timerAccess'),false);
+ console.log('Verified timer mock, default read-only and version guard passed')
+ }finally{await b.close()}
+})()
