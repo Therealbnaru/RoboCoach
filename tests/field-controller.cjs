@@ -68,9 +68,17 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  assert.equal(await p.isVisible('#timerKeys'),false);
  assert.deepEqual(await p.evaluate(()=>window.received),[]);
  await click('#timerAccessToggle');
+ await click('[data-op=START]');await click('#allOff');
+ assert(await p.isDisabled('[data-op=START]'));
+ assert.deepEqual(await p.evaluate(()=>window.received),[]);
+ await click('#allOff');
  for(const [cmd,mode,running] of [['DRIVER','DRIVER',false],['START','DRIVER',true],['STOP','DRIVER',false],['AUTO','AUTO',false]]){
- await click('[data-op='+cmd+']');
+ await click(cmd==='STOP'?'#allOff':'[data-op='+cmd+']');
  await p.waitForFunction(([m,r])=>remote.sample?.mode===m&&remote.sample.running===r,[mode,running]);
+ if(cmd==='STOP'){
+  assert(await p.isDisabled('[data-op=START]'));
+  await click('#allOff');assert(await p.isEnabled('[data-op=START]'));
+ }
  }
  assert.deepEqual(await p.evaluate(()=>window.received),['DRIVER','START','STOP','AUTO']);
  await click('#connectBLE');assert.equal(await p.isVisible('#timerAccess'),false);

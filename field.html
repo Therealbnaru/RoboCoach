@@ -173,12 +173,15 @@ body.focusScore .pitch .step button{width:46px;height:46px}
 .guide p{color:#c1d0df}.guide button:first-of-type,.openMatch{color:#bafa83;border-color:#66865c}
 button:focus-visible{outline:3px solid #bafa83;outline-offset:2px}
 @media(max-width:600px){#tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}#tabs button{font-size:12px;white-space:normal;padding:5px 1px;min-height:44px}#panel td:has(.openMatch){position:sticky;left:0;background:#151f2c}}
+#benchWarning{display:block;grid-column:1/-1;color:#ffcf89;margin:6px auto;font-weight:600}
+#timerKeys button[data-op=STOP]:enabled{background:#a22540;color:white;border-color:#ff8096}
+#allOff{white-space:normal;min-width:132px}
 </style>
 <header><div><a href="./index.html" id="back">← RoboCoach</a>　<small>Override / 2026–27</small><h1 id="title"></h1></div><div class="row"><select id="view" aria-label="Audience screen"></select><button id="project">Audience window ↗</button></div></header>
 <footer><span id="status"></span><span id="saved"></span></footer>
 <div id="blePanel"><div><b id="bleState" tabindex="-1" role="status">Standalone</b><p id="bleHint"></p></div><span id="battery" hidden><i><em></em></i><span></span></span><button id="connectBLE">Connect Field Controller</button><button id="localClock" hidden>Use standalone</button></div>
 <div id="timerAccess" tabindex="-1" hidden><button id="timerAccessToggle">Enable bench controls</button>
- <span id="timerKeys" hidden><button data-op="AUTO">AUTO</button> <button data-op="DRIVER">DRIVER</button> <button data-op="START">Start timer</button> <button data-op="STOP">Stop timer</button></span>
+ <span id="timerKeys" hidden><button data-op="AUTO">AUTO</button> <button data-op="DRIVER">DRIVER</button> <button data-op="START">Request enable · Start timer</button> <button data-op="STOP">Request disable · Stop timer</button><small id="benchWarning">Bench only · Keep all four ports empty. Robot enable state unknown.</small></span>
  <span id="commandStatus" role="status"></span></div>
 <nav id="tabs"></nav><div id="message" role="alert"></div>
 <main id="panel"></main><div id="paper"></div>
@@ -258,6 +261,7 @@ function checkRequest(s,x){
   clearRequest(s);s.feedback=op+' unconfirmed. Check the board directly.'
  }
 }
+let startLocked=false;
 function paintCommands(s,x){
  $('timerAccess').hidden=!s?.control||!x;
  if(!s?.control||!x)return;
@@ -267,7 +271,8 @@ function paintCommands(s,x){
  $('commandStatus').textContent=s.armed?(s.request?'Waiting for '+s.request+'…':s.feedback||'All four ports must stay unplugged.'):'';
  for(const b of $('timerKeys').querySelectorAll('button')){
   const op=b.dataset.op;
-  b.disabled=op==='STOP'?(!x.running&&s.request!=='START')||s.request==='STOP':x.running||!!s.request||op===x.mode;
+  if(op==='STOP')b.textContent=countIn?'Cancel start':'Request disable · Stop timer';
+  b.disabled=op==='STOP'?(!x.running&&s.request!=='START')||s.request==='STOP':startLocked||x.running||!!s.request||op===x.mode;
   if(op==='AUTO'||op==='DRIVER')b.setAttribute('aria-pressed',String(op===x.mode))
  }
 }
@@ -281,7 +286,7 @@ for(const b of $('timerKeys').querySelectorAll('button'))b.onclick=()=>{
  const s=remote.session,op=b.dataset.op;
  if(countIn){if(op==='STOP')cancelCount();return}
  if(!s?.armed||!s.control||b.disabled||!remote.sample||!Object.hasOwn(commands,op))return;
- if(op!=='STOP'&&(s.request||remote.sample.running||performance.now()-remote.at>1000))return;
+ if(op!=='STOP'&&(startLocked||s.request||remote.sample.running||performance.now()-remote.at>1000))return;
  function send(){
  s.request=op;s.queued=performance.now();s.sent=0;
  $('timerAccess').focus({preventScroll:true});
@@ -339,7 +344,7 @@ const remote={
     try{
      if(s.control&&s.armed&&s.request&&!s.sent){
       const op=s.request;
-      if(op!=='STOP'&&(started-s.queued>800||started-this.at>1300||document.hidden)){
+      if(op!=='STOP'&&(startLocked||started-s.queued>800||started-this.at>1300||document.hidden)){
        clearRequest(s);s.feedback='Command expired. Try again.'
       }else{
        s.sent=performance.now();
@@ -420,7 +425,7 @@ const remote={
   const label=this.sample?'Connected · '+this.name+' · '+this.clock().label:lost?'Disconnected':this.active?'Connecting…':'Standalone';
   if($('bleState').textContent!==label)$('bleState').textContent=label;
   $('bleState').dataset.state=this.state;
-  if(s?.armed)$('status').textContent='Bench only · Keep all competition cables unplugged';else if(this.active)$('status').textContent='Read-only clock · Robot enable state unknown';
+  if(s?.armed)$('status').textContent=startLocked?'Laptop start locked · Robot state unknown':'Bench only · Keep all competition cables unplugged';else if(this.active)$('status').textContent='Read-only clock · Robot enable state unknown';
   else if(!practice)$('status').textContent='Timer only · Control robots separately on the Brain';
   $('bleHint').textContent=s?.armed?'Board timer only · Robot state unknown':this.reason||(practice?'Leave simulation to connect.':live()||phase==='Scoring break'?'Finish or reset the local clock before connecting.':'Optional · Mirror the ESP32 clock over Bluetooth.');
   button.textContent=this.session?(this.sample?'Disconnect':'Cancel'):lost?'Reconnect':'Connect Field Controller';
@@ -816,7 +821,18 @@ function controlRoom(){
   if(blocked.has(i)){if(!live())blocked.delete(i)}else blocked.add(i);
   if((skill&&blocked.has(0))||blocked.size===4)stop();tick()
  };
- $('allOff').onclick=()=>{if(remote.active)return;blocked=new Set([0,1,2,3]);cancelCount();stop();tick()};
+ $('allOff').onclick=()=>{if(remote.active){
+   const s=remote.session;
+   if(!s?.armed||!remote.sample)return;
+   if(startLocked&&!remote.sample.running&&!s.request&&!countIn){
+    startLocked=false;s.feedback='Start unlocked. Timer still stopped.';tick();return
+   }
+   startLocked=true;
+   if(countIn){cancelCount();s.feedback='Countdown cancelled.'}
+   else if(remote.sample.running||s.request==='START')$('timerKeys').querySelector('[data-op=STOP]').click();
+   tick();return
+  }
+  blocked=new Set([0,1,2,3]);cancelCount();stop();tick()};
 }
 function paintRoom(){
  const hw=remote.active;
@@ -840,7 +856,15 @@ function paintRoom(){
   $('bleSound').hidden=!hw;
   $('stationTitle').textContent=hw?'Robot state unknown':'Simulation only';
   $('stationNote').textContent=hw?'Physical disable is unavailable. Stopping the timer does not verify robot disable.':'Station controls affect this simulation only. Re-enable stations while stopped.';
-  $('allOff').disabled=hw;
+  const armed=hw&&remote.session?.armed&&remote.sample;
+  const canUnlock=armed&&startLocked&&!remote.sample.running&&!remote.session.request;
+  $('allOff').hidden=hw&&!armed;
+  $('allOff').disabled=!!(armed&&remote.session.request==='STOP');
+  $('allOff').textContent=!hw?'Disable all':canUnlock?'Unlock start':countIn?'Cancel & lock start':armed&&(remote.sample.running||remote.session.request==='START')?'Stop & lock start':'Lock start';
+  if(armed){
+   $('stationTitle').textContent=startLocked?'Laptop start locked':'Bench controls';
+   $('stationNote').textContent='Lock blocks starts from this page only. The board buttons still work. Robot state unknown.';
+  }
   for(const b of document.querySelectorAll('[data-port]')){
    const off=blocked.has(+b.dataset.port);
    b.disabled=hw||!!countIn||(off&&live());
