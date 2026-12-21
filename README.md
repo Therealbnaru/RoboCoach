@@ -74,3 +74,8 @@ Before leaving Wi-Fi, open **Field console → Setup → Download offline consol
 Videos, reviews, scouting entries and profiles are stored in your browser. Export important work before switching devices or clearing browser data.
 
 For local development, serve the repository through a local HTTP server. See [Development and source layout](./DEVELOPMENT.md) for setup and hosting details.
+
+
+### V5 Brain input monitor
+
+Use [V5Monitor.cpp](V5Monitor.cpp) in a new empty VEXcode V5 C++ project with no configured devices. Replace main.cpp and select an unused Brain slot. For a baseline, keep the field cable disconnected and isolate motors and pneumatics before powering up. Connect the Brain directly to the laptop over USB, download and run. Switch and Field should both say NO without a field connection. The enabled and mode flags describe what the Brain reports. They cannot certify wiring or safe shutdown. The monitor sends no motor commands and is independent of the browser. Keep the custom PCB's competition ports empty until electrically verified.
