@@ -1,0 +1,65 @@
+/* Shared workspace and match review */
+:root{color-scheme:dark;--pitch:#0d131c;--surface:#151f2c;--line:#304156;--lime:#bafa83;--quiet:#b8c9dc}
+body{background:var(--pitch);font-family:"Segoe UI Variable","Segoe UI",system-ui,sans-serif}
+main>header{display:flex;align-items:center;gap:clamp(12px,2vw,32px);background:#101822;border-color:var(--line);padding:12px clamp(14px,2.2vw,34px)}
+main>header .app-brand{display:flex;align-items:center;gap:9px;font-size:20px;letter-spacing:-.65px;font-weight:750}
+.app-brand svg{color:var(--lime);width:28px;height:28px}
+main>header nav.tools{display:flex;gap:4px}
+main>header nav.tools button{display:flex;align-items:center;justify-content:center;gap:7px;font-size:14px;font-weight:600;color:#c4d0df;padding:10px 13px;min-height:42px;border-radius:9px;border:1px solid transparent;background:transparent}
+main>header nav.tools button:hover{background:#203042;color:white}
+main>header nav.tools button[aria-pressed=true]{background:#23372d;color:var(--lime);border-color:#405c42}
+nav.tools svg{width:17px;height:17px;flex-shrink:0}
+main>header .app-version{color:#a1b4cb;font-size:11px}
+main button,main select{touch-action:manipulation}
+main :is(button,input,textarea,select,a,summary):focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+main .review:not(#videoReview){max-width:1200px;margin-inline:auto;width:100%;padding:clamp(16px,3vw,40px)}
+.review>.rc-head{margin:0 0 22px;align-items:center;gap:14px}
+.review>.rc-head>div:first-child{display:flex;flex-direction:column-reverse;gap:5px}
+.review>.rc-head h1{margin:0;font-size:clamp(26px,2.6vw,36px);line-height:1.15;letter-spacing:-.035em}
+.review>.rc-head>div>small{font-size:13px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--quiet)}
+.review:not(#videoReview) :is(.rc-panel,.scout-form,.setup-grid>section,.rc-scroll,.rc-choice){background:var(--surface);border-color:var(--line);border-radius:14px}
+.review:not(#videoReview) :is(input:not([type=checkbox],[type=radio],[type=range],[type=color]),textarea,select){font-size:15px;min-height:42px;background-color:#0c151f;border-color:#40536b;color:#f4f8fe}
+.review :is(input,textarea)::placeholder{color:#95a9bf;opacity:1}
+.review:not(#videoReview) :is(label,legend){font-size:14px}
+.review:not(#videoReview) :is(th,td){font-variant-numeric:tabular-nums}
+.review:not(#videoReview) tbody tr:hover{background:#26384c}
+.review .rc-panel h3,.review .rc-head h3,.review h2{letter-spacing:-.02em}
+.review .rc-panel :is(p,small),.review .hint{color:var(--quiet)}
+#videoReview:not(.review-expanded){padding:clamp(12px,1.8vw,24px)}
+.library .explorer-title{display:flex;align-items:center;justify-content:space-between;padding:13px 12px}
+.library .explorer-title h2{text-transform:none;font-size:16px;letter-spacing:-.015em;margin:0}
+.library #newFolder{width:34px;height:34px;font-size:19px;border:1px solid var(--line);background:#202e40;border-radius:8px}
+.library :is(#importMatchVideo,#importMatchReview){min-height:40px;font-size:13px}
+.library .hint{font-size:13px;line-height:1.5}
+#empty:has(#stageOpen){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(ellipse at center,#1a2b3a 0%,#0b131e 74%);pointer-events:auto;text-align:center}
+#empty[hidden]{display:none!important}
+#empty .field-lines{position:absolute;inset:0;width:100%;height:100%;opacity:.28;pointer-events:none}
+#empty .drop-copy{position:relative;display:grid;justify-items:center;gap:12px;padding:10px}
+#empty .drop-copy strong{font-size:clamp(22px,2.5vw,36px);letter-spacing:-.04em;color:#f6f9ff}
+#empty .drop-copy span{font-size:15px;color:#c0cfe1}
+#empty .drop-copy div{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:8px}
+#empty .drop-copy button{font-size:14px;min-height:44px;padding:10px 18px;border-radius:9px}
+#empty.drag-ready{outline:3px dashed var(--lime);outline-offset:-8px}
+#empty.drag-ready .drop-copy strong{color:var(--lime)}
+#videoReview:not(.review-expanded,.youtube-active,.live-tab-active):has(#empty:not([hidden]) #stageOpen) :is(.annotation-tools,#play,.track,#time,.volume-control,#openYouTube,#analyzeVideo,#notesSummary,#fullscreenReview,#status,.review-divider){display:none}
+#videoReview:not(.review-expanded,.youtube-active,.live-tab-active):has(#empty:not([hidden]) #stageOpen) .playback-tools{justify-content:center;background:transparent;border:none;padding:0}
+#videoReview:not(.review-expanded,.youtube-active,.live-tab-active):has(#empty:not([hidden]) #stageOpen) .playback-tools button{background:transparent;color:#bdd2e9;border:1px solid #35475d}
+#videoReview:not(.review-expanded,.youtube-active,.live-tab-active):has(#empty:not([hidden]) #stageOpen) .playback-tools button:hover{background:#223348}
+@media(pointer:coarse){#empty .drop-copy span{display:none}}
+#videoReview:not(.review-expanded) .playback-tools{gap:8px;padding:10px}
+#videoReview:not(.review-expanded) .playback-tools button{min-height:40px}
+@media(max-width:1100px){main>header{flex-wrap:wrap;gap:8px}main>header nav.tools button{padding:8px}main>header nav.tools svg{display:none}}
+@media(max-width:900px){
+ main>header{display:grid;grid-template-columns:1fr auto}
+ main>header .app-version{grid-row:1;grid-column:2}
+ main>header nav.tools{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ main>header nav.tools button{padding:7px 1px;font-size:clamp(12px,3.3vw,14px)}
+ .review>.rc-head{margin-bottom:16px}
+ .review:not(#videoReview) :is(input,textarea,select){font-size:16px}
+ #empty .drop-copy{gap:6px}
+ #empty .drop-copy span{font-size:13px}
+ #empty .drop-copy button{padding:8px 12px;font-size:13px}
+ #videoReview:not(.review-expanded) .stage:has(#stageOpen){min-height:215px}
+}
+@media(max-width:560px){.review>.rc-head>div>small{font-size:12px}.review>.rc-head h1{font-size:25px}.review>.rc-head button{font-size:13px;padding:9px}.review .rc-panel{padding:14px}#scoutForm .scout-rating-buttons button{min-height:44px}}
+@media(prefers-reduced-motion:reduce){main *,main *::before,main *::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}

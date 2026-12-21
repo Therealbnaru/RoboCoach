@@ -123,7 +123,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 }
 </style>
 <main>
-<header><span class="app-brand">RoboCoach</span><nav class="tools" aria-label="RoboCoach views"><button id="reviewView" aria-pressed="true">Video Review</button><button id="scoutView" aria-pressed="false">Scouting</button><button id="teamsView" aria-pressed="false">Teams</button><button id="compView" aria-pressed="false">Events</button><button id="scrimView" aria-pressed="false">Scrim Maker</button><button id="profileView" aria-pressed="false">Profile</button></nav><span id="appVersion" class="app-version" aria-label="RoboCoach version 2026.12.20.16">v2026.12.20.16</span></header>
+<header><span class="app-brand"><svg viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><path d="M2 4h18l7 7-7 7h-4l11 10h-9L7 17l6-5h5l1-1-1-1H2zM2 17l6 6v5H2z"/></svg>RoboCoach</span><nav class="tools" aria-label="RoboCoach views"><button id="reviewView" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h13v14H3z M16 10l5-3v10l-5-3"/></svg>Video Review</button><button id="scoutView" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5H5v16h14V5h-3 M9 3h6v4H9z M8 12l2 2 5-4 M9 17h6"/></svg>Scouting</button><button id="teamsView" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M2 20a7 6 0 0 1 14 0 M16 5a4 4 0 0 1 0 7 M18 15q4 1 4 5"/></svg>Teams</button><button id="compView" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v16H3z M3 10h18 M7 3v4 M17 3v4 M7 15h3 M14 15h3"/></svg>Events</button><button id="scrimView" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h4c5 0 5 12 10 12h4l-3-3 M18 21l3-3 M3 18h4l3-3 M14 9l3-3h4l-3-3 M18 9l3-3"/></svg>Scrim Maker</button><button id="profileView" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16v12H4z M12 8V3 M9 3h6 M8 13v2 M16 13v2 M2 12v4 M22 12v4"/></svg>Profile</button></nav><span id="appVersion" class="app-version" aria-label="RoboCoach version 2026.12.20.17">v2026.12.20.17</span></header>
 <aside class="library" aria-label="Match library">
 <div class="explorer-title"><h2>Match library</h2><button id="newFolder" title="New folder" aria-label="New folder">＋</button></div>
 <div class="tools">
@@ -210,7 +210,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 </section>
 </section>
 <section id="scouting" class="review" hidden aria-label="Scouting View">
-<div class="rc-head"><div><small>V5RC &nbsp; / &nbsp; OVERRIDE 2026–27</small><h1>Scouting</h1></div><button id="scoutLookup">View team stats</button></div>
+<div class="rc-head"><div><small>V5RC · Override 2026–27</small><h1>Scouting</h1></div><button id="scoutLookup">View team stats</button></div>
 <div id="scoutModes" class="desk-switch" role="group" aria-label="Scouting workspace"><button data-mode="entry" aria-pressed="true">Observation</button><button data-mode="routes" aria-pressed="false">Field routes</button><button data-mode="results" aria-pressed="false">Results</button></div>
 <div class="scout-workspace" id="scoutWorkspace" data-mode="entry"><div class="scout-column"><div id="scoutStats" aria-live="polite"></div><form id="scoutForm" class="scout-form">
 <h2 class="wide">Entry details</h2><label>Entry type<select name="kind"><option>Match observation</option><option>Pit interview</option></select></label>
@@ -265,7 +265,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 </div>
 </section>
 <section class="review" id="competition" hidden aria-labelledby="compTitle">
-<div class="rc-head"><div><small>V5RC &nbsp; / &nbsp; OVERRIDE 2026–27</small><h1 id="compTitle">Events</h1></div><button id="allEvents">Browse calendar</button></div><p class="hint">Open an event to see dates, registration and matches. Enter a team number to check its registration before the schedule is posted.</p>
+<div class="rc-head"><div><small>V5RC · Override 2026–27</small><h1 id="compTitle">Events</h1></div><button id="allEvents">Browse calendar</button></div><p class="hint">Open an event to see dates, registration and matches. Enter a team number to check its registration before the schedule is posted.</p>
 <form id="eventSearch" class="scout-form">
 <label>Competition<input name="event" required placeholder="Search by name, city or event code"></label>
 <label>Filter teams (optional)<input name="teams" placeholder="13722A, 13722Z"></label>
@@ -287,7 +287,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 </div>
 </details></section>
 <section class="review" id="teams" hidden aria-labelledby="teamsTitle">
-<div class="rc-head"><div><small>V5RC &nbsp; / &nbsp; OVERRIDE 2026–27</small><h1 id="teamsTitle">Teams</h1></div><button id="leaders">Skills leaders</button></div>
+<div class="rc-head"><div><small>V5RC · Override 2026–27</small><h1 id="teamsTitle">Teams</h1></div><button id="leaders">Skills leaders</button></div>
 <form id="profileSearch" class="rc-search">
 <label>Find or compare teams<input name="number" maxlength="160" placeholder="Search by number or name, e.g. 11111Y or Astraea"></label>
 <button type="submit">Look up teams</button><button type="reset">Clear</button></form>
@@ -311,7 +311,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 <div id="savedTeams"></div>
 </section></details></section>
 <section class="review" id="scrim" hidden aria-labelledby="scrimTitle">
-<div class="rc-head"><div><small>V5RC &nbsp; / &nbsp; OVERRIDE 2026–27</small><h1 id="scrimTitle">Scrim Maker</h1></div><div class="tools"><button id="useSaved">Add favorite teams</button><button id="fieldOpen" style="background:#bafa83;color:#101920">Field console ↗</button></div></div>
+<div class="rc-head"><div><small>V5RC · Override 2026–27</small><h1 id="scrimTitle">Scrim Maker</h1></div><div class="tools"><button id="useSaved">Add favorite teams</button><button id="fieldOpen" style="background:#bafa83;color:#101920">Field console ↗</button></div></div>
 <div class="setup-grid">
 <section class="desk setup"><h2>Match setup</h2>
 <form id="scrimForm" class="scout-form">
@@ -333,7 +333,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 </section>
 </section>
 <section class="review" id="profile" hidden aria-labelledby="profileTitle">
-<div class="rc-head"><div><small>V5RC &nbsp; / &nbsp; OVERRIDE 2026–27</small><h1 id="profileTitle">Robot Profile</h1></div><button id="profileLookup">View team stats</button></div>
+<div class="rc-head"><div><small>V5RC · Override 2026–27</small><h1 id="profileTitle">Robot Profile</h1></div><button id="profileLookup">View team stats</button></div>
 <div class="scout-workspace" id="profileWorkspace"><form class="scout-form" id="profileForm">
 <div class="wide identity"><span id="robotBadge" aria-hidden="true">◇</span><div><small>YOUR TEAM</small><strong id="robotName">Team details</strong></div></div>
 <label>Team number<input name="team" maxlength="30"></label>
@@ -361,14 +361,16 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 <script src="./teams.js?v=1"></script><script src="./competition.js?v=2"></script><script src="./replay-index.js?v=1"></script><script src="./replays.js?v=1"></script><script src="./insights.js?v=5"></script>
 <script src="./scrim.js?v=3"></script>
 <script>
-document.getElementById('fieldOpen').onclick=()=>location.assign('./field.html?v=15');
+document.getElementById('fieldOpen').onclick=()=>location.assign('./field.html?v=17');
 document.getElementById('fieldRun').onclick=()=>{
  const rows=Array.from(document.getElementById('scrimMatches').rows,row=>Array.from(row.cells).slice(1,5).map(c=>c.textContent));
- if(rows.length){sessionStorage.setItem('rc.transfer',JSON.stringify(rows));location.assign('./field.html?v=15#schedule')}
+ if(rows.length){sessionStorage.setItem('rc.transfer',JSON.stringify(rows));location.assign('./field.html?v=17#schedule')}
 };
 </script>
 <script src="./workspace.js?v=1"></script>
 <script src="./vision-model.js?v=scoring-audit-1"></script>
+<link rel="stylesheet" href="./studio.css?v=1">
+<script src="./studio.js?v=1"></script>
 </html>
 
 

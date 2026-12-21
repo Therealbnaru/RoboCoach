@@ -176,6 +176,17 @@ button:focus-visible{outline:3px solid #bafa83;outline-offset:2px}
 #benchWarning{display:block;grid-column:1/-1;color:#ffcf89;margin:6px auto;font-weight:600}
 #timerKeys button[data-op=STOP]:enabled{background:#a22540;color:white;border-color:#ff8096}
 #allOff{white-space:normal;min-width:132px}
+body:not(.aud){font-family:"Segoe UI Variable","Segoe UI",system-ui,sans-serif;background:#0d131c}
+#tabs{gap:4px;padding-block:5px;flex-wrap:wrap}
+#tabs button{min-height:40px;border-radius:8px;border:1px solid transparent;color:#c4d0df}
+#tabs button:hover{background:#203042;color:#fff}
+#tabs button.active{color:#bafa83;background:#23372d;border-color:#405c42}
+#center,#panel td{font-variant-numeric:tabular-nums}
+#blePanel{border-radius:12px}
+#panel .port button{min-height:42px}
+#panel .port .off{border:1px solid #e58b9d}
+#panel #formats{gap:6px}
+@media(max-width:600px){#tabs button{min-height:44px;font-size:12px;padding:4px 1px}#tabs{grid-template-columns:repeat(4,minmax(0,1fr))}#panel .console article{padding:8px}.console .port{padding:7px}#panel .console .port b{font-size:16px}.console .port button{font-size:13px}#source{font-size:11px;letter-spacing:.04em}}
 </style>
 <header><div><a href="./index.html" id="back">← RoboCoach</a>　<small>Override / 2026–27</small><h1 id="title"></h1></div><div class="row"><select id="view" aria-label="Audience screen"></select><button id="project">Audience window ↗</button></div></header>
 <footer><span id="status"></span><span id="saved"></span></footer>
