@@ -12,7 +12,7 @@ for(const sku of new Set(process.argv.slice(2))){
  url.search=new URLSearchParams({part:'snippet',q:sku,type:'video',eventType:'completed',videoEmbeddable:'true',maxResults:'25'});
  const res=await fetch(url,{headers:{'X-Goog-Api-Key':key}});
  if(!res.ok)throw Error('Broadcast search failed ('+res.status+')');
- const candidates=(await res.json()).items.filter(v=>new RegExp('\\\\b'+sku+'\\\\b','i').test(v.snippet.title+' '+v.snippet.description));
+ const candidates=(await res.json()).items.filter(v=>new RegExp('\\b'+sku+'\\b','i').test(v.snippet.title+' '+v.snippet.description));
  if(!candidates.length)continue;
  const event=db.events[sku]??={};
  event.candidates=[...new Set(candidates.map(v=>v.id.videoId))];
