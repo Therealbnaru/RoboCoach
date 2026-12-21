@@ -51,7 +51,7 @@ function game(m){
  const nums=a=>a?.teams?.filter(t=>!t.sitting).map(t=>String(t.team?.name??'').toUpperCase())??[];
  const r=side('red'),b=side('blue');
  const played=Number.isFinite(r?.score)&&Number.isFinite(b?.score)&&r.score>=0&&b.score>=0&&!!(r.score||b.score||m.scored);
- return {id:m.id,order:m.matchnum,name:m.name,code:m.event?.code,event:m.event?.name,round:m.round,time:m.started||m.scheduled||'',red:nums(r),blue:nums(b),r:r?.score,b:b?.score,played};
+ return {id:m.id,actual:m.started||'',division:m.division?.id??'',order:m.matchnum,name:m.name,code:m.event?.code,event:m.event?.name,round:m.round,time:m.started||m.scheduled||'',red:nums(r),blue:nums(b),r:r?.score,b:b?.score,played};
 }
 function stats(games,n){
  const rows=[];
@@ -217,6 +217,7 @@ function profile(parent,n,s,p,compact=false){
  if(!compact&&p)upcoming(panel,p);
  if(!p?.count){add(panel,'p',p&&!p.historyMissing?'No completed matches found.':'Match history unavailable.');return}
  if(compact)return;
+ window.RCReplays?.mount(panel,n,p.rows);
  const recent=p.rows.slice(-12);
  add(panel,'h4','Last '+recent.length+' matches · oldest first');
  const chart=add(panel,'div',null,'rc-chart');

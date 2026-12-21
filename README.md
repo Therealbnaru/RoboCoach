@@ -4,6 +4,12 @@ A browser-based workspace for VEX V5 Robotics Competition teams playing **Overri
 
 **[Open RoboCoach](https://therealbnaru.github.io/RoboCoach/)** · [Launch the field console](https://therealbnaru.github.io/RoboCoach/field.html) · [User guide](./GUIDE.md)
 
+## Match videos
+
+Search **Teams** for `20850D` and open **Match videos**. Direct videos appear first. Full streams open at the beginning until synced. Pause at a match start and select **Sync this match**, or use **Link** to enter a URL and timestamp. Other matches in that event, division and day use actual VEX start times to estimate their playback positions. Stream breaks and edited footage can shift timing. Individual links take priority. Saved corrections stay in this browser. Videos play on YouTube without downloading copies.
+
+The initial index uses [VEX webcasts](https://events.vex.com/webcasts?program=vex-robotics-competition), the [Smoky Mountain Forge listing](https://events.vex.com/robot-competitions/vex-robotics-competition/RE-V5RC-26-4846.html) and [R16 #5-1](https://www.youtube.com/watch?v=0z0q4EcsaJQ). Directory listings may point to a channel or a different day. Run `node refresh-replays.mjs` with a server-side `YOUTUBE_API_KEY` to refresh broadcast times for indexed streams. Append event codes to search completed YouTube streams for exact event codes in their titles or descriptions. Publish the updated index with the site. Never put the key in the browser.
+
 ## Try it in two minutes
 
 1. Open **Teams**, enter `11111Y, 13722A` and choose **Look up teams**. Compare their records, Skills scores and recent match charts.
