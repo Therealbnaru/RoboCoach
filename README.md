@@ -46,6 +46,8 @@ The console also supports Driving and Autonomous Coding Skills attempts, allianc
 
 **Optional Bluetooth clock** · Open the hosted console in desktop Chrome or Edge. Choose **Connect Field Controller** and select your VEX-Field device. The battery icon displays a percentage only when the controller provides a standard Bluetooth Battery Level. The operator and projector clocks follow the reported AUTO or DRIVER mode and time. If readings stop, reconnect or choose **Use standalone**. Mode changes never update scores or select a Skills category. Connections start read-only.
 
+**Field Control** · Select AUTO or DRIVER and start a three-beep countdown on the operator and audience clocks. Escape cancels the countdown. Sound plays on the operator device. Individual station disable and Disable all are simulation controls only. The board has no verified robot disable command.
+
 **Bench controls** · On the tested ESP32-S3 unit running firmware 1.3.7, keep all four competition cables unplugged. Hold either button for five seconds until it flashes white once. Connect in RoboCoach, select **Enable bench controls**, then choose AUTO or DRIVER. Both 60-second timers responded to mode, start and stop commands in a physical Bluetooth bench test. The browser controls were tested with a simulated device. A lost connection may leave the timer running. Verify the board directly. Robot outputs have not been tested.
 
 **Robot control stays on the V5 Brain.** RoboCoach runs the clock and displays. Stopping the browser timer does not disable robots. The console is designed for internal practice.

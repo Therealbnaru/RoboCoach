@@ -5,7 +5,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  const p=await b.newPage({viewport:{width:1320,height:900},deviceScaleFactor:.55});
  p.on('pageerror',e=>console.log('error',e.message.slice(0,140)));
 
- p.setDefaultTimeout(2400);
+ p.setDefaultTimeout(6500);
  await p.route('https://rc.test/**',r=>r.fulfill({path:new URL(r.request().url()).pathname.slice(1)}));
  await p.goto('https://rc.test/field.html');
  await p.evaluate(()=>{
@@ -34,6 +34,21 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  Object.defineProperty(navigator,'bluetooth',{value:{requestDevice:async()=>device}})
  });
 
+ await click('[data-page="Field Control"]');
+ await click('#driverMode');await click('[data-port="0"]');
+ 
+ await click('#project');
+ await click('#go');assert.equal(await p.innerText('#clock'),'3');
+ assert.equal(await p.evaluate(()=>win.document.querySelector('strong').textContent),'3');
+ await p.evaluate(()=>win.close());
+ await p.keyboard.press('Escape');await click('#go');
+ await p.waitForFunction(()=>phase==='Driver control'&&live());
+ await click('#allOff');assert.equal(await p.evaluate(()=>live()),false);
+ assert(await p.isDisabled('#go'));
+ await click('[data-port="1"]');
+ await p.setViewportSize({width:390,height:840});
+ assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await p.setViewportSize({width:1320,height:900});
  await click('#connectBLE');
  await p.waitForFunction(()=>remote.sample?.mode==='AUTO');
  assert.equal(await p.isVisible('#timerKeys'),false);

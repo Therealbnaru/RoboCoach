@@ -136,6 +136,34 @@ body.focusScore .pitch .step button{width:46px;height:46px}
 }
 @media(max-width:570px){.quad .marker{font-size:9px;top:2px;left:2px}.quad[data-pos="1"] .marker,.quad[data-pos="2"] .marker{right:2px}.quad[data-pos="2"] .marker,.quad[data-pos="3"] .marker{bottom:2px}}
 #timerAccess{margin:8px 0}#timerKeys button[aria-pressed=true]{color:#bafa83;border-color:#bafa83}#timerKeys [data-op=STOP]{background:#8c263d}#commandStatus{color:#ffcf89}
+
+.console{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:16px;margin:16px 0}
+.console>*{min-width:0;padding:20px;border-radius:16px}
+#panel .console article{display:block;padding:16px}
+#panel .console .port b{font-size:18px;letter-spacing:0}
+.console [hidden]{display:none!important}
+.consoleClock{margin:0}
+.console h3{margin:0 0 14px}
+.port{display:grid;gap:8px;background:#090f1999;border-radius:12px;padding:14px;margin-top:10px}
+.port b{font-size:19px;overflow-wrap:anywhere}
+.port small,#source{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
+.port button.off,#allOff{color:#ffadb7;background:#431e2b;border-color:#b6485c}
+.consoleClock{text-align:center;display:flex;flex-direction:column;justify-content:center;background:radial-gradient(ellipse at top,#233349,#111b29 68%)}
+#panel .consoleClock #clock{display:block;font-size:clamp(68px,7vw,104px);letter-spacing:-.05em;margin:10px auto;font-variant-numeric:tabular-nums}
+.consoleClock progress{width:90%}
+.lights{display:flex;gap:10px;justify-content:center;margin:14px}
+.lights i{width:14px;height:14px;background:#3e5064;border-radius:50%}
+.lights .lit{background:#ffe16b;box-shadow:0 0 15px #ffdb5e99}
+.console [aria-pressed=true]{border-color:#bafa83;color:#bafa83}
+.console #controls,.console #timerKeys:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.console #controls[hidden]{display:none}
+.console #go,.console [data-op=START]{background:#bafa83;color:#101a22}
+.console #go,.console #controls label{grid-column:span 2;grid-row:1}
+.console #controls label{grid-row:3}
+.console #controls button,.console button{min-height:42px}
+.safety{display:flex;align-items:center;justify-content:space-between;gap:14px;background:#151f2c;border:1px solid #34465c;border-radius:14px;padding:16px}
+#stationNote{color:#b5c5db;margin-top:4px}#allOff{white-space:nowrap}
+@media(max-width:850px){.console{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.consoleClock{grid-row:1;grid-column:span 2}.console>*,.port{padding:9px}.safety{flex-wrap:wrap}.port button{padding:5px;white-space:normal}}
 </style>
 <header><div><a href="./index.html" id="back">← RoboCoach</a>　<small>Override / 2026–27</small><h1 id="title"></h1></div><div class="row"><select id="view" aria-label="Audience screen"></select><button id="project">Audience window ↗</button></div></header>
 <footer><span id="status"></span><span id="saved"></span></footer>
@@ -216,7 +244,7 @@ function checkRequest(s,x){
  const op=s.request;
  if(!op||!s.sent)return;
  const ok=op==='STOP'?!x.running:op==='START'?x.running:x.mode===op&&!x.running;
- if(ok){clearRequest(s);s.feedback=op+' confirmed by timer'}
+ if(ok){if(op==="START")cue(880);clearRequest(s);s.feedback=op+' confirmed by timer'}
  else if(performance.now()-s.sent>1400){
   clearRequest(s);s.feedback=op+' unconfirmed. Check the board directly.'
  }
@@ -242,12 +270,16 @@ $('timerAccessToggle').onclick=()=>{
 };
 for(const b of $('timerKeys').querySelectorAll('button'))b.onclick=()=>{
  const s=remote.session,op=b.dataset.op;
+ if(countIn){if(op==='STOP')cancelCount();return}
  if(!s?.armed||!s.control||b.disabled||!remote.sample||!Object.hasOwn(commands,op))return;
  if(op!=='STOP'&&(s.request||remote.sample.running||performance.now()-remote.at>1000))return;
+ function send(){
  s.request=op;s.queued=performance.now();s.sent=0;
  $('timerAccess').focus({preventScroll:true});
  remote.paint();
  if(!s.polling){clearTimeout(s.timer);s.poll()}
+ }
+ if(op==="START")beginCount(send);else send()
 };
 
 const remote={
@@ -255,6 +287,7 @@ const remote={
  get active(){return this.state!=='local'},
  get busy(){return this.state==='connecting'||this.sample?.running===true},
  release(next,message=''){
+  if(countIn){clearTimeout(countIn.timer);countIn=null}
   const s=this.session;
   if(s?.armed&&next==='lost')message='Timer state unknown. Check the physical board now. Disconnecting does not stop it.';
   this.session=null;
@@ -341,6 +374,7 @@ const remote={
   }
  },
  clock(){
+  if(countIn)return {time:String(countIn.n),label:"Starting in",bar:countIn.n/3};
   const x=this.sample;
   if(!this.active)return {time:fmt(left),label:phase,bar:left/span};
   const elapsed=performance.now()-this.at;
@@ -368,9 +402,10 @@ const remote={
   else if(!practice)$('status').textContent='Timer only · Control robots separately on the Brain';
   $('bleHint').textContent=s?.armed?'Board timer only · Robot state unknown':this.reason||(practice?'Leave simulation to connect.':live()||phase==='Scoring break'?'Finish or reset the local clock before connecting.':'Optional · Mirror the ESP32 clock over Bluetooth.');
   button.textContent=this.session?(this.sample?'Disconnect':'Cancel'):lost?'Reconnect':'Connect Field Controller';
-  button.disabled=!!(s?.armed&&(s.request||this.sample?.running))||live()||practice||phase==='Scoring break';
+  button.disabled=!!countIn||!!(s?.armed&&(s.request||this.sample?.running))||live()||practice||phase==='Scoring break';
   $('localClock').hidden=!lost;
   if($('controls'))$('controls').hidden=this.active;
+  if(typeof paintRoom==='function')paintRoom();
   for(const id of ['replay','demo'])if($(id)&&this.active)$(id).disabled=true;
  }
 };
@@ -381,19 +416,23 @@ window.addEventListener('pagehide',()=>{if(remote.active)remote.release('lost','
 let rehearsal='match';
 function practiceSeconds(){return rehearsal==='match'?e.auton:60}
 function clockReset(){deadline=0;phase='Ready';left=span=skill?e.skills:practice?practiceSeconds():e.auton}
-function cue(freq){
+function cue(freq,duration=.3){
  if(!e.sound||!window.AudioContext)return;
- try{audio??=new AudioContext();audio.resume();const o=audio.createOscillator(),g=audio.createGain();g.gain.value=.12;o.frequency.value=freq;o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.3)}catch{}
+ try{audio??=new AudioContext();audio.resume();const o=audio.createOscillator(),g=audio.createGain();g.gain.value=.12;o.frequency.value=freq;o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+duration)}catch{}
 }
 function start(){
+ if(countIn||tab==='Field Control'&&blocked.size===4)return;
  if(remote.active||live()||!['Ready','Scoring break'].includes(phase))return;
- if(!skill&&!practice&&!valid(match()))return alert('Enter four different team numbers.');
+ if(tab!=="Field Control"&&!skill&&!practice&&!valid(match()))return alert('Enter four different team numbers.');
  if(!skill&&match().final&&!match().replaying&&!practice)return alert('Choose Replay before restarting a confirmed match.');
- phase=practice&&rehearsal==='driver'?'Driver control':skill?skill.type:phase==='Ready'?'Autonomous':'Driver control';
+ function launch(){
+ phase=driverOnly||practice&&rehearsal==='driver'?'Driver control':skill?skill.type:phase==='Ready'?'Autonomous':'Driver control';
  span=left=practice&&rehearsal!=='match'?60:skill?e.skills:phase==='Autonomous'?e.auton:e.driver;
  deadline=performance.now()+span*1000;$('view').value='Live clock';cue(880);tick()
 }
-function stop(){if(live()){left=Math.max(0,Math.ceil((deadline-performance.now())/1000));deadline=0;phase='Clock stopped';cue(220);tick()}}
+ if(tab==='Field Control')beginCount(launch);else launch()
+}
+function stop(){if(countIn)return cancelCount();if(live()){left=Math.max(0,Math.ceil((deadline-performance.now())/1000));deadline=0;phase='Clock stopped';cue(220);tick()}}
 const fmt=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
 function tick(){
  if(remote.sample&&performance.now()-remote.at>=2400)return remote.release('lost','Status expired. Reconnect or choose standalone.');
@@ -704,8 +743,79 @@ function reports(){
  }))+'</details>'
  }).join('')
 }
-const pages={Field:field,Schedule:queue,Standings:reports,Skills:skills,Playoffs:playoff,Setup:setup};
+let countIn=null,blocked=new Set(),driverOnly=false;
+function cancelCount(){
+ if(!countIn)return;
+ clearTimeout(countIn.timer);countIn=null;tick()
+}
+function beginCount(run){
+ if(countIn||document.hidden)return;
+ const s=remote.session,c=countIn={n:3,end:performance.now()+3000};
+ $('view').value='Live clock';
+ function pulse(){
+  if(countIn!==c)return;
+  const ms=c.end-performance.now();
+  if(document.hidden||s!==remote.session||ms<(c.n-1)*1000-350||
+    (s&&(!s.armed||!remote.sample||remote.sample.running||s.request||performance.now()-remote.at>1000))){
+   cancelCount();return
+  }
+  if(!c.n){countIn=null;run();tick();return}
+  cue(660,.16);tick();
+  c.timer=setTimeout(()=>{c.n--;pulse()},ms-(c.n-1)*1000)
+ }
+ pulse()
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelCount()});
+window.addEventListener('pagehide',cancelCount);
+function controlRoom(){
+ const m=match();
+ const bank=(name,offset)=>'<article class="'+name.toLowerCase()+'"><h3>'+name+' alliance</h3>'+[0,1].map(i=>'<div class="port"><small>'+name+' '+(i+1)+'</small><b>'+ (esc(m.teams[offset+i])||'Open station')+'</b><button data-port="'+(offset+i)+'"></button></div>').join('')+'</article>';
+ $('panel').innerHTML='<div class="matchbar"><h2>'+fieldName(m)+'</h2><span id="source"></span></div><div class="console">'+bank('Red',0)+'<section class="consoleClock">'+timer()+'<div class="lights" aria-hidden="true"><i></i><i></i><i></i></div><div id="modes"><button data-lock id="autoMode">AUTO · '+fmt(e.auton)+'</button><button data-lock id="driverMode">DRIVER · '+fmt(e.driver)+'</button></div>'+controls()+'<div id="dock"></div><label id="bleSound"><input type="checkbox" '+(e.sound?'checked':'')+'> Sound cues</label></section>'+bank('Blue',2)+'</div><div class="safety"><div><b id="stationTitle"></b><div id="stationNote"></div></div><button id="allOff">Disable all</button></div>';
+ $('dock').append($('timerAccess'));wire();
+ $('bleSound').firstChild.onchange=ev=>{e.sound=$('sound').checked=ev.target.checked;save()};
+ const mode=d=>{if(remote.active||live()||countIn)return;driverOnly=d;clockReset();if(d)span=left=e.driver;tick()};
+ $('autoMode').onclick=()=>mode(false);$('driverMode').onclick=()=>mode(true);
+ $('reset').onclick=()=>mode(false);
+ for(const b of document.querySelectorAll('[data-port]'))b.onclick=()=>{
+  if(remote.active||countIn)return;
+  const i=+b.dataset.port;
+  if(blocked.has(i)){if(!live())blocked.delete(i)}else blocked.add(i);
+  if(blocked.size===4)stop();tick()
+ };
+ $('allOff').onclick=()=>{if(remote.active)return;blocked=new Set([0,1,2,3]);cancelCount();stop();mode(false)};
+}
+function paintRoom(){
+ const hw=remote.active;
+ if($('dock')){
+  $('source').textContent=hw?'Field controller · Timer only':'Standalone · Station simulation';
+  $('modes').hidden=hw;$('bleSound').hidden=!hw;
+  $('stationTitle').textContent=hw?'Robot state unknown':'Simulation only';
+  $('stationNote').textContent=hw?'Physical disable is unavailable. Stopping the timer does not verify robot disable.':'Station controls affect this simulation only. Re-enable stations while stopped.';
+  $('allOff').disabled=hw;
+  for(const b of document.querySelectorAll('[data-port]')){
+   const off=blocked.has(+b.dataset.port);
+   b.disabled=hw||!!countIn||(off&&live());
+   b.textContent=hw?'Disable unavailable':off?'Disabled · Enable':live()?'Running · Disable':'Ready · Disable';
+   b.classList.toggle('off',!hw&&off)
+  }
+  for(const [id,d] of [['autoMode',false],['driverMode',true]])$(id).setAttribute('aria-pressed',String((driverOnly||phase==='Scoring break'||phase==='Driver control')===d));
+  if(!hw){
+   if(driverOnly)$('go').textContent='Start driver';
+   if(blocked.size===4)$('go').disabled=true;
+  }
+  document.querySelectorAll('.lights i').forEach((l,i)=>l.classList.toggle('lit',!!countIn&&i<=3-countIn.n));
+ }
+ if($('reset')&&!countIn)$('reset').disabled=live();
+ if($('stop'))$('stop').textContent=countIn?'Cancel start':'Stop clock';
+ if(countIn){
+  document.querySelectorAll('[data-lock],#connectBLE,#timerAccessToggle,#go,#view,#reset,#timerKeys button').forEach(b=>b.disabled=true);
+  if($('stop'))$('stop').disabled=false;
+  if(hw)$('timerKeys').querySelector('[data-op=STOP]').disabled=false
+ }else $('view').disabled=false
+}
+const pages={Field:field,'Field Control':controlRoom,Schedule:queue,Standings:reports,Skills:skills,Playoffs:playoff,Setup:setup};
 function render(){
+ $('tabs').before($('timerAccess'));driverOnly=false;
  if(tab!=='Field')document.body.classList.remove('focusScore');
  $('title').textContent=e.name;
  $('status').textContent=(practice?'Simulation':'Timer only')+' · Control robots separately on the Brain';
@@ -714,14 +824,14 @@ function render(){
 }
 document.addEventListener('click',ev=>{
  const d=ev.target.dataset;
- if(live()||(remote.busy&&!d.page))return;
+ if(countIn||live()||(remote.busy&&!d.page))return;
  if(d.page&&d.page!==tab){
  if((phase==='Scoring break'||practice)&&!confirm('Leave this session and reset the clock?'))return;
  practice=false;skill=null;tab=d.page;clockReset();render()
  }else if(d.match!==undefined)loadMatch(+d.match)
 });
 document.addEventListener('keydown',ev=>{
- if(ev.key==='Escape'){if(remote.session?.armed&&remote.sample?.running){$('timerKeys').querySelector('[data-op=STOP]').click();return}if(live())stop();else if(document.body.classList.contains('focusScore'))$('focusScore').click()}
+ if(ev.key==='Escape'){if(countIn)return cancelCount();if(remote.session?.armed&&remote.sample?.running){$('timerKeys').querySelector('[data-op=STOP]').click();return}if(live())stop();else if(document.body.classList.contains('focusScore'))$('focusScore').click()}
  if(ev.code==='Space'&&!ev.repeat&&$('go')&&!ev.target.closest('input,textarea,select,button,a,summary')){ev.preventDefault();start()}
 });
 window.onbeforeunload=ev=>{if(live()||remote.session?.armed&&(remote.session.request||remote.sample?.running)){ev.preventDefault();ev.returnValue=''}};
