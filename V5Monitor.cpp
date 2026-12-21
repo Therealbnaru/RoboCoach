@@ -2,6 +2,7 @@
 // project with no devices configured. Replace main.cpp. Use a spare slot.
 // This program observes state only. It cannot stop or disable hardware.
 #include "vex.h"
+vex::brain Brain;
 
 int main() {
   vex::competition field;
