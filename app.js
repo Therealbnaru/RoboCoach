@@ -605,6 +605,7 @@ function importVideos(blobs, folder) {
   });
 }
 byId('importMatchVideo').onclick = () => file.click();
+empty.addEventListener('click',event=>{if(event.target.id==='stageOpen')file.click()});
 file.onchange = () => {
   const blobs = Array.from(file.files);
   file.value = '';
@@ -721,7 +722,7 @@ function deleteVideo(match) {
         seek.value = 0;
         time.value = '0:00 / 0:00';
         empty.hidden = false;
-        empty.textContent = 'Open a match video to start.';
+        empty.innerHTML = '<button type="button" id="stageOpen">Open a match video</button>';
       }
       await refreshLibrary();
       libraryStatus.textContent = 'Deleted ' + match.name + '.';

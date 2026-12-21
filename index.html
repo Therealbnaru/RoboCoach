@@ -105,9 +105,24 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 #scrim .scrim-blue { color: #8ec5ff; }
 #scrim .scout-results { overflow: auto; }
 #scrim th, #scrim td { white-space: nowrap; }
+
+#stageOpen{pointer-events:auto;background:#bafa83;color:#102014;font-weight:700;border:0;padding:13px 20px}
+#empty:has(#stageOpen){z-index:3;background:radial-gradient(ellipse at center,#192738,#080e16 85%)}
+#empty[hidden]{display:none}
+:focus-visible{outline:3px solid #bafa83;outline-offset:3px}
+@media(max-width:780px){
+ main>header{display:grid;grid-template-columns:1fr auto;padding:10px 12px;gap:8px}
+ main>header .app-version{grid-column:2;grid-row:1}
+ main>header nav.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-column:1/-1;gap:4px}
+ main>header nav.tools button{font-size:clamp(12px,3.4vw,14px);padding:6px 1px;min-height:40px}
+ #videoReview:not(.review-expanded) .stage video{height:auto;aspect-ratio:16/9;object-fit:contain}
+ #videoReview:not(.review-expanded) .playback-tools .track{flex:1 1 100%;order:-1}
+ #videoReview:not(.review-expanded) .playback-tools{gap:6px}
+ #videoReview:not(.review-expanded) .playback-tools button{min-height:40px;padding:7px 9px}
+}
 </style>
 <main>
-<header><span class="app-brand">RoboCoach</span><nav class="tools" aria-label="RoboCoach views"><button id="reviewView" aria-pressed="true">Video Review</button><button id="scoutView" aria-pressed="false">Scouting</button><button id="teamsView" aria-pressed="false">Teams</button><button id="compView" aria-pressed="false">Events</button><button id="scrimView" aria-pressed="false">Scrim Maker</button><button id="profileView" aria-pressed="false">Profile</button></nav><span id="appVersion" class="app-version" aria-label="RoboCoach version 2026.12.20.13">v2026.12.20.13</span></header>
+<header><span class="app-brand">RoboCoach</span><nav class="tools" aria-label="RoboCoach views"><button id="reviewView" aria-pressed="true">Video Review</button><button id="scoutView" aria-pressed="false">Scouting</button><button id="teamsView" aria-pressed="false">Teams</button><button id="compView" aria-pressed="false">Events</button><button id="scrimView" aria-pressed="false">Scrim Maker</button><button id="profileView" aria-pressed="false">Profile</button></nav><span id="appVersion" class="app-version" aria-label="RoboCoach version 2026.12.20.14">v2026.12.20.14</span></header>
 <aside class="library" aria-label="Match library">
 <div class="explorer-title"><h2>Match library</h2><button id="newFolder" title="New folder" aria-label="New folder">＋</button></div>
 <div class="tools">
@@ -126,7 +141,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 <p class="hint" id="libraryStatus" role="status">Videos and reviews are stored in this browser.</p>
 </aside>
 <section class="review" id="videoReview" aria-label="Video review">
-<div class="stage"><output id="videoScoreBadge" class="video-score-badge" aria-label="Estimated score" hidden></output><div class="review-media"><video id="video" playsinline preload="metadata"></video><video id="liveTabVideo" playsinline autoplay hidden aria-label="Live tab feed"></video><canvas id="toggleDebugOverlay" aria-hidden="true" hidden></canvas><canvas id="frozenLiveFrame" aria-label="Frozen live frame" hidden></canvas><iframe id="youtubeVideo" title="YouTube match player" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen hidden></iframe><canvas id="ink" aria-label="Freehand drawing overlay"></canvas></div><div id="empty" class="empty">Open a match video to start.</div></div>
+<div class="stage"><output id="videoScoreBadge" class="video-score-badge" aria-label="Estimated score" hidden></output><div class="review-media"><video id="video" playsinline preload="metadata"></video><video id="liveTabVideo" playsinline autoplay hidden aria-label="Live tab feed"></video><canvas id="toggleDebugOverlay" aria-hidden="true" hidden></canvas><canvas id="frozenLiveFrame" aria-label="Frozen live frame" hidden></canvas><iframe id="youtubeVideo" title="YouTube match player" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen hidden></iframe><canvas id="ink" aria-label="Freehand drawing overlay"></canvas></div><div id="empty" class="empty"><button type="button" id="stageOpen">Open a match video</button></div></div>
 <div class="tools playback-tools">
 <button id="play" disabled>Play</button><div class="track"><input class="seek" id="seek" aria-label="Video position" title="Left / Right arrow: skip 5 seconds" type="range" min="0" max="0" step="any" value="0" disabled><div id="timeline" class="timeline" aria-label="Annotation markers"></div></div><output id="time">0:00 / 0:00</output><label class="volume-control">Volume <input id="reviewVolume" type="range" min="0" max="100" value="100"></label><button id="openYouTube" type="button">Open YouTube</button><button id="pauseYouTube" type="button" hidden disabled>Pause YouTube</button><button id="closeYouTube" type="button" hidden>Close YouTube</button><input id="liveSourceLink" type="url" aria-label="Source video link" placeholder="Source video link (optional)" hidden><button id="liveScoreButton" type="button" aria-expanded="false">Live score</button><button id="drawLiveTab" type="button" hidden aria-pressed="false">Draw live</button><button id="saveLiveAnnotation" type="button" hidden>Save annotation</button><button id="freezeLiveTab" type="button" hidden>Freeze &amp; Annotate</button><button id="startLivePreview" type="button" hidden>Start preview</button><button id="shareLiveTab" type="button">Share live tab</button><button id="analyzeVideo" type="button" title="Analyze this frame" disabled>Analyze</button><button id="notesSummary" type="button">Notes summary</button><button id="fullscreenReview" type="button" aria-pressed="false">Fullscreen</button>
 </div>
@@ -341,14 +356,14 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 </style>
 <script src="./override-scoring.js?v=scoring-audit-1"></script>
 <script src="./match-archive.js?v=1"></script>
-<script src="./app.js?v=scrim-maker-1"></script>
+<script src="./app.js?v=14"></script>
 <script src="./teams.js?v=1"></script><script src="./competition.js?v=2"></script><script src="./insights.js?v=4"></script>
 <script src="./scrim.js?v=3"></script>
 <script>
-document.getElementById('fieldOpen').onclick=()=>location.assign('./field.html?v=13');
+document.getElementById('fieldOpen').onclick=()=>location.assign('./field.html?v=14');
 document.getElementById('fieldRun').onclick=()=>{
  const rows=Array.from(document.getElementById('scrimMatches').rows,row=>Array.from(row.cells).slice(1,5).map(c=>c.textContent));
- if(rows.length){sessionStorage.setItem('rc.transfer',JSON.stringify(rows));location.assign('./field.html?v=13#schedule')}
+ if(rows.length){sessionStorage.setItem('rc.transfer',JSON.stringify(rows));location.assign('./field.html?v=14#schedule')}
 };
 </script>
 <script src="./workspace.js?v=1"></script>

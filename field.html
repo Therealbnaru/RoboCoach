@@ -169,6 +169,10 @@ body.focusScore .pitch .step button{width:46px;height:46px}
 .safety{display:flex;align-items:center;justify-content:space-between;gap:14px;background:#151f2c;border:1px solid #34465c;border-radius:14px;padding:16px}
 #stationNote{color:#b5c5db;margin-top:4px}#allOff{white-space:nowrap}
 @media(max-width:850px){.console,.console.solo{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.console.solo article{grid-column:span 2}.consoleClock{grid-row:1;grid-column:span 2}.console>*,.port{padding:9px}.safety{flex-wrap:wrap}.port button{padding:5px;white-space:normal}}
+
+.guide p{color:#c1d0df}.guide button:first-of-type,.openMatch{color:#bafa83;border-color:#66865c}
+button:focus-visible{outline:3px solid #bafa83;outline-offset:2px}
+@media(max-width:600px){#tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}#tabs button{font-size:12px;white-space:normal;padding:5px 1px;min-height:44px}#panel td:has(.openMatch){position:sticky;left:0;background:#151f2c}}
 </style>
 <header><div><a href="./index.html" id="back">← RoboCoach</a>　<small>Override / 2026–27</small><h1 id="title"></h1></div><div class="row"><select id="view" aria-label="Audience screen"></select><button id="project">Audience window ↗</button></div></header>
 <footer><span id="status"></span><span id="saved"></span></footer>
@@ -633,10 +637,10 @@ function field(){
  for(const id of ['final','demo','replay','next'])if(!$(id).disabled)$(id).dataset.lock='';
 }
 function schedule(edit=true,list=e.q){
- return table('Match|Field|Time|Red 1|Red 2|Blue 1|Blue 2|Result'+(edit?'|Action':''),list.map(m=>{
- const i=e.q.indexOf(m),prev=e.q[i-1],conflict=e.q.some(x=>x!==m&&x.time&&x.time===m.time&&((x.field===m.field)||m.teams.some(t=>x.teams.includes(t))));
- const warning=conflict?'Double booking':prev&&prev.teams.some(t=>m.teams.includes(t))?'Back to back':'';
- return [esc(m.name),m.field||1,m.time||'—',...m.teams.map((t,j)=>esc(t)+(m.flags[j]==='Surrogate'?' *':'')),m.final?m.final.score.join(' – '):'—',...(edit?['<button data-match="'+i+'">Open</button> <span class="warn">'+warning+'</span>']:[])]
+ return table('Match|Field|Time|Red 1|Red 2|Blue 1|Blue 2|Result'+(edit?'|Conflicts':''),list.map(m=>{
+ const i=e.q.indexOf(m),prev=e.q[i-1],conflict=e.q.some(x=>x!==m&&x.time&&x.time===m.time&&((x.field===m.field)||m.teams.some(t=>t&&x.teams.includes(t))));
+ const warning=conflict?'Double booking':prev&&prev.teams.some(t=>t&&m.teams.includes(t))?'Back to back':'';
+ return [edit?'<button class="openMatch" data-match="'+i+'" aria-label="Open '+esc(m.name)+'">'+esc(m.name)+'</button>':esc(m.name),m.field||1,m.time||'—',...m.teams.map((t,j)=>esc(t)+(m.flags[j]==='Surrogate'?' *':'')),m.final?m.final.score.join(' – '):'—',...(edit?['<span class="warn">'+(warning||'—')+'</span>']:[])]
  }))
 }
 function download(name,data){
@@ -696,7 +700,7 @@ function setup(){
  $('offline').hidden=!!embedded
 }
 function queue(){
- $('panel').innerHTML='<div class="row">'+btn('csv','Export schedule CSV')+btn('print','Print schedule')+'<label>Import schedule CSV<input id="file" type="file" accept=".csv"></label></div><p>Open a match to edit stations and mark surrogates (*). Check highlighted conflicts before play.</p><section>'+schedule()+'</section>';
+ $('panel').innerHTML='<div class="row">'+btn('csv','Export schedule CSV')+btn('print','Print schedule')+'<label>Import schedule CSV<input id="file" type="file" accept=".csv"></label></div><p>Select a match number to edit stations and mark surrogates (*). Check highlighted conflicts before play.</p><section>'+schedule()+'</section>';
  bind('print',()=>{$('paper').innerHTML='<h2>'+esc(e.name)+'</h2>'+schedule(false);window.print()});
  bind('csv',()=>download('schedule.csv',['Match,Red 1,Red 2,Blue 1,Blue 2,Field,Time,Red,Blue',...e.q.map(m=>[m.name,...m.teams,m.field||1,m.time,...(m.final?.score||[])].join(','))].join('\n')));
  $('file').onchange=async()=>{const file=$('file').files[0];if(file)replaceSchedule((await file.text()).trim().toUpperCase().split(/\r?\n/).filter(l=>!l.startsWith('MATCH,')).map(l=>{const a=l.split(',').map(t=>t.trim());return a.length===4?a:a.slice(1,5)}))}
@@ -711,7 +715,7 @@ function skillsBoard(){
  return table('Team|Drive|Coding|Total|Drive runs|Coding runs',rows)
 }
 function skills(){
- if(!names().length){$('panel').textContent='Add teams in Setup first.';return}
+ if(!names().length){$('panel').innerHTML='<section class="guide"><h2>Skills attempts</h2><p>Add teams to track driver and autonomous scores, or use the standalone Skills timer.</p><button data-page="Setup">Add teams</button> <button data-page="Field Control">Field Control</button></section>';return}
  skill??={team:names()[0],type:types[0]};clockReset();
  const remaining=e.limit-e.attempts.filter(a=>a.type===skill.type&&a.team===skill.team).length;
  $('panel').innerHTML='<section><div class="row">'+pick('who','Team',names(),skill.team)+pick('kind','Challenge',types,skill.type)+remaining+' attempts left</div><div style="text-align:center">'+timer()+'</div>'+controls()+'<div class="row">'+input('points','Referee total',0,'number')+btn('record','Save attempt','primary')+'</div></section><section><h2>Skills · local best of each</h2>'+skillsBoard()+'</section>';
@@ -721,6 +725,7 @@ function skills(){
 }
 const pairs=()=>table('Seed|Captain|Partner',e.pairs.map((p,i)=>[i+1,...p.map(esc)]));
 function playoff(){
+ if(!names().length){$('panel').innerHTML='<section class="guide"><h2>Alliance selection</h2><p>Add a roster before choosing captains and partners.</p><button data-page="Setup">Add teams</button></section>';return}
  const free=rank().map(r=>r.t).filter(t=>!e.pairs.flat().includes(t)),partners=free.slice(1).filter(t=>!e.log.includes(t));
  const last=Math.max(0,...e.q.map(m=>m.round||0)),round=e.q.filter(m=>m.round===last);
  $('panel').innerHTML='<section><h2>Alliance selection</h2><p>Local single elimination · one match per round, replay ties. Declined teams can captain.</p><div class="row">'+pick('size','Alliance count',[2,4,8,16],e.size)+' Captain '+esc(free[0]||'—')+pick('partner','Invite',partners)+btn('yes','Accept')+btn('no','Decline')+btn('draw',last?'Advance winners':'Draw bracket','primary')+'</div>'+pairs()+ (last?btn('undoRound','Undo latest round'):'')+'<p>Declined · '+e.log.map(esc).join(', ')+'</p></section><section>'+schedule(true,e.q.filter(m=>m.playoff))+'</section><label>Awards for projector<textarea id="awards">'+esc(e.awards)+'</textarea></label>';
@@ -754,7 +759,7 @@ function playoff(){
  })
 }
 function reports(){
- $('panel').innerHTML='<section>'+standings()+'<p>Confirmed qualifications only. Surrogates excluded. Ranked by average WP, AP, SP and two best scores. Local final tie order by team number.</p></section><h2>Coaching reports</h2>'+rank().filter(r=>r.n).map(r=>{
+ $('panel').innerHTML='<section>'+standings()+'<p>Confirmed qualifications only. Surrogates excluded. Ranked by average WP, AP, SP and two best scores. Local final tie order by team number.</p></section><h2>Coaching reports</h2>'+(rank().some(r=>r.n)?'':'<section class="guide"><p>Confirm a qualification result to see team reports.</p><button data-page="Schedule">View schedule</button></section>')+rank().filter(r=>r.n).map(r=>{
  const avg=r.scores.reduce((a,b)=>a+b,0)/r.n,dev=Math.sqrt(r.scores.reduce((a,v)=>a+(v-avg)**2,0)/r.n);
  return '<details><summary>'+esc(r.t)+' · '+r.n+' matches · '+Math.round(100*r.w/r.n)+'% wins</summary><p>Alliance average '+avg.toFixed(1)+' · Best '+Math.max(...r.scores)+' · Standard deviation '+dev.toFixed(1)+' · AWP '+Math.round(r.aw*100/r.n)+'% · Auto points '+r.ap+'</p><p>'+(r.aw*2<r.n?'Review autonomous objectives in the matches without AWP.':'Compare the highest and lowest alliance scores for repeatable plays.')+'</p>'+table('Match|Partner|Alliance score|Auto|AWP|Observations|Video',r.ids.map((i,j)=>{
  const m=e.q[i],f=m.final;return ['<button data-match="'+i+'">'+esc(m.name)+'</button>',esc(r.partners[j]),r.scores[j],f.auto,f.awp[f.teams.indexOf(r.t)>>1]?'Yes':'—',esc(m.notes),esc(m.video)]
@@ -865,7 +870,7 @@ function render(){
  if(tab!=='Field')document.body.classList.remove('focusScore');
  $('title').textContent=e.name;
  $('status').textContent=(practice?'Simulation':'Timer only')+' · Control robots separately on the Brain';
- $('tabs').innerHTML=Object.keys(pages).map(k=>'<button data-lock data-page="'+k+'" class="'+(k===tab?'active':'')+'">'+k+'</button>').join('');
+ $('tabs').innerHTML=Object.keys(pages).map(k=>'<button data-lock data-page="'+k+'" aria-pressed="'+(k===tab)+'" class="'+(k===tab?'active':'')+'">'+k+'</button>').join('');
  $('panel').oninput=null;pages[tab]();tick()
 }
 document.addEventListener('click',ev=>{
