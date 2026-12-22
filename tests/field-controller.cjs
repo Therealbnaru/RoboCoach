@@ -20,6 +20,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  await p.evaluate(()=>{
  const device=new EventTarget();device.name='VEX-Field-MOCK';
  let flags=0;window.received=[];
+ window.finishBoardPeriod=()=>{flags=0;window.boardMode=3};
  device.gatt={async connect(){this.connected=true;return this},disconnect(){this.connected=false},
  async getPrimaryService(uuid){if(uuid!==service)throw Error();return this},
  async getCharacteristic(uuid){
@@ -27,7 +28,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  if(uuid.startsWith('ad3e0003'))return {async readValue(){return new TextEncoder().encode(JSON.stringify({device_name:device.name,firmware_version:window.version||'1.3.7',chip_model:'ESP32-S3'}))}};
  if(uuid.startsWith('ad3e0005'))return {async readValue(){return new TextEncoder().encode('{"battery_percent":72}')}};
  if(uuid.startsWith('ad3e0004'))return {properties:{write:true},async writeValueWithResponse(v){
- const cmd={'1,1,0,0':'AUTO','1,1,1,0':'DRIVER','1,2,0,0':'START','1,3,0,0':'STOP'}[v.join(',')];window.received.push(cmd);
+ const cmd={'1,1,0,0':'AUTO','1,1,1,0':'DRIVER','1,1,2,0':'MATCH','1,2,0,0':'START','1,3,0,0':'STOP'}[v.join(',')];window.received.push(cmd);
+ if(cmd==='MATCH')window.boardMode=2;
  if(cmd==='AUTO')flags=0;if(cmd==='DRIVER')flags=1;if(cmd==='START')flags|=2;if(cmd==='STOP')flags&=1;
  }};
  throw Error()
@@ -93,7 +95,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  const pick=k=>click('[data-format="'+k+'"]');
  await pick('Match play');
  assert.equal(await p.locator('[data-port]:visible').count(),4);
- assert.match(await p.innerText('#formatHelp'),/Board still on Auto Skills/);
+ assert.match(await p.innerText('#formatHelp'),/Prepare board match/);
  assert(await p.locator('#formatHelp').evaluate(el=>el.offsetHeight<130));
  await p.setViewportSize({width:390,height:840});
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -161,6 +163,31 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  await p.waitForFunction(()=>remote.sample.id===3);
  assert.match(await p.innerText('#sequence'),/Match Driver/);
  assert.deepEqual(await p.evaluate(()=>window.received.slice(4)),['START','STOP']);
+ await click('#armMatch');
+ await click('#confirmMatch');
+ await p.waitForFunction(()=>remote.session.matchTest==='macro'&&!remote.session.request);
+ assert.equal(await p.innerText('#clock'),'0:15');
+ await click('[data-op=START]');await p.keyboard.press('Escape');
+ assert.deepEqual(await p.evaluate(()=>window.received.slice(6)),['MATCH']);
+ await click('[data-op=START]');
+ await p.waitForFunction(()=>remote.sample.running);
+ await p.evaluate(()=>window.finishBoardPeriod());
+ await p.waitForFunction(()=>remote.session.matchTest==='hold');
+ assert.equal(await p.innerText('#clock'),'1:45');
+ await tab('Field');await click('[data-page="Field Control"]');
+ assert.deepEqual(await p.evaluate(()=>window.received.slice(6)),['MATCH','START']);
+ await click('[data-op=START]');await p.waitForFunction(()=>remote.sample.running);
+ await click('[data-op=STOP]');await p.waitForFunction(()=>remote.session.matchTest==='end');
+ assert.deepEqual(await p.evaluate(()=>window.received.slice(6)),['MATCH','START','START','STOP']);
+ await click('#armMatch');await click('#confirmMatch');
+ await p.waitForFunction(()=>remote.session.matchTest==='macro'&&!remote.session.request);
+ for(const stage of ['hold','end']){
+  await click('[data-op=START]');await p.waitForFunction(()=>remote.sample.running);
+  await p.evaluate(()=>window.finishBoardPeriod());
+  await p.waitForFunction(expected=>remote.session.matchTest===expected,stage);
+ }
+ assert.deepEqual(await p.evaluate(()=>window.received.slice(10)),['MATCH','START','START']);
+ await click('#timerAccessToggle');
  await p.evaluate(()=>delete window.boardMode);
  await click('#connectBLE');assert.equal(await p.isVisible('#timerAccess'),false);
  await click('#connectBLE');
@@ -170,6 +197,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  await p.evaluate(()=>window.version='1.3.8');
  await click('#connectBLE');await p.waitForFunction(()=>remote.sample?.mode==='AUTO');
  assert.equal(await p.isVisible('#timerAccess'),false);
+ await pick('Match play');assert.equal(await p.isVisible('#armMatch'),false);
  console.log('Verified timer mock, default read-only and version guard passed')
  }finally{await b.close()}
 })()
