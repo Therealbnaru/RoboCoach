@@ -306,7 +306,7 @@ function checkRequest(s,x){
  if(ok){
   if(op==='START')cue(880);
   clearRequest(s);
-  s.feedback=op+' confirmed by timer.'+(s.driverTest?' Check the Brain.':'')
+  s.feedback=op==='STOP'?'Timer stopped. Check the Brain for disable.':op+' confirmed by timer.'+(s.driverTest?' Check the Brain.':'')
  }
  else if(performance.now()-s.sent>1400){
   clearRequest(s);s.feedback=op+' unconfirmed. Check the board directly.'
@@ -315,7 +315,9 @@ function checkRequest(s,x){
 let startLocked=false;
 function paintCommands(s,x){
  $('boardNote').hidden=!x;
- if(x)$('boardNote').textContent=x.mode==='AUTO'?'Auto timer only. The test Brain entered Driver during both Auto modes. Keep motors disconnected.':
+ if(x)$('boardNote').textContent=s?.control?
+ 'Bench only · Keep motors disconnected. Socket 2 left the Brain enabled with the timer stopped.'+(x.mode==='AUTO'?' Auto tests ran Driver.':''):
+ x.mode==='AUTO'?'Auto timer only. The test Brain entered Driver during both Auto modes. Keep motors disconnected.':
  x.match?'Match Driver · Monitor only. Use the board buttons. Robot state unknown.':
  'Driver Skills · 60 seconds. Verify enable and disable on the Brain. Bluetooth Stop is not an emergency stop.';
  const compact=tab!=='Field Control';
@@ -334,8 +336,8 @@ function paintCommands(s,x){
   const op=b.dataset.op;
   b.hidden=!!s.driverTest&&['AUTO','DRIVER'].includes(op);
   b.classList.toggle('driverAction',!!s.driverTest);
-  if(op==='START')b.textContent=s.driverTest?'Enable Driver · 60 s':'Start timer';
-  if(op==='STOP')b.textContent=countIn?'Cancel start':s.driverTest?'Disable Driver':'Stop timer';
+  if(op==='START')b.textContent=s.driverTest?'Request Driver · 60 s':'Start timer';
+  if(op==='STOP')b.textContent=countIn?'Cancel start':s.driverTest?'Request Stop':'Stop timer';
   b.disabled=op==='STOP'?(!x.running&&s.request!=='START')||s.request==='STOP':startLocked||x.running||!!s.request||op===x.mode;
   if(op==='AUTO'||op==='DRIVER')b.setAttribute('aria-pressed',String(op===x.mode))
  }
@@ -343,8 +345,8 @@ function paintCommands(s,x){
 $('driverTest').onclick=()=>{
  const s=remote.session;
  if(!s?.control||s.armed||remote.sample?.id!==1||remote.sample.running||s.request)return;
- if(!confirm('Arm Driver Skills on the physical board? Use one controller with the other three ports empty. First verify Start and Stop on the Brain with motors and actuators disconnected. Keep the field clear and a physical stop available. If Bluetooth drops, the robot may keep running for the full minute. Arming alone sends no command.'))return;
- s.preview=null;s.driverTest=true;s.armed=true;s.feedback='Armed · Waiting for Enable Driver';tick()
+ if(!confirm('Arm a bench test? Confirm one bare Brain, motors and actuators disconnected, and three ports empty. Socket 2 left the Brain enabled even with the timer stopped. Check the Brain after each request.'))return;
+ s.preview=null;s.driverTest=true;s.armed=true;s.feedback='Armed · Waiting for Driver request';tick()
 };
 $('timerAccessToggle').onclick=()=>{
  const s=remote.session;
@@ -1056,7 +1058,7 @@ function paintRoom(){
    if(s.armed&&s.driverTest)tip='Press Escape to cancel the countdown or request a stop. Keep a physical stop available.';
    if(!s.armed&&s.control&&!x.running&&!x.match){
     tip=x.id===0?'For robot control, tap the PCB mode button once for Driver Skills, then arm board controls.':
-     'Arm board controls below to enable and disable one robot in Driver Skills.';
+     'Arm board controls below to test Driver Skills on a bare Brain.';
     if(preview)tip+=' The laptop clock disconnects Bluetooth and only runs a timer.';
    }
    if($('formatTitle').textContent!==title)$('formatTitle').textContent=title;
@@ -1097,7 +1099,7 @@ function paintRoom(){
   }
   if(armed&&s.driverTest){
    $('source').textContent='Physical board · Driver Skills';
-   $('stationNote').textContent='Enable starts a fresh minute. Disable sends Stop to the board. Verify on the Brain. Losing Bluetooth does not stop the robot.';
+   $('stationNote').textContent='Each start requests a fresh minute. Check the Brain after Stop. Losing Bluetooth does not stop the robot.';
   }
   for(const b of document.querySelectorAll('[data-port]')){
    const off=blocked.has(+b.dataset.port);
