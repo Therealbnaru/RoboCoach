@@ -442,7 +442,7 @@ function renderLibrary() {
       heading.append(folder);
       const folderActions = document.createElement('div');
       folderActions.className = 'library-row-actions';
-      const folderVideos = savedMatches.filter(match => match.folder === name && match.kind !== 'live-frame');
+      const folderVideos = savedMatches.filter(match => match.folder === name && !['live-frame','replay'].includes(match.kind));
       if (folderVideos.length) {
         folderActions.append(libraryExportButton('↓', 'Download videos in ' + folderLabel(name),
           () => exportMatches(folderVideos, false, folderLabel(name), true)));
@@ -469,12 +469,19 @@ function renderLibrary() {
       row.innerHTML = '<span class="video-icon" aria-hidden="true">▷</span><span></span>';
       row.lastElementChild.textContent = match.name;
       row.title = match.name;
-      if (match.kind !== 'live-frame') row.dataset.matchId = match.id;
+      const replay = match.kind === 'replay';
+      const selectable = !replay && match.kind !== 'live-frame';
+      if (replay) {
+        row.firstElementChild.textContent = '↗';
+        row.title = match.name + ' · YouTube replay · Internet required';
+        row.setAttribute('aria-label', row.title);
+      }
+      if (selectable) row.dataset.matchId = match.id;
       if (match.id === currentMatch?.id) row.setAttribute('aria-current', 'true');
       bindExplorerRow(row, () => openSavedMatch(match), match.name, async name => {
         await write([['matches', {...match, name}]]);
         if (currentMatch?.id === match.id) currentMatch.name = name;
-      }, match.kind === 'live-frame' ? undefined : event => selectMatch(event, match.id));
+      }, selectable ? event => selectMatch(event, match.id) : undefined);
       row.draggable = true;
       row.addEventListener('dragstart', event => {
         draggedMatch = match;
@@ -498,9 +505,9 @@ function renderLibrary() {
       trash.onclick = () => deleteVideo(match);
       const videoActions = document.createElement('div');
       videoActions.className = 'library-row-actions';
-      videoActions.append(libraryExportButton('↓', 'Download ' + match.name,
+      if (!replay) videoActions.append(libraryExportButton('↓', 'Download ' + match.name,
         () => exportMatches([match], false, match.name)));
-      if (match.kind !== 'live-frame') {
+      if (selectable) {
         videoActions.append(libraryExportButton('↗', 'Export match review for ' + match.name,
           () => exportMatches([match], true, match.name)));
       }
@@ -704,6 +711,7 @@ function deleteVideo(match) {
         ['videos', undefined, match.id],
         ['annotations', undefined, match.id]
       ]);
+      if (currentMatch?.id === match.id && match.kind === 'replay') stopYouTube();
       if (currentMatch?.id === match.id) {
         video.pause();
         currentMatch = undefined;
@@ -786,6 +794,10 @@ function bindFolderDrop(heading, name) {
 }
 function openSavedMatch(match) {
   const id = match.id;
+  if (match.kind === 'replay') {
+    selectedFolder = match.folder;
+    return window.openMatchReplay(match.videoId,match.gameId,match.name,match.start,match.end);
+  }
   return changeMatch(async () => {
     const blob = await read('videos', 'get', id);
     await pendingSave;
@@ -2037,6 +2049,24 @@ window.openMatchReplay=async function(id,match,title,start,end){
  byId('reviewView').click();stopYouTube();stopLiveTab();video.pause();closeNote();setPen(false);
  const load=++youtubeLoad;
  const key='yt:'+match+':'+id+':'+start;
+ const saveReplay=document.createElement('button');
+ saveReplay.type='button';
+ saveReplay.id='saveReplay';
+ saveReplay.title='Save a YouTube replay and its timing on this device. Internet required for playback.';
+ const saved=savedMatches.find(item=>item.id===key);
+ saveReplay.disabled=!!saved && saved.end===end;
+ saveReplay.textContent=saveReplay.disabled?'Saved in Match Library':saved?'Update saved clip':'Save to Match Library';
+ byId('closeYouTube').before(saveReplay);
+ saveReplay.onclick=async()=>{
+  saveReplay.disabled=true;
+  try{
+   const existing=await read('matches','get',key);
+   await write([['matches',{folder:'Unfiled',name:title,...existing,id:key,kind:'replay',videoId:id,gameId:match,start,end}]]);
+   await refreshLibrary();
+   saveReplay.textContent='Saved in Match Library';
+   libraryStatus.textContent='Replay saved in '+folderLabel(existing?.folder||'Unfiled')+'. Internet required to play.';
+  }catch(error){saveReplay.disabled=false;storageError(error)}
+ };
  const prior={currentMatch,drawings:[...drawings],notes:[...notes],empty:empty.hidden};
  const restore=data=>{
   currentMatch=data.currentMatch;drawings.clear();notes.clear();
@@ -2055,6 +2085,7 @@ window.openMatchReplay=async function(id,match,title,start,end){
   pause(){locked=true;youtubePlayer?.pauseVideo();sync()},
   play(){if(cursor>=this.duration)this.currentTime=0;locked=false;youtubePlayer?.playVideo()},
   dispose(){
+   saveReplay.remove();
    clearInterval(timer);closeNote();setPen(false);active=undefined;clipClock=null;
    videoReview.classList.remove('clip-review');empty.hidden=prior.empty;
    seek.max=video.duration||1;controls(!video.readyState);restore(prior)
@@ -2063,6 +2094,7 @@ window.openMatchReplay=async function(id,match,title,start,end){
  videoReview.classList.add('clip-review');controls(true);empty.hidden=true;youtubeVideo.hidden=false;
  byId('closeYouTube').hidden=false;reviewStatus.textContent='Loading '+title+'…';
  restore({currentMatch:{id:key,name:title}});
+ renderLibrary();
  youtubeVideo.src='https://www.youtube.com/embed/'+id+'?enablejsapi=1&playsinline=1&origin='+encodeURIComponent(location.origin)+'&start='+start+(end==null?'':'&end='+end);
  try{
   await pendingSave;
@@ -2896,3 +2928,4 @@ function drawField(canvas, strokes, overlay = false) {
   }
   ctx.restore();
 }
+
