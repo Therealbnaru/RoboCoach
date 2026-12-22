@@ -2,6 +2,10 @@
 
 ## Run a scrimmage
 
+**Field scoring** · Select Match play or Skills above the field. For Skills, enter a team, choose Driving or Autonomous coding, and tap the zone labels to match the field. Use the toggle buttons separately. Save attempt updates the Skills leaderboard.
+
+**Connected formats** · Field Control keeps all three formats visible. Read-only selections preview the layout. Hold the board mode button for about a second while stopped to switch between Skills and Match play. In empty-port bench mode, the two Skills buttons send mode requests.
+
 **ESP32 Driver test** · On the tested 1.3.7 unit, choose Driver Skills while stopped. Connect in Field Control and select **Test Driver controls**. Use one bare Brain with the read-only monitor, no motors or actuators and three empty ports. Start Driver runs a three-second countdown. Stop Driver requests a timer stop. Verify the Brain shows disabled before a restart. Each new start requests a fresh 60-second run. Bluetooth cannot confirm robot state. Both Auto modes produced Driver in bench tests. Match timers are view-only.
 
 Open **Scrim Maker → Field console** for a quick four-team match, or generate matches and choose **Run schedule**. [Open the console directly](https://therealbnaru.github.io/RoboCoach/field.html).

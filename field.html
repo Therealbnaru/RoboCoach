@@ -139,9 +139,31 @@ body.focusScore .pitch .step button{width:46px;height:46px}
 #driverTest{background:#bafa83;color:#101a22;margin:4px}
 #boardNote:not([hidden]){padding:10px 14px;margin:8px 0;border-left:3px solid #ffcf89;background:#28232a;color:#ffe1af;border-radius:6px;line-height:1.45}
 #timerKeys [hidden]{display:none}
+#timerKeys [data-op=AUTO],#timerKeys [data-op=DRIVER],#timerAccess.compact button:not([data-op=STOP]){display:none}
 
 #formats[hidden],#soloTeam[hidden]{display:none}
 #formats button[aria-pressed=true]{background:#bafa83;color:#111922}
+#scoreMode{display:flex;gap:4px;margin:10px 0}
+#scoreMode button[aria-pressed=true]{color:#101a22;background:#bafa83}
+.skillTop{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px;background:#162333;border-radius:12px}
+.skillTop #center{flex:1;min-width:140px;text-align:center}
+.skillTop #clock,#skillPoints{font-size:clamp(32px,5vw,64px);font-weight:800;display:block;line-height:1.1}
+#skillPoints{color:#bafa83}
+.skillTop input,.skillTop select{max-width:100%}
+@media(min-width:900px){
+ .skillTop>div:first-child{display:flex;gap:10px}
+ .skillTop{padding:8px 14px}
+ .skillTop #clock,#skillPoints{font-size:42px}
+ .skillTop #center progress{display:none}
+ .skillTop~.scoredesk .pitch .step button{height:34px}
+ .skillTop~.scoredesk .quad{gap:4px;padding:8px}
+}
+@media(max-width:720px){#formatHelp strong{font-size:15px;display:block}}
+.quad .zoneColor{position:relative;padding:4px 8px;font-size:12px;min-height:28px}
+.zoneColor[data-color=Red]{color:#ff91a2}
+.zoneColor[data-color=Blue]{color:#8dccff}
+#formatHelp:not([hidden]){margin-top:10px;padding:12px 16px;background:#162333;border:1px solid #34465c;border-radius:10px;line-height:1.5;color:#d6e7ff}
+#formatHelp strong{color:#bafa83;margin-right:10px}
 #sequence{color:#c6d5e9;margin:8px auto;font-weight:600}
 #soloTeam{grid-column:1/-1}#soloTeam input{max-width:200px;margin-left:10px}
 .console.solo{grid-template-columns:1fr 2fr}
@@ -206,6 +228,7 @@ body:not(.aud){font-family:"Segoe UI Variable","Segoe UI",system-ui,sans-serif;b
 <p>In Chrome, connect the powered spare Brain with a USB data cable. Open the <a href="https://vrcfieldapp.vex.com/" target="_blank" rel="noopener">V5 Field Application Loader</a>, choose an empty slot and download Match. On Windows select VEX Robotics Communications Port. Install Skills in another slot. Follow the VEX instructions for controller cabling. Verify station assignments and readiness on the Brain before each phase.</p>
 <p>Move the audience window to a second display and double-click it for fullscreen. Space starts a ready clock. Escape stops the clock. Keep this tab active. Use one operator per event. Save an offline copy before leaving Wi-Fi.</p>
 <p>Internal practice only · <a href="https://manuals.vex.com/pdf/vex-v5-override-game-manual-v2.2.pdf" target="_blank" rel="noopener">Override 2.2 reference</a> · Referee decides placement, bonus, AWP and penalties. Local playoff and Skills formats.</p></details>
+<script src="./override-scoring.js"></script>
 <script src="./scrim.js?v=3"></script>
 <script>
 'use strict';
@@ -288,7 +311,9 @@ function paintCommands(s,x){
  if(x)$('boardNote').textContent=x.mode==='AUTO'?'Auto timer only. The test Brain entered Driver during both Auto modes. Keep motors disconnected.':
  x.match?'Match Driver · Monitor only. Use the board buttons. Robot state unknown.':
  'Driver Skills · 60 seconds. Verify enable and disable on the Brain. Bluetooth Stop is not an emergency stop.';
- $('timerAccess').hidden=!s?.control||!x||x.match;
+ const compact=tab!=='Field Control';
+ $('timerAccess').classList.toggle('compact',compact);
+ $('timerAccess').hidden=!s?.control||!x||x.match||(compact&&!(s.armed&&(x.running||s.request)));
  if(!s?.control||!x||x.match)return;
  $('driverTest').hidden=s.armed||x.id!==1;
  $('driverTest').disabled=x.running||!!s.request;
@@ -502,7 +527,7 @@ function start(){
  span=left=practice&&rehearsal!=='match'?60:skill?e.skills:phase==='Autonomous'?e.auton:e.driver;
  deadline=performance.now()+span*1000;$('view').value='Live clock';cue(880);tick()
 }
- if((tab==='Field Control'||tab==='Skills'))beginCount(launch);else launch()
+ if((tab==='Field Control'||tab==='Skills'||skill))beginCount(launch);else launch()
 }
 function stop(){if(countIn)return cancelCount();if(live()){left=Math.max(0,Math.ceil((deadline-performance.now())/1000));deadline=0;phase='Clock stopped';cue(220);tick()}}
 const fmt=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
@@ -559,7 +584,7 @@ function project(){
  case 'Alliance selection':body=pairs();break;
  case 'Awards':body='<h1>'+esc(e.awards).replaceAll('\n','<br>')+'</h1>';break;
  case 'Autonomous results':body='<h1>Autonomous · '+m.auto+'</h1>'+['Red','Blue'].filter((x,i)=>m.awp[i]).join(' + ')+(m.awp.some(Boolean)?' AWP':'');break;
- default:body=remote.active&&tab==='Field Control'?'<h1>Skills timer</h1><strong>'+display.time+'</strong>'+display.label:skill?'<h1>'+esc(skill.team)+' · '+skill.type+'</h1><strong>'+display.time+'</strong>'+display.label:!data?'Awaiting referee confirmation':'<div class="stage">'+side(0)+'<div><h2>'+(show?'Final':s==='Introductions'?'On field':display.label)+'</h2>'+(s==='Live clock'?'<strong>'+display.time+'</strong>'+(display.bar===null?'':'<progress max="1" value="'+display.bar+'"></progress>'):'')+'</div>'+side(1)+'</div>'
+ default:body=remote.active&&tab==='Field Control'?'<h1>Board timer</h1><strong>'+display.time+'</strong>'+display.label:skill?'<h1>'+esc(skill.team)+' · '+skill.type+'</h1><strong>'+display.time+'</strong>'+display.label:!data?'Awaiting referee confirmation':'<div class="stage">'+side(0)+'<div><h2>'+(show?'Final':s==='Introductions'?'On field':display.label)+'</h2>'+(s==='Live clock'?'<strong>'+display.time+'</strong>'+(display.bar===null?'':'<progress max="1" value="'+display.bar+'"></progress>'):'')+'</div>'+side(1)+'</div>'
  }
  const html='<header><small>'+esc(e.name)+'</small>'+ (practice?'SIMULATION · ':'')+(skill?'Skills':fieldName(m))+'</header>'+body;
  if(html!==prev){win.document.body.innerHTML=html;prev=html}
@@ -595,6 +620,98 @@ function board(m){
  return '<div class="scoredesk"><div class="pitch" id="pitch">'+zones+'<div class="hub" aria-hidden="true"></div></div><div class="rail"><div class="row maptools">'+btn('rotateMap','↻ Rotate field')+btn('undoScore','↶ Undo')+'</div><div class="zone"><h3>Midfield</h3>'+steps([4,0,1],'Midfield')+steps([2,3],'Midfield')+'</div><div class="refbox"><h3>Autonomous bonus</h3>'+select('auto','Autonomous bonus',['None','Red','Tie','Blue'])+'<div class="row">'+['Red','Blue'].map((c,i)=>'<label><input type="checkbox" id="awp'+i+'" '+(m.awp[i]?'checked':'')+'>'+c+' AWP</label>').join('')+'</div><p id="scoreHint"></p>'+btn('calc','Use calculated totals')+btn('final',practice?'Finish simulation':m.final?'Confirm correction':'Confirm result','primary')+'</div></div></div>'
 }
 function field(){
+ if(skill)skillsField();else matchField();
+ const modes=document.createElement('div');modes.id='scoreMode';
+ for(const label of ['Match play','Skills']){
+  const b=document.createElement('button');b.textContent=label;
+  b.setAttribute('aria-pressed',String((label==='Skills')===!!skill));
+  b.dataset.lock='';
+  b.onclick=()=>{
+   if(live()||practice||countIn||phase==='Scoring break'||(label==='Skills')===!!skill)return;
+   document.body.classList.remove('focusScore');
+   skill=skill?null:{team:e.skillTeam||names()[0]||'',type:e.skillType||types[0]};
+   clockReset();render()
+  };
+  modes.append(b)
+ }
+ $('panel').prepend(modes)
+}
+function skillsField(){
+ const drafts=e.skillDrafts??={};
+ const key=skill.team+'|'+skill.type;
+ const d=drafts[key]??={counts:Array(17).fill(0),toggles:Array(4).fill('Neutral'),colors:['Red','Blue','Blue','Red'],awp:[]};
+ const used=e.attempts.filter(a=>a.team===skill.team&&a.type===skill.type).length;
+ $('panel').innerHTML='<div class="skillTop"><div>'+input('skillTeam','Team number',skill.team)+
+ '<datalist id="skillTeams">'+options(names(),'')+'</datalist>'+pick('skillType','Skills run',types,skill.type)+'</div>'+
+ timer()+'<div>Skills score<output id="skillPoints"></output></div></div>'+controls()+board(d);
+ $('skillTeam').setAttribute('list','skillTeams');
+ $('skillTeam').maxLength=16;
+ $('skillTeam').dataset.lock=$('skillType').dataset.lock='';
+ const change=()=>{
+  const team=$('skillTeam').value.toUpperCase().trim();
+  if(team&&!/^[A-Z0-9-]{1,16}$/.test(team)){$('skillTeam').value=skill.team;return alert('Check the team number.')}
+  const type=$('skillType').value;
+  const dest=team+'|'+type;
+  if(!skill.team&&team&&type===skill.type&&!drafts[dest]){drafts[dest]=d;delete drafts[key]}
+  e.skillTeam=team;e.skillType=type;skill={team,type};save();clockReset();render()
+ };
+ $('skillTeam').onchange=$('skillType').onchange=change;
+ const rail=$('panel').querySelector('.rail');
+ $('n3').closest('.step').remove();
+ $('n2').closest('.step').querySelector('span').textContent='Robot';
+ rail.querySelector('.refbox').innerHTML='<h3>Skills attempt</h3><p id="attemptInfo"></p>'+
+ btn('saveRun','Save attempt','primary')+btn('clearRun','Clear counts')+
+ '<p>Tap each quadrant color to match the field. Count eligible placed pins only. Yellow needs a matching toggle or a robot in midfield.</p>';
+ $('attemptInfo').textContent=skill.team?skill.team+' · '+used+' of '+e.limit+' saved':'Enter a team number to save.';
+ $('saveRun').dataset.lock='';
+ wire();
+ const undo=[];
+ function keep(){undo.push(structuredClone(d))}
+ for(const q of $('pitch').querySelectorAll('.quad')){
+  const i=+q.dataset.zone;
+  const b=document.createElement('button');b.className='zoneColor';
+  b.onclick=()=>{keep();d.colors[i]=d.colors[i]==='Red'?'Blue':'Red';sync()};
+  q.prepend(b)
+ }
+ function sync(){
+  const c=d.counts;
+  const zones=d.colors.map((color,i)=>({quadrant:color.toLowerCase(),toggle:d.toggles[i].toLowerCase(),counts:[c[9+i*2],c[10+i*2],c[5+i]]}));
+  zones.push({counts:[c[0],c[1],c[4],c[2]]});
+  const score=OverrideScoring.calculate(zones,{mode:'skills'}).skills;
+  $('skillPoints').textContent=score;
+  for(const q of $('pitch').querySelectorAll('.quad')){
+   const i=+q.dataset.zone,pos=([0,2,1,3].indexOf(i)+(e.rotation||0))%4;
+   q.dataset.pos=pos;q.style.order=[0,1,3,2][pos];q.dataset.owner=d.toggles[i];
+   const b=q.querySelector('.zoneColor');b.textContent=d.colors[i]+' zone';b.dataset.color=d.colors[i];
+  }
+  for(const b of $('pitch').querySelectorAll('[data-set]'))b.setAttribute('aria-pressed',String(d.toggles[b.dataset.set]===b.dataset.choice));
+  for(const b of $('panel').querySelectorAll('[data-count]')){
+   const i=+b.dataset.count;
+   $('n'+i).textContent=c[i];
+   b.disabled=+b.dataset.step<0?!c[i]:c[i]>=(i===2?1:126);
+   if(i===2)b.setAttribute('aria-label',(+b.dataset.step>0?'Add':'Remove')+' midfield robot')
+  }
+  $('undoScore').disabled=!undo.length;save()
+ }
+ for(const b of $('panel').querySelectorAll('[data-count],[data-set]'))b.onclick=()=>{
+  keep();const {set,choice,count,step}=b.dataset;
+  if(set!==undefined)d.toggles[set]=choice;else d.counts[count]+=Number(step);
+  sync()
+ };
+ bind('undoScore',()=>{if(undo.length){Object.assign(d,undo.pop());sync()}});
+ bind('rotateMap',()=>{e.rotation=((e.rotation||0)+1)%4;sync()});
+ bind('clearRun',()=>{keep();d.counts.fill(0);d.toggles.fill('Neutral');sync()});
+ bind('saveRun',()=>{
+  if(!skill.team)return $('skillTeam').focus();
+  if(used>=e.limit)return alert('Attempt limit reached.');
+  const score=+$('skillPoints').textContent;
+  if(!confirm('Save '+score+' points for '+skill.team+' · '+skill.type+'?'))return;
+  e.attempts.push({...skill,score});
+  d.counts.fill(0);d.toggles.fill('Neutral');save();clockReset();render()
+ });
+ sync()
+}
+function matchField(){
  const m=match();
  while(m.counts.length<17)m.counts.push(0);
  const side=i=>'<article class="'+(i?'blue':'red')+'"><b>'+['Red','Blue'][i]+' alliance</b><div class="stations">'+[2*i,2*i+1].map(j=>'<input data-lock id="team'+j+'" aria-label="Station '+(j+1)+'" placeholder="Team '+(j+1)+'" maxlength="16" value="'+esc(m.teams[j])+'" '+(m.final||m.playoff?'readonly':'')+'>').join('')+'</div>'+input('score'+i,(i?'Blue':'Red')+' total',m.score[i],'number')+'</article>';
@@ -742,9 +859,10 @@ function setup(){
  bind('offline',async()=>{
  try{
  const src=await fetch('./field.html').then(r=>r.text()),lib=await fetch('./scrim.js?v=3').then(r=>r.text());
- if(!src.includes('const embedded=null;')||!lib.includes('RoboCoachScrim'))throw Error();
+ const scoring=await fetch('./override-scoring.js').then(r=>r.text());
+ if(!src.includes('const embedded=null;')||!lib.includes('RoboCoachScrim')||!scoring.includes('OverrideScoring'))throw Error();
  const payload=JSON.stringify({...db,id:Date.now()}).replaceAll('<','\\u003c');
- download('RoboCoach-field.html',src.replace('<script src="./scrim.js?v=3"><'+'/script>',()=>'<script>'+lib+'<'+'/script>').replace('const embedded=null;',()=>'const embedded='+payload+';'))
+ download('RoboCoach-field.html',src.replace('<script src="./override-scoring.js"><'+'/script>',()=>'<script>'+scoring+'<'+'/script>').replace('<script src="./scrim.js?v=3"><'+'/script>',()=>'<script>'+lib+'<'+'/script>').replace('const embedded=null;',()=>'const embedded='+payload+';'))
  }catch{alert('Open the online console to download an offline copy.')}
  });
  $('offline').hidden=!!embedded
@@ -757,7 +875,7 @@ function queue(){
 }
 const types=['Driving','Autonomous coding'];
 function skillsBoard(){
- const rows=names().map(t=>{
+ const rows=[...new Set([...names(),...e.attempts.map(a=>a.team)])].map(t=>{
  const sets=types.map(type=>e.attempts.filter(a=>a.team===t&&a.type===type).map(a=>a.score));
  const best=sets.map(a=>Math.max(0,...a));
  return [esc(t),...best,best[0]+best[1],...sets.map(a=>a.join(', ')||'—')]
@@ -765,10 +883,11 @@ function skillsBoard(){
  return table('Team|Drive|Coding|Total|Drive runs|Coding runs',rows)
 }
 function skills(){
- if(!names().length){$('panel').innerHTML='<section class="guide"><h2>Skills attempts</h2><p>Add teams to track driver and autonomous scores, or use the standalone Skills timer.</p><button data-page="Setup">Add teams</button> <button data-page="Field Control">Field Control</button></section>';return}
- skill??={team:names()[0],type:types[0]};clockReset();
+ const teams=[...new Set([...names(),...e.attempts.map(a=>a.team)])];
+ if(!teams.length){$('panel').innerHTML='<section class="guide"><h2>Skills attempts</h2><p>Choose Skills on the Field tab to score a run, or add teams in Setup.</p><button data-page="Setup">Add teams</button> <button data-page="Field">Field</button></section>';return}
+ skill??={team:teams[0],type:types[0]};clockReset();
  const remaining=e.limit-e.attempts.filter(a=>a.type===skill.type&&a.team===skill.team).length;
- $('panel').innerHTML='<section><div class="row">'+pick('who','Team',names(),skill.team)+pick('kind','Challenge',types,skill.type)+remaining+' attempts left</div><div style="text-align:center">'+timer()+'</div>'+controls()+'<div class="row">'+input('points','Referee total',0,'number')+btn('record','Save attempt','primary')+'</div></section><section><h2>Skills · local best of each</h2>'+skillsBoard()+'</section>';
+ $('panel').innerHTML='<section><div class="row">'+pick('who','Team',teams,skill.team)+pick('kind','Challenge',types,skill.type)+remaining+' attempts left</div><div style="text-align:center">'+timer()+'</div>'+controls()+'<div class="row">'+input('points','Referee total',0,'number')+btn('record','Save attempt','primary')+'</div></section><section><h2>Skills · local best of each</h2>'+skillsBoard()+'</section>';
  wire();for(const id of ['who','kind','record'])$(id).dataset.lock='';
  $('who').onchange=$('kind').onchange=()=>{skill={team:$('who').value,type:$('kind').value};render()};
  bind('record',()=>{if(remaining<=0)return alert('Attempt limit reached.');if($('points').checkValidity()&&confirm('Confirm '+$('points').value+' points for '+skill.team+'?')){e.attempts.push({...skill,score:+$('points').value});save();render()}})
@@ -846,6 +965,7 @@ function controlRoom(){
  const bank=(name,offset)=>'<article class="'+name.toLowerCase()+'"><h3>'+name+' alliance</h3>'+[0,1].map(i=>'<div class="port"><small>'+name+' '+(i+1)+'</small><b>'+ (esc(m.teams[offset+i])||'Open station')+'</b><button data-port="'+(offset+i)+'"></button></div>').join('')+'</article>';
  $('panel').innerHTML='<div class="matchbar"><h2>'+fieldName(m)+'</h2><span id="source"></span></div><div id="formats" class="row">'+formats.map(k=>'<button data-lock data-format="'+k+'">'+k+'</button>').join('')+'</div><div class="console">'+bank('Red',0)+'<section class="consoleClock">'+timer()+'<div class="lights" aria-hidden="true"><i></i><i></i><i></i></div><div id="sequence"></div>'+controls()+'<div id="dock"></div><label id="bleSound"><input type="checkbox" '+(e.sound?'checked':'')+'> Sound cues</label></section>'+bank('Blue',2)+'</div><div class="safety"><div><b id="stationTitle"></b><div id="stationNote"></div></div><button id="allOff">Disable all</button></div>';
  const team=document.createElement('div');team.id='soloTeam';
+ $('formats').insertAdjacentHTML('afterend','<div id="formatHelp" role="status" hidden><strong></strong><span></span></div>');
  team.innerHTML='<label>Skills team<input data-lock id="solo" maxlength="16" placeholder="Team number"></label>';
  $('panel').querySelector('.console').prepend(team);
  $('solo').value=names()[0]||'';
@@ -853,7 +973,20 @@ function controlRoom(){
  $('dock').append($('timerAccess'));wire();
  $('bleSound').firstChild.onchange=ev=>{e.sound=$('sound').checked=ev.target.checked;save()};
  const choose=k=>{
-  if(remote.active||live()||countIn)return;
+  if(live()||countIn)return;
+  if(remote.active){
+   if(!remote.sample||remote.sample.running||remote.session.request)return;
+   const s=remote.session;
+   if(s.armed&&!s.driverTest&&k!=='Match play'){
+    $('timerKeys').querySelector(k==='Auto Skills'?'[data-op=AUTO]':'[data-op=DRIVER]').click();
+    return
+   }
+   if(s.armed&&k!==boardFormat(remote.sample)){
+    s.armed=false;s.driverTest=false;s.feedback='';
+   }
+   s.preview=k===boardFormat(remote.sample)?null:k;
+   tick();return
+  }
   if(phase==='Scoring break'&&!confirm('Discard this scoring break and reset the match?'))return;
   format=k;blocked.clear();
   skill=k===formats[0]?null:{team:$('solo').value.trim().toUpperCase()||'Skills',type:k};clockReset();tick()
@@ -879,13 +1012,36 @@ function controlRoom(){
   }
   blocked=new Set([0,1,2,3]);cancelCount();stop();tick()};
 }
+function boardFormat(x){return x.match?'Match play':x.title}
 function paintRoom(){
  const hw=remote.active;
  if($('dock')){
   $('source').textContent=hw?'Field controller · Timer only':'Standalone · Station simulation';
-  const solo=hw?!remote.sample?.match:!!skill;
-  $('formats').hidden=hw;
-  for(const b of document.querySelectorAll('[data-format]'))b.setAttribute('aria-pressed',String(format===b.dataset.format));
+  const x=remote.sample,s=remote.session;
+  const actual=x?boardFormat(x):null;
+  if(s&&(x?.running||s.preview===actual))s.preview=null;
+  const preview=hw&&s?.preview;
+  const selected=hw?preview||actual:format;
+  const solo=hw?selected!=='Match play':!!skill;
+  for(const b of document.querySelectorAll('[data-format]')){
+   b.setAttribute('aria-pressed',String(selected===b.dataset.format));
+   if(hw)b.disabled=!x||x.running||!!s.request||!!countIn;
+  }
+  const help=$('formatHelp');
+  help.hidden=!x;
+  if(x){
+   const title=preview?selected+' preview':x.title+' · Board mode';
+   const tip=s.armed&&!s.driverTest?'Bench controls · Choosing Auto Skills or Driver Skills changes the board timer. Match play opens a preview.':preview?
+    'Board still on '+x.title+'. '+(x.match||!solo?'Hold the PCB mode button for about 1 second, then release.':'Tap the PCB mode button once.')+' The view follows the board when it switches.':
+    x.match?'0:15 Auto → scoring break → 1:45 Driver. Use the PCB buttons. Match timers are read-only.':
+    'Select Match play for the four-station view. Change modes on the PCB while stopped.';
+   if(help.firstChild.textContent!==title)help.firstChild.textContent=title;
+   if(help.lastChild.textContent!==tip)help.lastChild.textContent=tip;
+   if(preview){
+    $('timerAccess').hidden=true;
+    $('source').textContent='Preview · Board unchanged';
+   }
+  }
   $('soloTeam').hidden=!solo;
   $('solo').disabled=hw||live()||!!countIn;
   const grid=$('panel').querySelector('.console');grid.classList.toggle('solo',solo);
@@ -900,7 +1056,7 @@ function paintRoom(){
    'Auto '+fmt(e.auton)+'  →  Score  →  Driver '+fmt(e.driver)+'  →  Score';
   $('bleSound').hidden=!hw;
   $('stationTitle').textContent=hw?'Robot state unknown':'Simulation only';
-  $('stationNote').textContent=hw?'Physical disable is unavailable. Stopping the timer does not verify robot disable.':'Station controls affect this simulation only. Re-enable stations while stopped.';
+  $('stationNote').textContent=hw?'Individual station control is unavailable. Check each Brain for enable or disable status.':'Station controls affect this simulation only. Re-enable stations while stopped.';
   const armed=hw&&remote.session?.armed&&remote.sample;
   const canUnlock=armed&&startLocked&&!remote.sample.running&&!remote.session.request;
   $('allOff').hidden=hw&&!armed;
@@ -917,6 +1073,7 @@ function paintRoom(){
    b.classList.toggle('off',!hw&&off)
   }
   if(hw)$('sequence').textContent=remote.sample?remote.sample.title+' · '+['1:00','1:00','0:15','1:45'][remote.sample.id]+' board timer':'Waiting for controller';
+  if(preview)$('sequence').textContent=solo?'Skills preview · 1:00':'Match preview · 0:15 Auto → Score → 1:45 Driver';
   if(!hw){
    if(skill)$('go').textContent='Start '+format;
    if(!countIn&&phase==='Scoring break')$('phase').textContent='Auto scoring · Clock paused';
@@ -935,6 +1092,7 @@ function paintRoom(){
 }
 const pages={Field:field,'Field Control':controlRoom,Schedule:queue,Standings:reports,Skills:skills,Playoffs:playoff,Setup:setup};
 function render(){
+ if(remote.session)remote.session.preview=null;
  $('tabs').before($('timerAccess'));format='Match play';blocked.clear();
  if(tab!=='Field')document.body.classList.remove('focusScore');
  $('title').textContent=e.name;
