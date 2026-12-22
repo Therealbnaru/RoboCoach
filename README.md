@@ -2,7 +2,7 @@
 
 A browser-based workspace for VEX V5 Robotics Competition teams playing **Override 2026–27**. Review match footage, compare teams, plan autonomous routes and run a practice tournament from the same laptop.
 
-**[Open RoboCoach](https://therealbnaru.github.io/RoboCoach/)** · [Launch the field console](https://therealbnaru.github.io/RoboCoach/field.html) · [User guide](./GUIDE.md)
+**[Open RoboCoach](https://therealbnaru.github.io/RoboCoach/)** · [Launch the field console](https://therealbnaru.github.io/RoboCoach/field.html?v=18) · [User guide](./GUIDE.md)
 
 ## Match videos
 

@@ -364,10 +364,10 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 <script src="./teams.js?v=1"></script><script src="./competition.js?v=2"></script><script src="./replay-index.js?v=3"></script><script src="./replay-timing.js?v=1"></script><script src="./replays.js?v=5"></script><script src="./insights.js?v=6"></script>
 <script src="./scrim.js?v=3"></script>
 <script>
-document.getElementById('fieldOpen').onclick=()=>location.assign('./field.html?v=17');
+document.getElementById('fieldOpen').onclick=()=>location.assign('./field.html?v=18');
 document.getElementById('fieldRun').onclick=()=>{
  const rows=Array.from(document.getElementById('scrimMatches').rows,row=>Array.from(row.cells).slice(1,5).map(c=>c.textContent));
- if(rows.length){sessionStorage.setItem('rc.transfer',JSON.stringify(rows));location.assign('./field.html?v=17#schedule')}
+ if(rows.length){sessionStorage.setItem('rc.transfer',JSON.stringify(rows));location.assign('./field.html?v=18#schedule')}
 };
 </script>
 <script src="./workspace.js?v=1"></script>
