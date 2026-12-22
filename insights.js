@@ -344,7 +344,7 @@ function suggest(input,kind,multiple=false){
  if(!q)return;
  const id=epoch;owner=input;results.hidden=false;position();input.setAttribute('aria-expanded','true');results.textContent='Searching…';
  try{
- const source=event?await api.calendar():[...(await api.skills()).values()];
+ const source=event?(input.form===comp?await filteredCalendar():await api.calendar()):[...(await api.skills()).values()];
  if(id!==epoch||value!==input.value)return;
  const options=[];
  for(const t of source){
@@ -452,13 +452,35 @@ function bookmark(parent,code){
   paint();if(mode==='Saved'&&!directory.hidden)browse();
  };
 }
+const attendance=new Map();
+async function sharedEvents(){
+ const nums=[...new Set(comp.elements.teams.value.toUpperCase().split(/[\s,;]+/).filter(Boolean))];
+ if(!nums.length)return null;
+ if(nums.length>20)throw Error('Enter up to 20 teams.');
+ const sets=[];
+ for(const n of nums){
+  if(!/^[A-Z0-9]{1,10}$/.test(n))throw Error('Use team numbers separated by commas.');
+  if(!attendance.has(n))attendance.set(n,(async()=>{
+   const team=(await api.get('teams?number='+encodeURIComponent(n))).data.find(t=>t.number.toUpperCase()===n);
+   if(!team)throw Error('Team '+n+' not found. Check the number.');
+   const events=await api.pages('teams/'+team.id+'/events?season=204');
+   return new Set(events.map(e=>e.sku));
+  })().catch(err=>{attendance.delete(n);throw err}));
+  sets.push(await attendance.get(n));
+ }
+ return new Set([...sets[0]].filter(sku=>sets.every(set=>set.has(sku))));
+}
+async function filteredCalendar(){
+ const [all,shared]=await Promise.all([api.calendar(),sharedEvents()]);
+ return shared?all.filter(e=>shared.has(e.sku)):all;
+}
 async function browse(){
  const id=++calendarId;
  const q=simplify(comp.elements.event.value);
  for(const b of modes.children)b.setAttribute('aria-pressed',String(b.textContent===mode));
  listing.textContent='Loading events…';
  try{
- const calendar=await api.calendar();if(id!==calendarId)return;
+ const calendar=await filteredCalendar();if(id!==calendarId)return;
  const today=new Date();today.setHours(0,0,0,0);
  const events=calendar.filter(e=>{
  const future=new Date(e.date+'T00:00:00')>=today;
@@ -482,7 +504,7 @@ async function browse(){
  bookmark(row,e.sku);
  }
  if(events.length>limit)add(listing,'button','Show more events').onclick=()=>{limit+=12;browse()};
- }catch{if(id===calendarId)listing.textContent='Calendar unavailable. Enter an event code above to open it directly.'}
+ }catch(err){if(id===calendarId)listing.textContent=err.message||'Calendar unavailable. Enter an event code above to open it directly.'}
 }
 function calendarView(){
  lookup++;cs.textContent='';board.replaceChildren();directory.hidden=false;limit=12;browse();
@@ -490,8 +512,14 @@ function calendarView(){
 for(const b of modes.children)b.onclick=()=>{mode=b.textContent;limit=12;browse()};
 $('compView').addEventListener('click',()=>{if(directory.hidden===false)browse()});
 $('allEvents').onclick=()=>{comp.elements.event.value='';mode='All';calendarView()};
-comp.onreset=()=>{closeMenu();comp.elements.event.value='';mode='Upcoming';calendarView()};
+comp.onreset=()=>{comp.elements.teams.value='';closeMenu();comp.elements.event.value='';mode='Upcoming';calendarView()};
 comp.elements.event.addEventListener('input',()=>{mode='All';calendarView()});
+let filterDelay;
+comp.elements.teams.addEventListener('input',()=>{
+ clearTimeout(filterDelay);lookup++;calendarId++;mode='All';
+ board.replaceChildren();directory.hidden=false;listing.textContent='Checking registrations…';
+ filterDelay=setTimeout(calendarView,400);
+});
 function teamLink(n){$('teamsView').click();openTeams([n])}
 for(const [btn,formId] of [['scoutLookup','scoutForm'],['profileLookup','profileForm']]){
  const field=$(formId).elements.team;
@@ -508,12 +536,18 @@ $('useSaved').onclick=()=>{
 comp.onsubmit=async e=>{
  e.preventDefault();closeMenu();const id=++lookup;
  let code=comp.elements.event.value.trim().toUpperCase();const numbers=comp.elements.teams.value.toUpperCase().split(/[\s,;]+/).filter(Boolean);
+ clearTimeout(filterDelay);
+ if(!code){mode='All';calendarView();return}
  directory.hidden=true;calendarId++;board.replaceChildren();cs.textContent='Loading divisions…';
  try{
  if(!/^(RE-V5RC|VE-V5)-\d{2}-\d{4,6}$/.test(code)){
-  const matches=(await api.calendar()).filter(e=>simplify(e.name).includes(simplify(code)));
+  const matches=(await filteredCalendar()).filter(e=>simplify(e.name).includes(simplify(code)));
   if(matches.length!==1)throw Error('Choose a competition from the suggestions or enter its full code.');
   code=matches[0].sku;if(id!==lookup)return;comp.elements.event.value=code;
+ }
+ if(numbers.length){
+  const shared=await sharedEvents();if(id!==lookup)return;
+  if(!shared.has(code)){directory.hidden=false;cs.textContent='This event is not listed for every selected team.';browse();return}
  }
  const ev=(await api.get('events?sku='+encodeURIComponent(code))).data.find(t=>t.sku===code);
  if(!ev)throw Error('Event not found. Check the event code.');

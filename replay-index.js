@@ -306,7 +306,14 @@ window.RCReplayIndex = {
       "id": "6S-7L5Uvl98"
     },
     "RE-V5RC-26-4817": {
-      "channel": "@stauffervideoproduction5954"
+      "channel": "@stauffervideoproduction5954",
+      "broadcasts": [
+        {
+          "id": "6DytMu9paTg",
+          "start": "2026-10-03T15:53:03+00:00",
+          "end": "2026-10-03T23:17:02+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-4870": {
       "channel": "@AlchemyGlobalSTEM"
@@ -323,14 +330,38 @@ window.RCReplayIndex = {
           "id": "_sHJnULsWzM",
           "start": "2026-10-10T11:55:07+00:00",
           "end": "2026-10-10T20:43:50+00:00"
+        },
+        {
+          "id": "PAyuzVfbZIg",
+          "start": "2026-10-09T13:31:28+00:00",
+          "end": "2026-10-09T22:41:10+00:00"
         }
       ]
     },
     "RE-V5RC-26-4242": {
-      "channel": "@castonrobotics"
+      "channel": "@castonrobotics",
+      "broadcasts": [
+        {
+          "id": "zHora0Chvx8",
+          "start": "2026-10-17T14:26:31+00:00",
+          "end": "2026-10-17T20:18:38+00:00"
+        },
+        {
+          "id": "jOSaNinpKFM",
+          "start": "2026-10-17T14:26:22+00:00",
+          "end": "2026-10-17T19:19:47+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-4307": {
-      "channel": "@SUHSDSTEAM"
+      "channel": "@SUHSDSTEAM",
+      "broadcasts": [
+        {
+          "id": "-yOh4af5Bv4",
+          "start": "2026-10-17T16:52:15+00:00",
+          "end": "2026-10-17T23:57:24+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-4537": {
       "channel": "@UglyRobotics"
@@ -356,7 +387,14 @@ window.RCReplayIndex = {
       ]
     },
     "VE-V5-26-65955": {
-      "channel": "@cteearobotics8294"
+      "channel": "@cteearobotics8294",
+      "broadcasts": [
+        {
+          "id": "1x3gES7A4Kc",
+          "start": "2026-10-17T13:50:07+00:00",
+          "end": "2026-10-17T18:51:28+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-5052": {
       "channel": "@roboticsisez"
@@ -387,7 +425,14 @@ window.RCReplayIndex = {
       "id": "qBTyF1TbGi0"
     },
     "VE-V5-26-65764": {
-      "channel": "@ArborViewTelevision"
+      "channel": "@ArborViewTelevision",
+      "broadcasts": [
+        {
+          "id": "I_HG-OHLYRU",
+          "start": "2026-10-24T14:48:15+00:00",
+          "end": "2026-10-24T23:22:22+00:00"
+        }
+      ]
     },
     "VE-V5-26-66120": {
       "id": "88mJD4lB7k0",
@@ -476,10 +521,24 @@ window.RCReplayIndex = {
       "channel": "@lmsvideowall2484"
     },
     "RE-V5RC-26-4903": {
-      "channel": "@stauffervideoproduction5954"
+      "channel": "@stauffervideoproduction5954",
+      "broadcasts": [
+        {
+          "id": "XImfACMM_Uo",
+          "start": "2026-11-07T16:47:02+00:00",
+          "end": "2026-11-08T00:28:46+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-4961": {
-      "channel": "@supernovarobotics3324"
+      "channel": "@supernovarobotics3324",
+      "broadcasts": [
+        {
+          "id": "gogNT8nHRmM",
+          "start": "2026-11-07T16:11:19+00:00",
+          "end": "2026-11-07T23:49:30+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-5118": {
       "id": "-YRrALicJ3M",
@@ -522,10 +581,24 @@ window.RCReplayIndex = {
       ]
     },
     "RE-V5RC-26-5240": {
-      "channel": "@supernovarobotics3324"
+      "channel": "@supernovarobotics3324",
+      "broadcasts": [
+        {
+          "id": "pkBhtbAQOpo",
+          "start": "2026-11-08T16:24:54+00:00",
+          "end": "2026-11-09T00:51:14+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-5024": {
-      "channel": "@WHRobotics1"
+      "channel": "@WHRobotics1",
+      "broadcasts": [
+        {
+          "id": "MdlBW1PTyCg",
+          "start": "2026-11-13T13:47:29+00:00",
+          "end": "2026-11-13T19:46:37+00:00"
+        }
+      ]
     },
     "VE-V5-26-65660": {
       "id": "Pg9DbOPRrX0",
@@ -558,7 +631,14 @@ window.RCReplayIndex = {
       ]
     },
     "RE-V5RC-26-5021": {
-      "channel": "@WHRobotics1"
+      "channel": "@WHRobotics1",
+      "broadcasts": [
+        {
+          "id": "eOdmr8HPsYc",
+          "start": "2026-11-14T13:29:42+00:00",
+          "end": "2026-11-14T20:53:19+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-5392": {
       "channel": "@CaldwellRobotics"
@@ -722,7 +802,14 @@ window.RCReplayIndex = {
       ]
     },
     "RE-V5RC-26-4738": {
-      "channel": "@PlacerRobotics"
+      "channel": "@PlacerRobotics",
+      "broadcasts": [
+        {
+          "id": "hxcXlq7eaXA",
+          "start": "2026-12-06T15:46:40+00:00",
+          "end": "2026-12-07T00:22:12+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-5057": {
       "channel": "@roboticsisez"
@@ -764,7 +851,14 @@ window.RCReplayIndex = {
       ]
     },
     "RE-V5RC-26-5056": {
-      "channel": "@ndvex"
+      "channel": "@ndvex",
+      "broadcasts": [
+        {
+          "id": "RV2-J4NPHww",
+          "start": "2026-12-12T16:29:58+00:00",
+          "end": "2026-12-12T23:20:58+00:00"
+        }
+      ]
     },
     "VE-V5-26-66249": {
       "id": "hVzGbdmrYy0",

@@ -45,6 +45,10 @@ window.RCReplays = (() => {
  let active;
  document.addEventListener('keydown',e=>{if(e.key==='Escape')active?.close()});
  document.addEventListener('click',e=>{if(active&&!active.panel.getClientRects().length)active.close()});
+ function grab(g,v){
+  active?.close();
+  window.openMatchReplay(v.id,g.id,g.name+' · '+g.event,v.at==null?0:Math.max(0,v.at-(v.end?0:5)),v.at==null?null:(v.end||v.at+135));
+ }
  function play(g,v,refresh,box){
   active?.close();
   const d=el(box,'section',null,'rc-watch');
@@ -83,18 +87,20 @@ window.RCReplays = (() => {
    if(position==null||!confirm('Use '+stamp(position)+' for '+g.name+' and estimate other matches in this division on '+g.time.slice(0,10)+'?'))return;
    try{
     localStorage.setItem(key(g),JSON.stringify({id:v.id,at:position,time:Date.parse(g.actual),match:g.id}));
-    refresh();note.textContent='Synced at '+stamp(position)+' on this device.';
+    at=position;refresh();note.textContent='Synced at '+stamp(position)+' on this device.';
    }catch{note.textContent='Could not save. Check browser storage.'}
   };
   frame.referrerPolicy='strict-origin-when-cross-origin';
   let at=v.at;const foot=el(d,'div',null,'replay-head');
   const draw=()=>{
-   const start=at==null?0:Math.max(0,at-5);
+   const start=at==null?0:Math.max(0,at-(v.end?0:5));
+   const end=v.end?at+(v.end-v.at):at+135;
    sync.disabled=true;
-   if(player&&player.loadVideoById)player.loadVideoById({videoId:v.id,startSeconds:start,endSeconds:at+135});
-   else frame.src=origin+'/embed/'+v.id+'?autoplay=1&playsinline=1&enablejsapi=1&origin='+encodeURIComponent(location.origin)+(at==null?'':'&start='+start+'&end='+(at+135));
+   if(player&&player.loadVideoById)player.loadVideoById({videoId:v.id,startSeconds:start,endSeconds:end});
+   else frame.src=origin+'/embed/'+v.id+'?autoplay=1&playsinline=1&enablejsapi=1&origin='+encodeURIComponent(location.origin)+(at==null?'':'&start='+start+'&end='+end);
    if(!player)attach();else sync.disabled=false;
    foot.replaceChildren();
+   el(foot,'button','Review match').onclick=()=>grab(g,{...v,at,end:v.end?end:null});
    if(at!=null){
     el(foot,'button','−10s').onclick=()=>{at=Math.max(0,at-10);draw()};
     el(foot,'b',stamp(at));
@@ -116,8 +122,10 @@ window.RCReplays = (() => {
   const form=el(editor,'form');const pick=el(form,'select');pick.setAttribute('aria-label','Match to link');
   const url=el(form,'input');url.type='url';url.placeholder='YouTube video or livestream URL';url.required=true;url.setAttribute('aria-label',url.placeholder);
   const at=el(form,'input');at.placeholder='Start time · 1:23:45 or 06:20';at.setAttribute('aria-label',at.placeholder);
+  const until=el(form,'input');until.placeholder='End time · optional, e.g. 1:25:55';until.setAttribute('aria-label',until.placeholder);
   const label=el(form,'label'),sync=el(label,'input');sync.type='checkbox';
   label.append(' Estimate other matches in this division on the same day');
+  sync.onchange=()=>{until.disabled=sync.checked};
   const msg=el(form,'small');msg.role='status';
   const buttons=el(form,'div',null,'replay-head');
   el(buttons,'button','Save link').type='submit';
@@ -127,7 +135,8 @@ window.RCReplays = (() => {
    const g=target(),v=source(g);sync.checked=false;sync.disabled=!g.actual||!g.code;
    url.value=v.id?'https://www.youtube.com/watch?v='+v.id:'';
    at.value=v.at==null?'':stamp(v.at);
-   msg.textContent='Use the time shown in YouTube when the match starts. Saved on this device.';
+   until.value=v.end?stamp(v.end):'';until.disabled=false;
+   msg.textContent='Enter stream times for an exact clip. Changing the start opens a separate review. Sync uses the start only. Saved on this device.';
    remove.hidden=true;
    try{
     const direct=localStorage.getItem('rc.clip.'+g.id);
@@ -155,6 +164,10 @@ window.RCReplays = (() => {
      const actions=el(row,'div',null,'replay-actions');
      if(v.id)el(actions,'button','▶ '+(v.kind==='Estimated'?'Estimated replay':v.kind),'watch-btn').onclick=()=>play(g,v,()=>render(false),box);
      else el(actions,'small','Replay unavailable');
+     if(v.id){
+      el(actions,'button','Review match').onclick=()=>grab(g,v);
+      el(actions,'button','Trim').onclick=()=>{pick.value=g.id;editor.open=true;load();at.focus()};
+     }
     }
     if(limit<sorted.length)el(list,'button','Show more ('+(sorted.length-limit)+')').onclick=()=>{limit+=12;show()};
    }
@@ -162,6 +175,8 @@ window.RCReplays = (() => {
   }
   form.onsubmit=e=>{
    e.preventDefault();const g=target(),id=videoId(url.value.trim()),t=at.value.trim()?seconds(at.value.trim()):null;
+   const end=until.value.trim()&&!sync.checked?seconds(until.value.trim()):null;
+   if(end!=null&&(t==null||!Number.isFinite(end)||end<=t)){msg.textContent='Enter a start and a later end time in mm:ss or h:mm:ss.';return}
    if(!id||Number.isNaN(t)||(sync.checked&&(t==null||!Number.isFinite(Date.parse(g.actual))))){
     msg.textContent='Check the YouTube URL and enter the match start as mm:ss or h:mm:ss for sync.';return
    }
@@ -169,7 +184,7 @@ window.RCReplays = (() => {
     if(sync.checked){
      localStorage.setItem(key(g),JSON.stringify({id,at:t,time:Date.parse(g.actual),match:g.id}));
      localStorage.removeItem('rc.clip.'+g.id);
-    }else localStorage.setItem('rc.clip.'+g.id,JSON.stringify({id,at:t}));
+    }else localStorage.setItem('rc.clip.'+g.id,JSON.stringify({id,at:t,end}));
     render(false);msg.textContent='Saved on this device. Check estimated times for stream breaks.';
    }catch{msg.textContent='Could not save. Check browser storage.'}
   };

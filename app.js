@@ -25,7 +25,7 @@ function closeNote() {
 }
 
 function openNote(timestamp, editing = !notes.has(timestamp)) {
-  video.pause();
+  reviewClock().pause();
   noteTime = timestamp;
   const text = notes.get(timestamp) ?? '';
   byId('noteLabel').textContent = 'Note at ' + format(timestamp);
@@ -59,11 +59,11 @@ function visibleDrawings() {
 }
 function frame() {
   if (drawingLive || !frozenLiveFrame.hidden) return 0;
-  return timestamps().find(t => Math.abs(t - video.currentTime) < 0.02) ?? video.currentTime;
+  return timestamps().find(t => Math.abs(t - reviewClock().currentTime) < 0.02) ?? reviewClock().currentTime;
 }
 function redraw() {
   context.clearRect(0, 0, ink.width, ink.height);
-  const strokes = video.paused ? visibleDrawings().get(frame()) ?? [] : [];
+  const strokes = reviewClock().paused ? visibleDrawings().get(frame()) ?? [] : [];
   context.lineCap = context.lineJoin = 'round';
   context.lineWidth = Math.max(2, ink.width * 0.004);
   for (const stroke of strokes) {
@@ -83,9 +83,9 @@ function redraw() {
 }
 function layout() {
   const frozen = !frozenLiveFrame.hidden;
-  const surface = drawingLive ? liveTabVideo : frozen ? frozenLiveFrame : video;
-  const nativeWidth = frozen ? surface.width : surface.videoWidth;
-  const nativeHeight = frozen ? surface.height : surface.videoHeight;
+  const surface = clipClock ? youtubeVideo : drawingLive ? liveTabVideo : frozen ? frozenLiveFrame : video;
+  const nativeWidth = clipClock ? 16 : frozen ? surface.width : surface.videoWidth;
+  const nativeHeight = clipClock ? 9 : frozen ? surface.height : surface.videoHeight;
   if (!nativeWidth || !nativeHeight || !surface.clientWidth || !surface.clientHeight) return;
   const scale = Math.min(surface.clientWidth / nativeWidth, surface.clientHeight / nativeHeight);
   const width = nativeWidth * scale, height = nativeHeight * scale;
@@ -107,12 +107,12 @@ function updateMarks() {
     const dot = document.createElement('button');
     dot.type = 'button';
     dot.className = 'marker';
-    dot.style.left = (100 * t / (video.duration || 1)) + '%';
+    dot.style.left = (100 * t / (reviewClock().duration || 1)) + '%';
     dot.title = format(t) + (notes.has(t) ? ' — ' + notes.get(t) : ' — Drawing');
     dot.setAttribute('aria-label', dot.title);
     dot.onclick = () => {
-      video.pause();
-      video.currentTime = t;
+      reviewClock().pause();
+      reviewClock().currentTime = t;
       if (notes.has(t)) openNote(t);
     };
     timeline.append(dot);
@@ -128,7 +128,7 @@ function setPen(on, erase = false) {
   eraser.setAttribute('aria-pressed', String(erase));
   ink.classList.toggle('drawing', on);
   ink.classList.toggle('erasing', erase);
-  if (on) video.pause();
+  if (on) reviewClock().pause();
 }
 const matchDragType = 'application/x-robocoach-match';
 const libraryTree = byId('libraryTree');
@@ -814,21 +814,21 @@ video.onerror = () => {
 document.addEventListener('keydown', event => {
   if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
   if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
-      byId('videoReview').hidden || !Number.isFinite(video.duration) || video.readyState < 1 ||
-      !liveTabVideo.hidden || !youtubeVideo.hidden || !frozenLiveFrame.hidden ||
+      byId('videoReview').hidden || !Number.isFinite(reviewClock().duration) || reviewClock().readyState < 1 ||
+      !liveTabVideo.hidden || (!youtubeVideo.hidden && !clipClock) || !frozenLiveFrame.hidden ||
       !noteDialog.hidden || document.querySelector('dialog[open]')) return;
   const target = event.target;
   if (target !== seek && target?.closest?.('input, textarea, select, [contenteditable], [role="slider"]')) return;
   event.preventDefault();
   const delta = event.key === 'ArrowRight' ? 5 : -5;
-  video.currentTime = Math.max(0, Math.min(video.duration, video.currentTime + delta));
+  reviewClock().currentTime = Math.max(0, Math.min(reviewClock().duration, reviewClock().currentTime + delta));
 });
 
 function sync() {
-  byId('videoScoreBadge').hidden = video.readyState < 1 || !!video.error;
-  seek.value = video.currentTime;
-  time.value = format(video.currentTime) + ' / ' + format(video.duration || 0);
-  play.textContent = video.paused ? 'Play' : 'Pause';
+  byId('videoScoreBadge').hidden = reviewClock().readyState < 1 || !!video.error;
+  seek.value = reviewClock().currentTime;
+  time.value = format(reviewClock().currentTime) + ' / ' + format(reviewClock().duration || 0);
+  play.textContent = reviewClock().paused ? 'Play' : 'Pause';
   redraw();
 }
 for (const event of ['loadeddata','emptied','error','timeupdate','play','pause','seeked','ended']) video.addEventListener(event, sync);
@@ -941,20 +941,20 @@ document.addEventListener('keydown', event => {
       videoReview.classList.contains('review-expanded')) setReviewExpanded(false);
 });
 play.onclick = async () => {
-  if (video.paused) {
+  if (reviewClock().paused) {
     setPen(false);
-    try { await video.play(); }
+    try { await reviewClock().play(); }
     catch { byId('status').textContent = 'The browser could not play this video.'; }
-  } else video.pause();
+  } else reviewClock().pause();
 };
-seek.oninput = () => { video.currentTime = Number(seek.value); };
+seek.oninput = () => { reviewClock().currentTime = Number(seek.value); };
 pen.onclick = () => setPen(!drawing || erasing);
 eraser.onclick = () => setPen(!erasing, !erasing);
 marks.onchange = () => {
   if (marks.value === '') return;
-  video.pause();
+  reviewClock().pause();
   const timestamp = Number(marks.value);
-  video.currentTime = timestamp;
+  reviewClock().currentTime = timestamp;
   if (notes.has(timestamp)) openNote(timestamp);
   marks.value = '';
 };
@@ -1018,8 +1018,8 @@ function renderNotesSummary() {
     jump.setAttribute('aria-label', 'Jump to ' + format(timestamp));
     jump.onclick = () => {
       notesSummaryDialog.close();
-      video.pause();
-      video.currentTime = timestamp;
+      reviewClock().pause();
+      reviewClock().currentTime = timestamp;
       openNote(timestamp);
     };
     const remove = document.createElement('button');
@@ -1157,7 +1157,7 @@ document.addEventListener('keydown', event => {
       event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey ||
       event.key.toLowerCase() !== 'z' ||
       event.target.closest('input, textarea, select, [contenteditable], dialog') ||
-      (!liveTabVideo.hidden && !drawingLive) || !youtubeVideo.hidden || !video.paused) return;
+      (!liveTabVideo.hidden && !drawingLive) || (!youtubeVideo.hidden && !clipClock) || !reviewClock().paused) return;
   event.preventDefault();
   undo.click();
 });
@@ -2029,7 +2029,69 @@ function youtubeVideoId(value) {
   }
   return /^[A-Za-z0-9_-]{11}$/.test(videoId ?? '') ? videoId : null;
 }
+reviewResize.observe(youtubeVideo);
+var clipClock;
+function reviewClock(){return clipClock || video}
+window.openMatchReplay=async function(id,match,title,start,end){
+ if(!/^[\w-]{11}$/.test(id))return;
+ byId('reviewView').click();stopYouTube();stopLiveTab();video.pause();closeNote();setPen(false);
+ const load=++youtubeLoad;
+ const key='yt:'+match+':'+id+':'+start;
+ const prior={currentMatch,drawings:[...drawings],notes:[...notes],empty:empty.hidden};
+ const restore=data=>{
+  currentMatch=data.currentMatch;drawings.clear();notes.clear();
+  for(const [t,x] of data.drawings||[])drawings.set(t,x);
+  for(const [t,x] of data.notes||[])notes.set(t,x);
+  updateMarks();layout();sync();
+ };
+ let cursor=0,locked=false,timer;
+ const controls=disabled=>{byId('note').disabled=play.disabled=seek.disabled=pen.disabled=eraser.disabled=disabled};
+ clipClock={
+  get duration(){return end==null?(youtubePlayer?.getDuration()||0):end-start},
+  get readyState(){return youtubePlayer?1:0},
+  get paused(){return locked||youtubePlayer?.getPlayerState()!==1},
+  get currentTime(){return cursor},
+  set currentTime(t){cursor=Math.min(this.duration,Math.max(0,t));locked=true;youtubePlayer?.pauseVideo();youtubePlayer?.seekTo(start+cursor,true);sync()},
+  pause(){locked=true;youtubePlayer?.pauseVideo();sync()},
+  play(){if(cursor>=this.duration)this.currentTime=0;locked=false;youtubePlayer?.playVideo()},
+  dispose(){
+   clearInterval(timer);closeNote();setPen(false);active=undefined;clipClock=null;
+   videoReview.classList.remove('clip-review');empty.hidden=prior.empty;
+   seek.max=video.duration||1;controls(!video.readyState);restore(prior)
+  }
+ };
+ videoReview.classList.add('clip-review');controls(true);empty.hidden=true;youtubeVideo.hidden=false;
+ byId('closeYouTube').hidden=false;reviewStatus.textContent='Loading '+title+'…';
+ restore({currentMatch:{id:key,name:title}});
+ youtubeVideo.src='https://www.youtube.com/embed/'+id+'?enablejsapi=1&playsinline=1&origin='+encodeURIComponent(location.origin)+'&start='+start+(end==null?'':'&end='+end);
+ try{
+  await pendingSave;
+  const [api,saved]=await Promise.all([getYouTubeApi(),read('annotations','get',key)]);
+  if(load!==youtubeLoad)return;
+  new api.Player(youtubeVideo,{events:{
+   onError(){if(load===youtubeLoad)reviewStatus.textContent='This recording cannot play here. Close it and try another replay.'},
+   onReady(e){
+    if(load!==youtubeLoad)return;
+    youtubePlayer=e.target;seek.max=clipClock.duration||1;controls(false);
+    restore({...saved,currentMatch:{id:key,name:title}});
+    reviewStatus.textContent=title+' · Notes and drawings save on this device.';
+    timer=setInterval(()=>{
+     if(!youtubePlayer||!clipClock)return;
+     const pos=youtubePlayer.getCurrentTime()-start;
+     if(!locked&&Number.isFinite(pos)){
+      cursor=Math.max(0,Math.min(clipClock.duration,pos));
+      if(pos>=clipClock.duration&&clipClock.duration>0)clipClock.pause();
+      if(!clipClock.paused&&drawing)setPen(false);
+      sync()
+     }
+    },150)
+   },
+   onStateChange(e){if(load===youtubeLoad&&e.data===1)locked=false}
+  }});
+ }catch{if(load===youtubeLoad)reviewStatus.textContent='Replay controls unavailable. Close the replay and try again.'}
+};
 function stopYouTube() {
+  clipClock?.dispose();
   if (youtubeVideo.hidden) return;
   youtubeLoad++;
   youtubePlayer = undefined;
@@ -2053,6 +2115,7 @@ byId('youtubeForm').onsubmit = event => {
     byId('youtubeError').textContent = 'Enter a YouTube video or livestream link.';
     return;
   }
+  stopYouTube();
   stopLiveTab();
   video.pause();
   setPen(false);
