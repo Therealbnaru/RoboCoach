@@ -37,9 +37,20 @@ window.RCReplays = (() => {
   }catch{}
   if(clip?.id&&/^[\w-]{11}$/.test(clip.id))return {...clip,kind:'Match video'};
   const ms=Date.parse(g.actual);
+  const timing=window.RCReplayTiming?.[g.id];
+  const same=timing?.sku===g.code&&Date.parse(timing?.actual)===ms;
+  if(same&&timing.hold)return {kind:'Check timing'};
   const runs=event.broadcasts?.filter(x=>ms>=Date.parse(x.start)&&ms<Date.parse(x.end));
+  if(runs?.length>1)return {kind:'Check timing'};
   const run=runs?.length===1?runs[0]:null;
-  if(run)return {id:run.id,kind:'Estimated',at:Math.round((ms-Date.parse(run.start))/1000)};
+  if(run){
+   const at=Math.round((ms-Date.parse(run.start))/1000);
+   const duration=Math.floor((Date.parse(run.end)-Date.parse(run.start))/1000);
+   const start=Math.max(0,at-5),end=Math.min(duration,at+135);
+   if(end-start<135)return {kind:'Check timing'};
+   const verified=same&&timing.id===run.id&&timing.at===start&&timing.end===end;
+   return {id:run.id,at,duration,kind:verified?'Verified replay':'Estimated'};
+  }
   return {kind:'Unavailable'};
  }
  let active;
@@ -47,7 +58,7 @@ window.RCReplays = (() => {
  document.addEventListener('click',e=>{if(active&&!active.panel.getClientRects().length)active.close()});
  function grab(g,v){
   active?.close();
-  window.openMatchReplay(v.id,g.id,g.name+' · '+g.event,v.at==null?0:Math.max(0,v.at-(v.end?0:5)),v.at==null?null:(v.end||v.at+135));
+  window.openMatchReplay(v.id,g.id,g.name+' · '+g.event,v.at==null?0:Math.max(0,v.at-(v.end?0:5)),v.at==null?null:(v.end||Math.min(v.duration??Infinity,v.at+135)));
  }
  function play(g,v,refresh,box){
   active?.close();
@@ -61,23 +72,23 @@ window.RCReplays = (() => {
   frame.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';frame.allowFullscreen=true;
   let player;
   const sync=el(d,'button','Sync this match to current playback time');
-  sync.hidden=!g.actual||!g.code||v.kind==='Match video'||v.kind==='Saved clip';
+  sync.hidden=!g.actual||!g.code||v.kind==='Match video'||v.kind==='Saved clip'||v.kind==='Verified replay';
   sync.disabled=true;
   const note=el(d,'small');
   if(!sync.hidden)note.textContent=(v.kind==='Estimated'?'Estimated from broadcast timing. ':'')+'Pause at the start of '+g.name+' to estimate the rest of this session.';
   const origin='https://www.youtube-nocookie.com';
-  if(!sync.hidden&&!window.YT&&!document.getElementById('rc-yt-api')){
+  if(!window.YT&&!document.getElementById('rc-yt-api')){
    const script=el(document.head,'script');script.id='rc-yt-api';script.src='https://www.youtube.com/iframe_api';
   }
   let check;
   function attach(){
-   if(sync.hidden)return;
+   const fallback=()=>{note.textContent="Playback unavailable here. ";const link=el(note,"a","Open on YouTube");link.href="https://www.youtube.com/watch?v="+v.id+"&t="+Math.max(0,at||0);link.target="_blank";link.rel="noopener"};
    clearInterval(check);let tries=0;
    check=setInterval(()=>{
-    if(!d.isConnected||++tries>80){clearInterval(check);return}
+    if(!d.isConnected||++tries>80){clearInterval(check);if(d.isConnected)fallback();return}
     if(window.YT?.Player){
      clearInterval(check);
-     player=new YT.Player(frame,{events:{onReady:()=>{sync.disabled=false}}});
+     player=new YT.Player(frame,{events:{onReady:()=>{sync.disabled=false},onError:fallback}});
     }
    },150)
   }
@@ -94,7 +105,7 @@ window.RCReplays = (() => {
   let at=v.at;const foot=el(d,'div',null,'replay-head');
   const draw=()=>{
    const start=at==null?0:Math.max(0,at-(v.end?0:5));
-   const end=v.end?at+(v.end-v.at):at+135;
+   const end=v.end?at+(v.end-v.at):Math.min(v.duration??Infinity,at+135);
    sync.disabled=true;
    if(player&&player.loadVideoById)player.loadVideoById({videoId:v.id,startSeconds:start,endSeconds:end});
    else frame.src=origin+'/embed/'+v.id+'?autoplay=1&playsinline=1&enablejsapi=1&origin='+encodeURIComponent(location.origin)+(at==null?'':'&start='+start+'&end='+end);
@@ -104,7 +115,7 @@ window.RCReplays = (() => {
    if(at!=null){
     el(foot,'button','−10s').onclick=()=>{at=Math.max(0,at-10);draw()};
     el(foot,'b',stamp(at));
-    el(foot,'button','+10s').onclick=()=>{at+=10;draw()};
+    el(foot,'button','+10s').onclick=()=>{at=Math.min(at+10,(v.duration??Infinity)-1);draw()};
    }
   };
   draw();d.scrollIntoView({block:'nearest'});
@@ -149,7 +160,7 @@ window.RCReplays = (() => {
    if(reset){pick.replaceChildren();for(const g of visible)el(pick,'option',g.name+' · '+g.event).value=g.id}
    const items=visible.map(g=>({g,v:source(g)}));
    const ready=items.filter(x=>x.v.id&&x.v.kind!=='Full stream');
-   info.textContent=ready.length+' playable · '+visible.length+' matches · Scores shown for '+n+' first';
+   info.textContent=ready.length+' linked · '+visible.length+' matches · Scores shown for '+n+' first';
    list.replaceChildren();
    let limit=4;
    function show(){
@@ -163,7 +174,10 @@ window.RCReplays = (() => {
      el(meta,'small',g.red.join(' + ')+'  vs  '+g.blue.join(' + '));
      const actions=el(row,'div',null,'replay-actions');
      if(v.id)el(actions,'button','▶ '+(v.kind==='Estimated'?'Estimated replay':v.kind),'watch-btn').onclick=()=>play(g,v,()=>render(false),box);
-     else el(actions,'small','Replay unavailable');
+     else {
+      el(actions,'small',v.kind==='Check timing'?'Timing needs review':'Replay unavailable');
+      el(actions,'button','Link replay').onclick=()=>{pick.value=g.id;editor.open=true;load();url.focus()};
+     }
      if(v.id){
       el(actions,'button','Review match').onclick=()=>grab(g,v);
       el(actions,'button','Trim').onclick=()=>{pick.value=g.id;editor.open=true;load();at.focus()};
