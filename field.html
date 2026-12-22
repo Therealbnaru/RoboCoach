@@ -163,7 +163,14 @@ body.focusScore .pitch .step button{width:46px;height:46px}
 .zoneColor[data-color=Red]{color:#ff91a2}
 .zoneColor[data-color=Blue]{color:#8dccff}
 #formatHelp:not([hidden]){margin-top:10px;padding:12px 16px;background:#162333;border:1px solid #34465c;border-radius:10px;line-height:1.5;color:#d6e7ff}
-#formatHelp strong{color:#bafa83;margin-right:10px}
+#formatHelp:not([hidden]){display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#formatHelp div{flex:1 1 320px;min-width:0}
+#formatHelp b{display:block;font:700 16px/1.4 system-ui;color:#bafa83}
+#formatHelp span{font-size:14px}
+#useLaptop{background:#223043;color:#d6e7ff}
+#driverTest,#timerKeys .driverAction{font-weight:750;min-height:46px}
+#timerKeys .driverAction[data-op=START]:enabled{background:#bafa83;color:#101b11}
+#timerKeys .driverAction[data-op=STOP]:enabled{background:#b02441;color:white}
 #sequence{color:#c6d5e9;margin:8px auto;font-weight:600}
 #soloTeam{grid-column:1/-1}#soloTeam input{max-width:200px;margin-left:10px}
 .console.solo{grid-template-columns:1fr 2fr}
@@ -217,7 +224,7 @@ body:not(.aud){font-family:"Segoe UI Variable","Segoe UI",system-ui,sans-serif;b
 <footer><span id="status"></span><span id="saved"></span></footer>
 <div id="blePanel"><div><b id="bleState" tabindex="-1" role="status">Standalone</b><p id="bleHint"></p></div><span id="battery" hidden><i><em></em></i><span></span></span><button id="connectBLE">Connect Field Controller</button><button id="localClock" hidden>Use standalone</button></div>
 <div id="boardNote" hidden></div>
-<div id="timerAccess" tabindex="-1" hidden><button id="driverTest" hidden>Test Driver controls</button><button id="timerAccessToggle">Enable bench controls</button>
+<div id="timerAccess" tabindex="-1" hidden><button id="driverTest" hidden>Arm board controls</button><button id="timerAccessToggle">Enable bench controls</button>
  <span id="timerKeys" hidden><button data-op="AUTO">AUTO</button> <button data-op="DRIVER">DRIVER</button> <button data-op="START">Start timer</button> <button data-op="STOP">Stop timer</button><small id="benchWarning"></small></span>
  <span id="commandStatus" role="status"></span></div>
 <nav id="tabs"></nav><div id="message" role="alert"></div>
@@ -316,8 +323,9 @@ function paintCommands(s,x){
  $('timerAccess').hidden=!s?.control||!x||x.match||(compact&&!(s.armed&&(x.running||s.request)));
  if(!s?.control||!x||x.match)return;
  $('driverTest').hidden=s.armed||x.id!==1;
+ $('timerAccessToggle').hidden=false;
  $('driverTest').disabled=x.running||!!s.request;
- $('benchWarning').textContent=s.driverTest?'Bare Brain only · Check the Brain after each command.':'Bench only · Keep all four ports empty.';
+ $('benchWarning').textContent=s.driverTest?'One controller only · Verify each change on the Brain.':'Bench only · Keep all four ports empty.';
  $('timerAccessToggle').textContent=s.armed?'Return to read only':'Enable bench controls';
  $('timerAccessToggle').disabled=x.running||!!s.request;
  $('timerKeys').hidden=!s.armed;
@@ -325,8 +333,9 @@ function paintCommands(s,x){
  for(const b of $('timerKeys').querySelectorAll('button')){
   const op=b.dataset.op;
   b.hidden=!!s.driverTest&&['AUTO','DRIVER'].includes(op);
-  if(op==='START')b.textContent=s.driverTest?'Start Driver':'Start timer';
-  if(op==='STOP')b.textContent=countIn?'Cancel start':s.driverTest?'Stop Driver':'Stop timer';
+  b.classList.toggle('driverAction',!!s.driverTest);
+  if(op==='START')b.textContent=s.driverTest?'Enable Driver · 60 s':'Start timer';
+  if(op==='STOP')b.textContent=countIn?'Cancel start':s.driverTest?'Disable Driver':'Stop timer';
   b.disabled=op==='STOP'?(!x.running&&s.request!=='START')||s.request==='STOP':startLocked||x.running||!!s.request||op===x.mode;
   if(op==='AUTO'||op==='DRIVER')b.setAttribute('aria-pressed',String(op===x.mode))
  }
@@ -334,8 +343,8 @@ function paintCommands(s,x){
 $('driverTest').onclick=()=>{
  const s=remote.session;
  if(!s?.control||s.armed||remote.sample?.id!==1||remote.sample.running||s.request)return;
- if(!confirm('Driver Skills test only. Confirm one bare Brain running the read-only monitor, all motors and actuators disconnected, and the other three ports empty. Start can enable outputs. Check the Brain after Stop.'))return;
- s.driverTest=true;s.armed=true;s.feedback='';tick()
+ if(!confirm('Arm Driver Skills on the physical board? Use one controller with the other three ports empty. First verify Start and Stop on the Brain with motors and actuators disconnected. Keep the field clear and a physical stop available. If Bluetooth drops, the robot may keep running for the full minute. Arming alone sends no command.'))return;
+ s.preview=null;s.driverTest=true;s.armed=true;s.feedback='Armed · Waiting for Enable Driver';tick()
 };
 $('timerAccessToggle').onclick=()=>{
  const s=remote.session;
@@ -495,7 +504,7 @@ const remote={
   const label=this.sample?'Connected · '+this.name+' · '+this.clock().label:lost?'Disconnected':this.active?'Connecting…':'Standalone';
   if($('bleState').textContent!==label)$('bleState').textContent=label;
   $('bleState').dataset.state=this.state;
-  if(s?.armed)$('status').textContent=startLocked?'Laptop start locked · Robot state unknown':s.driverTest?'Driver test · Motors disconnected':'Bench only · Keep all competition cables unplugged';else if(this.active)$('status').textContent='Read-only clock · Robot enable state unknown';
+  if(s?.armed)$('status').textContent=startLocked?'Laptop start locked · Robot state unknown':s.driverTest?'Board controls armed · Driver Skills':'Bench only · Keep all competition cables unplugged';else if(this.active)$('status').textContent='Read-only clock · Robot enable state unknown';
   else if(!practice)$('status').textContent='Timer only · Control robots separately on the Brain';
   $('bleHint').textContent=s?.armed?'Board timer only · Robot state unknown':this.reason||(practice?'Leave simulation to connect.':live()||phase==='Scoring break'?'Finish or reset the local clock before connecting.':'Optional · Mirror the ESP32 clock over Bluetooth.');
   button.textContent=this.session?(this.sample?'Disconnect':'Cancel'):lost?'Reconnect':'Connect Field Controller';
@@ -965,7 +974,16 @@ function controlRoom(){
  const bank=(name,offset)=>'<article class="'+name.toLowerCase()+'"><h3>'+name+' alliance</h3>'+[0,1].map(i=>'<div class="port"><small>'+name+' '+(i+1)+'</small><b>'+ (esc(m.teams[offset+i])||'Open station')+'</b><button data-port="'+(offset+i)+'"></button></div>').join('')+'</article>';
  $('panel').innerHTML='<div class="matchbar"><h2>'+fieldName(m)+'</h2><span id="source"></span></div><div id="formats" class="row">'+formats.map(k=>'<button data-lock data-format="'+k+'">'+k+'</button>').join('')+'</div><div class="console">'+bank('Red',0)+'<section class="consoleClock">'+timer()+'<div class="lights" aria-hidden="true"><i></i><i></i><i></i></div><div id="sequence"></div>'+controls()+'<div id="dock"></div><label id="bleSound"><input type="checkbox" '+(e.sound?'checked':'')+'> Sound cues</label></section>'+bank('Blue',2)+'</div><div class="safety"><div><b id="stationTitle"></b><div id="stationNote"></div></div><button id="allOff">Disable all</button></div>';
  const team=document.createElement('div');team.id='soloTeam';
- $('formats').insertAdjacentHTML('afterend','<div id="formatHelp" role="status" hidden><strong></strong><span></span></div>');
+ $('formats').insertAdjacentHTML('afterend','<div id="formatHelp" hidden><div role="status"><b id="formatTitle"></b><span id="formatTip"></span></div><button id="useLaptop" hidden></button></div>');
+ $('useLaptop').onclick=()=>{
+  const s=remote.session,x=remote.sample;
+  if(!s||!x||x.running||s.request||countIn||live()||performance.now()-remote.at>1500)return;
+  const target=s.preview||boardFormat(x);
+  if(!s.preview&&!x.match)return;
+  remote.release('local');
+  choose(target);
+  $('go').focus();
+ };
  team.innerHTML='<label>Skills team<input data-lock id="solo" maxlength="16" placeholder="Team number"></label>';
  $('panel').querySelector('.console').prepend(team);
  $('solo').value=names()[0]||'';
@@ -1030,15 +1048,26 @@ function paintRoom(){
   const help=$('formatHelp');
   help.hidden=!x;
   if(x){
-   const title=preview?selected+' preview':x.title+' · Board mode';
-   const tip=s.armed&&!s.driverTest?'Bench controls · Choosing Auto Skills or Driver Skills changes the board timer. Match play opens a preview.':preview?
-    'Board still on '+x.title+'. '+(x.match||!solo?'Hold the PCB mode button for about 1 second, then release.':'Tap the PCB mode button once.')+' The view follows the board when it switches.':
-    x.match?'0:15 Auto → scoring break → 1:45 Driver. Use the PCB buttons. Match timers are read-only.':
+   const title=preview?selected+' · Board still on '+x.title:x.title+' · Board mode';
+   let tip=s.armed&&!s.driverTest?'Bench controls · Choosing Auto Skills or Driver Skills changes the board timer. Match play opens a preview.':preview?
+    (x.match||!solo?'Hold the board’s mode button for 1 second, then release.':'Tap the board’s mode button once.')+' Or disconnect Bluetooth to run the laptop clock only.':
+    x.match?'Board buttons control the timer. The Brain entered Driver during Auto in testing. The laptop clock disconnects Bluetooth and controls timing only.':
     'Select Match play for the four-station view. Change modes on the PCB while stopped.';
-   if(help.firstChild.textContent!==title)help.firstChild.textContent=title;
-   if(help.lastChild.textContent!==tip)help.lastChild.textContent=tip;
+   if(s.armed&&s.driverTest)tip='Press Escape to cancel the countdown or request a stop. Keep a physical stop available.';
+   if(!s.armed&&s.control&&!x.running&&!x.match){
+    tip=x.id===0?'For robot control, tap the PCB mode button once for Driver Skills, then arm board controls.':
+     'Arm board controls below to enable and disable one robot in Driver Skills.';
+    if(preview)tip+=' The laptop clock disconnects Bluetooth and only runs a timer.';
+   }
+   if($('formatTitle').textContent!==title)$('formatTitle').textContent=title;
+   if($('formatTip').textContent!==tip)$('formatTip').textContent=tip;
+   const local=$('useLaptop');
+   local.hidden=(!preview&&!x.match)||x.running||!!s.request||!!countIn;
+   const action=solo?'Use laptop skills clock':'Use laptop match clock';
+   if(local.textContent!==action)local.textContent=action;
    if(preview){
-    $('timerAccess').hidden=true;
+    $('timerAccess').hidden=!(s.control&&x.id===1&&!s.armed);
+    $('timerAccessToggle').hidden=true;
     $('source').textContent='Preview · Board unchanged';
    }
   }
@@ -1063,17 +1092,22 @@ function paintRoom(){
   $('allOff').disabled=!!(armed&&remote.session.request==='STOP');
   $('allOff').textContent=!hw?'Disable all':canUnlock?'Unlock start':countIn?'Cancel & lock start':armed&&(remote.sample.running||remote.session.request==='START')?'Stop & lock start':'Lock start';
   if(armed){
-   $('stationTitle').textContent=startLocked?'Laptop start locked':remote.session.driverTest?'Driver test':'Bench controls';
+   $('stationTitle').textContent=startLocked?'Laptop start locked':remote.session.driverTest?'Driver Skills · Board controls':'Bench controls';
    $('stationNote').textContent='Lock blocks starts from this page only. The board buttons still work. Robot state unknown.';
+  }
+  if(armed&&s.driverTest){
+   $('source').textContent='Physical board · Driver Skills';
+   $('stationNote').textContent='Enable starts a fresh minute. Disable sends Stop to the board. Verify on the Brain. Losing Bluetooth does not stop the robot.';
   }
   for(const b of document.querySelectorAll('[data-port]')){
    const off=blocked.has(+b.dataset.port);
    b.disabled=hw||!!countIn||(off&&live());
+   b.hidden=!!(armed&&s.driverTest);
    b.textContent=hw?'Disable unavailable':off?'Disabled · Enable':live()?'Running · Disable':phase==='Ready'?'Ready · Disable':'Disabled · Lock out';
    b.classList.toggle('off',!hw&&off)
   }
   if(hw)$('sequence').textContent=remote.sample?remote.sample.title+' · '+['1:00','1:00','0:15','1:45'][remote.sample.id]+' board timer':'Waiting for controller';
-  if(preview)$('sequence').textContent=solo?'Skills preview · 1:00':'Match preview · 0:15 Auto → Score → 1:45 Driver';
+  if(preview)$('sequence').textContent=solo?'Skills clock · '+fmt(e.skills):'Laptop match · '+fmt(e.auton)+' Auto → Score → '+fmt(e.driver)+' Driver';
   if(!hw){
    if(skill)$('go').textContent='Start '+format;
    if(!countIn&&phase==='Scoring break')$('phase').textContent='Auto scoring · Clock paused';
