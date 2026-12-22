@@ -2,6 +2,8 @@
 
 ## Run a scrimmage
 
+**ESP32 Driver test** · On the tested 1.3.7 unit, choose Driver Skills while stopped. Connect in Field Control and select **Test Driver controls**. Use one bare Brain with the read-only monitor, no motors or actuators and three empty ports. Start Driver runs a three-second countdown. Stop Driver requests a timer stop. Verify the Brain shows disabled before a restart. Each new start requests a fresh 60-second run. Bluetooth cannot confirm robot state. Both Auto modes produced Driver in bench tests. Match timers are view-only.
+
 Open **Scrim Maker → Field console** for a quick four-team match, or generate matches and choose **Run schedule**. [Open the console directly](https://therealbnaru.github.io/RoboCoach/field.html).
 
 1. Use Setup to create or reopen a local event. Enter one team per line with an optional comma and team name. Review repeated appearances and simultaneous assignments in Schedule. One operator runs one clock at a time.

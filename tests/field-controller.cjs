@@ -23,7 +23,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  device.gatt={async connect(){this.connected=true;return this},disconnect(){this.connected=false},
  async getPrimaryService(uuid){if(uuid!==service)throw Error();return this},
  async getCharacteristic(uuid){
- if(uuid===statusUUID)return {async readValue(){return new DataView(Uint8Array.of(1,196+(flags>>1),flags&1,0,96,234,0,0,0,0,0,0,0,0,0,0).buffer)}};
+ if(uuid===statusUUID)return {async readValue(){return new DataView(Uint8Array.of(1,196+(flags>>1),window.boardMode??(flags&1),0,96,234,0,0,0,0,0,0,0,0,0,0).buffer)}};
  if(uuid.startsWith('ad3e0003'))return {async readValue(){return new TextEncoder().encode(JSON.stringify({device_name:device.name,firmware_version:window.version||'1.3.7',chip_model:'ESP32-S3'}))}};
  if(uuid.startsWith('ad3e0005'))return {async readValue(){return new TextEncoder().encode('{"battery_percent":72}')}};
  if(uuid.startsWith('ad3e0004'))return {properties:{write:true},async writeValueWithResponse(v){
@@ -81,6 +81,24 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  }
  }
  assert.deepEqual(await p.evaluate(()=>window.received),['DRIVER','START','STOP','AUTO']);
+ await click('#timerAccessToggle');
+ await p.evaluate(()=>window.boardMode=1);
+ await click('#driverTest');
+ assert.equal(await p.isVisible('[data-op=AUTO]'),false);
+ await click('[data-op=START]');
+ await p.waitForFunction(()=>remote.sample.running);
+ await click('[data-op=STOP]');
+ await p.waitForFunction(()=>!remote.sample.running&&!remote.session.request);
+ await click('[data-op=START]');
+ await p.evaluate(()=>window.boardMode=2);
+ await p.waitForFunction(()=>remote.sample.id===2&&!countIn&&!remote.session.armed);
+ assert.equal(await p.isVisible('#timerAccess'),false);
+ assert.match(await p.innerText('#boardNote'),/Driver/);
+ await p.evaluate(()=>window.boardMode=3);
+ await p.waitForFunction(()=>remote.sample.id===3);
+ assert.match(await p.innerText('#sequence'),/Match Driver/);
+ assert.deepEqual(await p.evaluate(()=>window.received.slice(4)),['START','STOP']);
+ await p.evaluate(()=>delete window.boardMode);
  await click('#connectBLE');assert.equal(await p.isVisible('#timerAccess'),false);
  await click('#connectBLE');
  await p.waitForFunction(()=>remote.sample?.mode==='AUTO');

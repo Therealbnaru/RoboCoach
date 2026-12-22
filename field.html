@@ -136,6 +136,9 @@ body.focusScore .pitch .step button{width:46px;height:46px}
 }
 @media(max-width:570px){.quad .marker{font-size:9px;top:2px;left:2px}.quad[data-pos="1"] .marker,.quad[data-pos="2"] .marker{right:2px}.quad[data-pos="2"] .marker,.quad[data-pos="3"] .marker{bottom:2px}}
 #timerAccess{margin:8px 0}#timerKeys button[aria-pressed=true]{color:#bafa83;border-color:#bafa83}#timerKeys [data-op=STOP]{background:#8c263d}#commandStatus{color:#ffcf89}
+#driverTest{background:#bafa83;color:#101a22;margin:4px}
+#boardNote:not([hidden]){padding:10px 14px;margin:8px 0;border-left:3px solid #ffcf89;background:#28232a;color:#ffe1af;border-radius:6px;line-height:1.45}
+#timerKeys [hidden]{display:none}
 
 #formats[hidden],#soloTeam[hidden]{display:none}
 #formats button[aria-pressed=true]{background:#bafa83;color:#111922}
@@ -191,13 +194,14 @@ body:not(.aud){font-family:"Segoe UI Variable","Segoe UI",system-ui,sans-serif;b
 <header><div><a href="./index.html" id="back">← RoboCoach</a>　<small>Override / 2026–27</small><h1 id="title"></h1></div><div class="row"><select id="view" aria-label="Audience screen"></select><button id="project">Audience window ↗</button></div></header>
 <footer><span id="status"></span><span id="saved"></span></footer>
 <div id="blePanel"><div><b id="bleState" tabindex="-1" role="status">Standalone</b><p id="bleHint"></p></div><span id="battery" hidden><i><em></em></i><span></span></span><button id="connectBLE">Connect Field Controller</button><button id="localClock" hidden>Use standalone</button></div>
-<div id="timerAccess" tabindex="-1" hidden><button id="timerAccessToggle">Enable bench controls</button>
- <span id="timerKeys" hidden><button data-op="AUTO">AUTO</button> <button data-op="DRIVER">DRIVER</button> <button data-op="START">Request enable · Start timer</button> <button data-op="STOP">Request disable · Stop timer</button><small id="benchWarning">Bench only · Keep all four ports empty. Robot enable state unknown.</small></span>
+<div id="boardNote" hidden></div>
+<div id="timerAccess" tabindex="-1" hidden><button id="driverTest" hidden>Test Driver controls</button><button id="timerAccessToggle">Enable bench controls</button>
+ <span id="timerKeys" hidden><button data-op="AUTO">AUTO</button> <button data-op="DRIVER">DRIVER</button> <button data-op="START">Start timer</button> <button data-op="STOP">Stop timer</button><small id="benchWarning"></small></span>
  <span id="commandStatus" role="status"></span></div>
 <nav id="tabs"></nav><div id="message" role="alert"></div>
 <main id="panel"></main><div id="paper"></div>
 <details><summary>Field setup & shortcuts</summary>
-<p>For Bluetooth, open the HTTPS console in desktop Chrome or Edge. With competition cables disconnected, hold either button on the tested ESP32 for five seconds until it flashes white once. Choose Connect Field Controller and select VEX-Field-… . The clock follows AUTO or DRIVER automatically. Select your Skills category separately. Connections start read-only. For the tested firmware 1.3.7 board, Enable bench controls allows timer tests with all four ports disconnected. The controller can continue running after signal loss. Always check it directly. This does not verify robot enable state.</p>
+<p>For Bluetooth, open the HTTPS console in desktop Chrome or Edge. With competition cables disconnected, hold either button on the tested ESP32 for five seconds until it flashes white once. Choose Connect Field Controller and select VEX-Field-… . The clock follows Skills and Match modes. Both Auto timers enabled Driver on the test Brain. Match modes are read-only. For a motor-free test, select Driver Skills on the board and choose Test Driver controls. Verify Start and Stop on the Brain. Select your Skills category separately. Connections start read-only. For the tested firmware 1.3.7 board, Enable bench controls allows timer tests with all four ports disconnected. The controller can continue running after signal loss. Always check it directly. This does not verify robot enable state.</p>
 <p>Timer only. Use the V5 Brain to enable and disable robots. Stopping this clock never stops a robot. Practice mode uses separate records.</p>
 <p>In Chrome, connect the powered spare Brain with a USB data cable. Open the <a href="https://vrcfieldapp.vex.com/" target="_blank" rel="noopener">V5 Field Application Loader</a>, choose an empty slot and download Match. On Windows select VEX Robotics Communications Port. Install Skills in another slot. Follow the VEX instructions for controller cabling. Verify station assignments and readiness on the Brain before each phase.</p>
 <p>Move the audience window to a second display and double-click it for fullscreen. Space starts a ready clock. Escape stops the clock. Keep this tab active. Use one operator per event. Save an offline copy before leaving Wi-Fi.</p>
@@ -233,10 +237,12 @@ function decodeStatus(view) {
     throw new Error('Expected a 16-byte DataView');
   const flags = view.getUint8(1);
   const mode = view.getUint8(2);
-  if (view.getUint8(0) !== 1 || mode > 1)
+  if (view.getUint8(0) !== 1 || mode > 3)
     throw new Error('Unrecognized controller status');
   return {
-    mode: mode === 0 ? 'AUTO' : 'DRIVER',
+    id: mode, match: mode >= 2,
+    mode: mode % 2 === 0 ? 'AUTO' : 'DRIVER',
+    title: ['Auto Skills','Driver Skills','Match Auto','Match Driver'][mode],
     running: Boolean(flags & 1),
     remainingMs: view.getUint32(4, true)
   };
@@ -267,36 +273,56 @@ function checkRequest(s,x){
  const op=s.request;
  if(!op||!s.sent)return;
  const ok=op==='STOP'?!x.running:op==='START'?x.running:x.mode===op&&!x.running;
- if(ok){if(op==="START")cue(880);clearRequest(s);s.feedback=op+' confirmed by timer'}
+ if(ok){
+  if(op==='START')cue(880);
+  clearRequest(s);
+  s.feedback=op+' confirmed by timer.'+(s.driverTest?' Check the Brain.':'')
+ }
  else if(performance.now()-s.sent>1400){
   clearRequest(s);s.feedback=op+' unconfirmed. Check the board directly.'
  }
 }
 let startLocked=false;
 function paintCommands(s,x){
- $('timerAccess').hidden=!s?.control||!x;
- if(!s?.control||!x)return;
+ $('boardNote').hidden=!x;
+ if(x)$('boardNote').textContent=x.mode==='AUTO'?'Auto timer only. The test Brain entered Driver during both Auto modes. Keep motors disconnected.':
+ x.match?'Match Driver · Monitor only. Use the board buttons. Robot state unknown.':
+ 'Driver Skills · 60 seconds. Verify enable and disable on the Brain. Bluetooth Stop is not an emergency stop.';
+ $('timerAccess').hidden=!s?.control||!x||x.match;
+ if(!s?.control||!x||x.match)return;
+ $('driverTest').hidden=s.armed||x.id!==1;
+ $('driverTest').disabled=x.running||!!s.request;
+ $('benchWarning').textContent=s.driverTest?'Bare Brain only · Check the Brain after each command.':'Bench only · Keep all four ports empty.';
  $('timerAccessToggle').textContent=s.armed?'Return to read only':'Enable bench controls';
  $('timerAccessToggle').disabled=x.running||!!s.request;
  $('timerKeys').hidden=!s.armed;
- $('commandStatus').textContent=s.armed?(s.request?'Waiting for '+s.request+'…':s.feedback||'All four ports must stay unplugged.'):'';
+ $('commandStatus').textContent=s.armed?(s.request?'Waiting for '+s.request+'…':s.feedback||''):'';
  for(const b of $('timerKeys').querySelectorAll('button')){
   const op=b.dataset.op;
-  if(op==='STOP')b.textContent=countIn?'Cancel start':'Request disable · Stop timer';
+  b.hidden=!!s.driverTest&&['AUTO','DRIVER'].includes(op);
+  if(op==='START')b.textContent=s.driverTest?'Start Driver':'Start timer';
+  if(op==='STOP')b.textContent=countIn?'Cancel start':s.driverTest?'Stop Driver':'Stop timer';
   b.disabled=op==='STOP'?(!x.running&&s.request!=='START')||s.request==='STOP':startLocked||x.running||!!s.request||op===x.mode;
   if(op==='AUTO'||op==='DRIVER')b.setAttribute('aria-pressed',String(op===x.mode))
  }
 }
+$('driverTest').onclick=()=>{
+ const s=remote.session;
+ if(!s?.control||s.armed||remote.sample?.id!==1||remote.sample.running||s.request)return;
+ if(!confirm('Driver Skills test only. Confirm one bare Brain running the read-only monitor, all motors and actuators disconnected, and the other three ports empty. Start can enable outputs. Check the Brain after Stop.'))return;
+ s.driverTest=true;s.armed=true;s.feedback='';tick()
+};
 $('timerAccessToggle').onclick=()=>{
  const s=remote.session;
- if(!s?.control||!remote.sample||remote.sample.running||s.request)return;
+ if(!s?.control||!remote.sample||remote.sample.match||remote.sample.running||s.request)return;
  if(!s.armed&&!confirm('Bench test only. Starting this timer could enable connected robots. Confirm all four competition cables are unplugged and will stay unplugged.'))return;
- s.armed=!s.armed;s.feedback='';tick()
+ s.driverTest=false;s.armed=!s.armed;s.feedback='';tick()
 };
 for(const b of $('timerKeys').querySelectorAll('button'))b.onclick=()=>{
  const s=remote.session,op=b.dataset.op;
  if(countIn){if(op==='STOP')cancelCount();return}
  if(!s?.armed||!s.control||b.disabled||!remote.sample||!Object.hasOwn(commands,op))return;
+ if(remote.sample.match||s.driverTest&&(remote.sample.id!==1||!['START','STOP'].includes(op)))return;
  if(op!=='STOP'&&(startLocked||s.request||remote.sample.running||performance.now()-remote.at>1000))return;
  function send(){
  s.request=op;s.queued=performance.now();s.sent=0;
@@ -355,7 +381,10 @@ const remote={
     try{
      if(s.control&&s.armed&&s.request&&!s.sent){
       const op=s.request;
-      if(op!=='STOP'&&(startLocked||started-s.queued>800||started-this.at>1300||document.hidden)){
+      const before=op==='STOP'?null:decodeStatus(await status.readValue());
+      if(!current())return;
+      if(s.request!==op){s.polling=false;return poll()}
+      if(before&&(before.running||before.id!==this.sample.id||startLocked||performance.now()-s.queued>800||started-this.at>1300||document.hidden)){
        clearRequest(s);s.feedback='Command expired. Try again.'
       }else{
        s.sent=performance.now();
@@ -366,7 +395,12 @@ const remote={
      const value=await status.readValue();
      if(!current())return;
      if(performance.now()-started>2200)return s.lost();
-     this.sample=decodeStatus(value);checkRequest(s,this.sample);
+     const next=decodeStatus(value);
+     if(next.match||(s.driverTest&&next.id!==1)){
+      s.armed=false;s.driverTest=false;clearRequest(s);s.feedback='';
+     }
+     if(!s.request&&this.sample&&(this.sample.running!==next.running||this.sample.id!==next.id))s.feedback='';
+     this.sample=next;checkRequest(s,next);
      if(this.state==='connecting'&&document.activeElement===$('connectBLE'))$('bleState').focus({preventScroll:true});
      this.at=performance.now();this.name=device.name||'VEX field';this.state='connected';
      this.reason='Read only · Use the controller buttons to start or stop.';
@@ -418,7 +452,7 @@ const remote={
   const elapsed=performance.now()-this.at;
   if(!x||elapsed>=2400)return {time:'—:—',label:this.state==='connecting'?'Connecting…':'Controller unavailable',bar:null};
   const ms=Math.max(0,x.remainingMs-(x.running?elapsed:0));
-  return {time:fmt(Math.ceil(ms/1000)),label:x.mode+' · '+(x.running?'Running':'Stopped'),bar:null}
+  return {time:fmt(Math.ceil(ms/1000)),label:x.title.toUpperCase()+' · '+(x.running?'Running':'Stopped'),bar:null}
  },
  paint(){
   const s=this.session;
@@ -436,7 +470,7 @@ const remote={
   const label=this.sample?'Connected · '+this.name+' · '+this.clock().label:lost?'Disconnected':this.active?'Connecting…':'Standalone';
   if($('bleState').textContent!==label)$('bleState').textContent=label;
   $('bleState').dataset.state=this.state;
-  if(s?.armed)$('status').textContent=startLocked?'Laptop start locked · Robot state unknown':'Bench only · Keep all competition cables unplugged';else if(this.active)$('status').textContent='Read-only clock · Robot enable state unknown';
+  if(s?.armed)$('status').textContent=startLocked?'Laptop start locked · Robot state unknown':s.driverTest?'Driver test · Motors disconnected':'Bench only · Keep all competition cables unplugged';else if(this.active)$('status').textContent='Read-only clock · Robot enable state unknown';
   else if(!practice)$('status').textContent='Timer only · Control robots separately on the Brain';
   $('bleHint').textContent=s?.armed?'Board timer only · Robot state unknown':this.reason||(practice?'Leave simulation to connect.':live()||phase==='Scoring break'?'Finish or reset the local clock before connecting.':'Optional · Mirror the ESP32 clock over Bluetooth.');
   button.textContent=this.session?(this.sample?'Disconnect':'Cancel'):lost?'Reconnect':'Connect Field Controller';
@@ -789,13 +823,13 @@ function cancelCount(){
 }
 function beginCount(run){
  if(countIn||document.hidden)return;
- const s=remote.session,c=countIn={n:3,end:performance.now()+3000};
+ const s=remote.session,c=countIn={n:3,end:performance.now()+3000,mode:remote.sample?.id};
  $('view').value='Live clock';
  function pulse(){
   if(countIn!==c)return;
   const ms=c.end-performance.now();
   if(document.hidden||s!==remote.session||ms<(c.n-1)*1000-350||
-    (s&&(!s.armed||!remote.sample||remote.sample.running||s.request||performance.now()-remote.at>1000))){
+    (s&&(!s.armed||!remote.sample||remote.sample.id!==c.mode||remote.sample.running||s.request||performance.now()-remote.at>1000))){
    cancelCount();return
   }
   if(!c.n){countIn=null;run();tick();return}
@@ -849,7 +883,7 @@ function paintRoom(){
  const hw=remote.active;
  if($('dock')){
   $('source').textContent=hw?'Field controller · Timer only':'Standalone · Station simulation';
-  const solo=hw||!!skill;
+  const solo=hw?!remote.sample?.match:!!skill;
   $('formats').hidden=hw;
   for(const b of document.querySelectorAll('[data-format]'))b.setAttribute('aria-pressed',String(format===b.dataset.format));
   $('soloTeam').hidden=!solo;
@@ -873,7 +907,7 @@ function paintRoom(){
   $('allOff').disabled=!!(armed&&remote.session.request==='STOP');
   $('allOff').textContent=!hw?'Disable all':canUnlock?'Unlock start':countIn?'Cancel & lock start':armed&&(remote.sample.running||remote.session.request==='START')?'Stop & lock start':'Lock start';
   if(armed){
-   $('stationTitle').textContent=startLocked?'Laptop start locked':'Bench controls';
+   $('stationTitle').textContent=startLocked?'Laptop start locked':remote.session.driverTest?'Driver test':'Bench controls';
    $('stationNote').textContent='Lock blocks starts from this page only. The board buttons still work. Robot state unknown.';
   }
   for(const b of document.querySelectorAll('[data-port]')){
@@ -882,11 +916,11 @@ function paintRoom(){
    b.textContent=hw?'Disable unavailable':off?'Disabled · Enable':live()?'Running · Disable':phase==='Ready'?'Ready · Disable':'Disabled · Lock out';
    b.classList.toggle('off',!hw&&off)
   }
-  if(hw)$('sequence').textContent=remote.sample?'Skills · '+remote.sample.mode+' · Board timer':'Waiting for controller';
+  if(hw)$('sequence').textContent=remote.sample?remote.sample.title+' · '+['1:00','1:00','0:15','1:45'][remote.sample.id]+' board timer':'Waiting for controller';
   if(!hw){
    if(skill)$('go').textContent='Start '+format;
-   if(!countIn&&phase==='Scoring break')$('phase').textContent='Disabled · Auto scoring';
-   if(!countIn&&phase==='Complete')$('phase').textContent='Disabled · Final scoring';
+   if(!countIn&&phase==='Scoring break')$('phase').textContent='Auto scoring · Clock paused';
+   if(!countIn&&phase==='Complete')$('phase').textContent='Final scoring · Clock ended';
    if(skill?blocked.has(0):blocked.size===4)$('go').disabled=true;
   }
   document.querySelectorAll('.lights i').forEach((l,i)=>l.classList.toggle('lit',!!countIn&&i<=3-countIn.n));
