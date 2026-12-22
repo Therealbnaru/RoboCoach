@@ -7,9 +7,6 @@ window.RCReplays = (() => {
   if(tag==='button')x.type='button';
   parent.append(x);return x;
  };
- const link=(p,text,url)=>{
-  const a=el(p,'a',text);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;
- };
  const videoId=url=>{
   try{
    const u=new URL(url),host=u.hostname.replace(/^(www|m|music)\./,'');
@@ -43,14 +40,19 @@ window.RCReplays = (() => {
   const runs=event.broadcasts?.filter(x=>ms>=Date.parse(x.start)&&ms<Date.parse(x.end));
   const run=runs?.length===1?runs[0]:null;
   if(run)return {id:run.id,kind:'Estimated',at:Math.round((ms-Date.parse(run.start))/1000)};
-  if(event.id&&(!event.date||event.date===g.time.slice(0,10)))return {id:event.id,kind:'Full stream'};
-  return {channel:event.channel,kind:event.channel?'Channel':'Find video'};
+  return {kind:'Unavailable'};
  }
- function play(g,v,refresh){
-  const d=el(document.body,'dialog',null,'rc-watch');
+ let active;
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')active?.close()});
+ document.addEventListener('click',e=>{if(active&&!active.panel.getClientRects().length)active.close()});
+ function play(g,v,refresh,box){
+  active?.close();
+  const d=el(box,'section',null,'rc-watch');
+  box.querySelector('.replay-list').before(d);
   const head=el(d,'div',null,'replay-head');el(head,'b',g.name+' · '+v.kind);
-  const close=el(head,'button','Close ×');close.onclick=()=>d.close();
-  d.onclose=()=>d.remove();d.onclick=e=>{if(e.target===d)d.close()};
+  const close=el(head,'button','Close ×');
+  active={panel:d,close(){clearInterval(check);player?.destroy();d.remove();active=null}};
+  close.onclick=active.close;
   el(d,'p',g.event);const frame=el(d,'iframe');frame.title=g.name+' match replay';
   frame.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';frame.allowFullscreen=true;
   let player;
@@ -58,7 +60,7 @@ window.RCReplays = (() => {
   sync.hidden=!g.actual||!g.code||v.kind==='Match video'||v.kind==='Saved clip';
   sync.disabled=true;
   const note=el(d,'small');
-  if(!sync.hidden)note.textContent='Pause at the start of '+g.name+' to estimate the rest of this session.';
+  if(!sync.hidden)note.textContent=(v.kind==='Estimated'?'Estimated from broadcast timing. ':'')+'Pause at the start of '+g.name+' to estimate the rest of this session.';
   const origin='https://www.youtube-nocookie.com';
   if(!sync.hidden&&!window.YT&&!document.getElementById('rc-yt-api')){
    const script=el(document.head,'script');script.id='rc-yt-api';script.src='https://www.youtube.com/iframe_api';
@@ -68,14 +70,13 @@ window.RCReplays = (() => {
    if(sync.hidden)return;
    clearInterval(check);let tries=0;
    check=setInterval(()=>{
-    if(!d.open||++tries>80){clearInterval(check);return}
+    if(!d.isConnected||++tries>80){clearInterval(check);return}
     if(window.YT?.Player){
      clearInterval(check);
      player=new YT.Player(frame,{events:{onReady:()=>{sync.disabled=false}}});
     }
    },150)
   }
-  d.onclose=()=>{clearInterval(check);player?.destroy();d.remove()};
   sync.onclick=()=>{
    const position=Math.floor(player?.getCurrentTime());
    if(!Number.isFinite(position))return;
@@ -99,9 +100,8 @@ window.RCReplays = (() => {
     el(foot,'b',stamp(at));
     el(foot,'button','+10s').onclick=()=>{at+=10;draw()};
    }
-   link(foot,'Open on YouTube ↗','https://www.youtube.com/watch?v='+v.id+'&t='+start+'s');
   };
-  draw();d.showModal();
+  draw();d.scrollIntoView({block:'nearest'});
  }
  function mount(parent,n,rows){
   const box=el(parent,'section',null,'rc-replays');
@@ -112,7 +112,7 @@ window.RCReplays = (() => {
   el(select,'option','All events').value='';
   events.forEach((title,id)=>el(select,'option',title).value=id);
   const info=el(box,'div',null,'hint'),list=el(box,'div',null,'replay-list');
-  const editor=el(box,'details');el(editor,'summary','Link a match or sync a stream');
+  const editor=el(box,'details');el(editor,'summary','Adjust replay links and timing');
   const form=el(editor,'form');const pick=el(form,'select');pick.setAttribute('aria-label','Match to link');
   const url=el(form,'input');url.type='url';url.placeholder='YouTube video or livestream URL';url.required=true;url.setAttribute('aria-label',url.placeholder);
   const at=el(form,'input');at.placeholder='Start time · 1:23:45 or 06:20';at.setAttribute('aria-label',at.placeholder);
@@ -140,7 +140,7 @@ window.RCReplays = (() => {
    if(reset){pick.replaceChildren();for(const g of visible)el(pick,'option',g.name+' · '+g.event).value=g.id}
    const items=visible.map(g=>({g,v:source(g)}));
    const ready=items.filter(x=>x.v.id&&x.v.kind!=='Full stream');
-   info.textContent=ready.length+' linked or estimated · '+visible.length+' matches · Scores shown for '+n+' first';
+   info.textContent=ready.length+' playable · '+visible.length+' matches · Scores shown for '+n+' first';
    list.replaceChildren();
    let limit=4;
    function show(){
@@ -153,10 +153,8 @@ window.RCReplays = (() => {
      el(meta,'small',g.event);
      el(meta,'small',g.red.join(' + ')+'  vs  '+g.blue.join(' + '));
      const actions=el(row,'div',null,'replay-actions');
-     if(v.id)el(actions,'button','▶ '+v.kind,'watch-btn').onclick=()=>play(g,v,()=>render(false));
-     else link(actions,v.channel?'Channel ↗':'Find video ↗',v.channel?'https://www.youtube.com/'+v.channel:'https://www.youtube.com/results?search_query='+encodeURIComponent(g.event+' '+n+' '+g.name+' VEX Override'));
-     const edit=el(actions,'button','Link');edit.setAttribute('aria-label','Link video for '+g.name);
-     edit.onclick=()=>{pick.value=g.id;editor.open=true;load();url.focus()};
+     if(v.id)el(actions,'button','▶ '+(v.kind==='Estimated'?'Estimated replay':v.kind),'watch-btn').onclick=()=>play(g,v,()=>render(false),box);
+     else el(actions,'small','Replay unavailable');
     }
     if(limit<sorted.length)el(list,'button','Show more ('+(sorted.length-limit)+')').onclick=()=>{limit+=12;show()};
    }
@@ -180,7 +178,7 @@ window.RCReplays = (() => {
    else if(confirm('Remove the stream sync for this division and day?'))localStorage.removeItem(key(g));
    render(false)
   };
-  pick.onchange=load;select.onchange=()=>render(true);render(true)
+  pick.onchange=load;select.onchange=()=>{box.querySelector('.rc-watch button')?.click();render(true)};render(true)
  }
  return {mount};
 })();

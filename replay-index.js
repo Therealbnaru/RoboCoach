@@ -7,10 +7,24 @@ window.RCReplayIndex = {
       "channel": "@vexmenrobotics"
     },
     "RE-V5RC-26-4213": {
-      "id": "Iyk7-I85dUE"
+      "id": "Iyk7-I85dUE",
+      "broadcasts": [
+        {
+          "id": "Iyk7-I85dUE",
+          "start": "2026-11-14T17:08:26+00:00",
+          "end": "2026-11-14T18:56:05+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-4214": {
-      "id": "wLq7bpxQR6M"
+      "id": "wLq7bpxQR6M",
+      "broadcasts": [
+        {
+          "id": "wLq7bpxQR6M",
+          "start": "2026-11-14T21:06:31+00:00",
+          "end": "2026-11-14T23:17:38+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-4503": {
       "channel": "@ASIJ_TV"
@@ -22,7 +36,14 @@ window.RCReplayIndex = {
       "channel": "@plainwellroboticsclub7983"
     },
     "RE-V5RC-26-5457": {
-      "id": "9H5_EPgcysg"
+      "id": "9H5_EPgcysg",
+      "broadcasts": [
+        {
+          "id": "9H5_EPgcysg",
+          "start": "2026-02-07T14:58:51+00:00",
+          "end": "2026-02-08T05:52:42+00:00"
+        }
+      ]
     },
     "VE-V5-26-65846": {
       "channel": "@plainwellroboticsclub7983"
@@ -64,13 +85,34 @@ window.RCReplayIndex = {
       "id": "dejfCm5zZVg"
     },
     "RE-V5RC-26-5037": {
-      "id": "mzvuUH6QtSg"
+      "id": "mzvuUH6QtSg",
+      "broadcasts": [
+        {
+          "id": "mzvuUH6QtSg",
+          "start": "2026-01-03T15:01:26+00:00",
+          "end": "2026-01-04T04:53:05+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-5038": {
-      "id": "mzvuUH6QtSg"
+      "id": "mzvuUH6QtSg",
+      "broadcasts": [
+        {
+          "id": "mzvuUH6QtSg",
+          "start": "2026-01-03T15:01:26+00:00",
+          "end": "2026-01-04T04:53:05+00:00"
+        }
+      ]
     },
     "VE-V5-26-66203": {
-      "id": "16ZWf7z6lWU"
+      "id": "16ZWf7z6lWU",
+      "broadcasts": [
+        {
+          "id": "16ZWf7z6lWU",
+          "start": "2026-02-07T14:36:21+00:00",
+          "end": "2026-02-07T23:16:45+00:00"
+        }
+      ]
     },
     "VE-V5-26-66262": {
       "channel": "@RoboticsInstituteofMaine"
@@ -82,7 +124,14 @@ window.RCReplayIndex = {
       "channel": "@igniterobotics"
     },
     "RE-V5RC-26-4702": {
-      "id": "SsTaU-Ll-qM"
+      "id": "SsTaU-Ll-qM",
+      "broadcasts": [
+        {
+          "id": "SsTaU-Ll-qM",
+          "start": "2026-12-12T16:43:49+00:00",
+          "end": "2026-12-12T18:18:11+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-5389": {
       "channel": "channel/UC-grQ9qvMoKXjtxOPDrC-yg"
@@ -94,13 +143,34 @@ window.RCReplayIndex = {
       "channel": "@CovCath1925"
     },
     "VE-V5-26-66367": {
-      "id": "ASr_ASXo6K8"
+      "id": "ASr_ASXo6K8",
+      "broadcasts": [
+        {
+          "id": "ASr_ASXo6K8",
+          "start": "2026-02-07T17:37:57+00:00",
+          "end": "2026-02-08T00:09:48+00:00"
+        }
+      ]
     },
     "VE-V5-26-66368": {
-      "id": "FQi8zQlOcYc"
+      "id": "FQi8zQlOcYc",
+      "broadcasts": [
+        {
+          "id": "FQi8zQlOcYc",
+          "start": "2026-02-07T17:37:46+00:00",
+          "end": "2026-02-08T01:55:08+00:00"
+        }
+      ]
     },
     "VE-V5-26-67098": {
-      "id": "bgD0-fgl4-k"
+      "id": "bgD0-fgl4-k",
+      "broadcasts": [
+        {
+          "id": "bgD0-fgl4-k",
+          "start": "2026-01-10T20:11:26+00:00",
+          "end": "2026-01-11T05:53:30+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-5340": {
       "channel": "@UglyRobotics"
@@ -175,7 +245,14 @@ window.RCReplayIndex = {
       "channel": "@ohiovexrobotics"
     },
     "VE-V5-26-66758": {
-      "id": "-dKhmmycIoQ"
+      "id": "-dKhmmycIoQ",
+      "broadcasts": [
+        {
+          "id": "-dKhmmycIoQ",
+          "start": "2026-03-07T16:37:07+00:00",
+          "end": "2026-03-08T00:43:57+00:00"
+        }
+      ]
     },
     "VE-V5-26-67508": {
       "channel": "@robotrev"
@@ -193,16 +270,37 @@ window.RCReplayIndex = {
       "channel": "@SUHSDSTEAM"
     },
     "RE-V5RC-26-4215": {
-      "id": "_ocdVAisggw"
+      "id": "_ocdVAisggw",
+      "broadcasts": [
+        {
+          "id": "_ocdVAisggw",
+          "start": "2026-09-26T16:50:34+00:00",
+          "end": "2026-09-26T22:48:55+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-4461": {
-      "id": "T_GiijIuoVM"
+      "id": "T_GiijIuoVM",
+      "broadcasts": [
+        {
+          "id": "T_GiijIuoVM",
+          "start": "2026-09-26T13:41:26+00:00",
+          "end": "2026-09-26T20:15:00+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-4632": {
       "id": "dejfCm5zZVg"
     },
     "RE-V5RC-26-4246": {
-      "id": "tpSu4gJw6q0"
+      "id": "tpSu4gJw6q0",
+      "broadcasts": [
+        {
+          "id": "tpSu4gJw6q0",
+          "start": "2026-09-26T12:28:50+00:00",
+          "end": "2026-09-26T23:07:39+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-4534": {
       "id": "6S-7L5Uvl98"
@@ -219,7 +317,14 @@ window.RCReplayIndex = {
     "RE-V5RC-26-4846": {
       "channel": "@AlchemyGlobalSTEM",
       "id": "_sHJnULsWzM",
-      "date": "2026-10-10"
+      "date": "2026-10-10",
+      "broadcasts": [
+        {
+          "id": "_sHJnULsWzM",
+          "start": "2026-10-10T11:55:07+00:00",
+          "end": "2026-10-10T20:43:50+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-4242": {
       "channel": "@castonrobotics"
@@ -231,10 +336,24 @@ window.RCReplayIndex = {
       "channel": "@UglyRobotics"
     },
     "RE-V5RC-26-4576": {
-      "id": "4WHf-g-Qtcc"
+      "id": "4WHf-g-Qtcc",
+      "broadcasts": [
+        {
+          "id": "4WHf-g-Qtcc",
+          "start": "2026-10-17T14:22:49+00:00",
+          "end": "2026-10-17T19:15:45+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-4982": {
-      "id": "gIXlJm1aV_o"
+      "id": "gIXlJm1aV_o",
+      "broadcasts": [
+        {
+          "id": "gIXlJm1aV_o",
+          "start": "2026-10-17T16:48:48+00:00",
+          "end": "2026-10-17T23:54:04+00:00"
+        }
+      ]
     },
     "VE-V5-26-65955": {
       "channel": "@cteearobotics8294"
@@ -243,7 +362,14 @@ window.RCReplayIndex = {
       "channel": "@roboticsisez"
     },
     "RE-V5RC-26-4219": {
-      "id": "ddy_jjgFO44"
+      "id": "ddy_jjgFO44",
+      "broadcasts": [
+        {
+          "id": "ddy_jjgFO44",
+          "start": "2026-10-24T13:11:33+00:00",
+          "end": "2026-10-24T22:17:12+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-4574": {
       "channel": "@margarettrent2631"
@@ -264,31 +390,87 @@ window.RCReplayIndex = {
       "channel": "@ArborViewTelevision"
     },
     "VE-V5-26-66120": {
-      "id": "88mJD4lB7k0"
+      "id": "88mJD4lB7k0",
+      "broadcasts": [
+        {
+          "id": "88mJD4lB7k0",
+          "start": "2026-10-24T14:40:33+00:00",
+          "end": "2026-10-24T20:56:56+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-4212": {
-      "id": "aPlgfR1hr7M"
+      "id": "aPlgfR1hr7M",
+      "broadcasts": [
+        {
+          "id": "aPlgfR1hr7M",
+          "start": "2026-10-31T16:14:41+00:00",
+          "end": "2026-10-31T16:44:14+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-4234": {
-      "id": "3XiT_3haGR4"
+      "id": "3XiT_3haGR4",
+      "broadcasts": [
+        {
+          "id": "3XiT_3haGR4",
+          "start": "2026-10-31T13:25:42+00:00",
+          "end": "2026-11-01T00:19:57+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-4759": {
       "channel": "@kristimatlack772"
     },
     "VE-V5-26-65686": {
-      "id": "TNCuP2-dGHw"
+      "id": "TNCuP2-dGHw",
+      "broadcasts": [
+        {
+          "id": "TNCuP2-dGHw",
+          "start": "2026-10-31T13:49:22+00:00",
+          "end": "2026-10-31T14:00:46+00:00"
+        }
+      ]
     },
     "VE-V5-26-65720": {
-      "id": "v1vQEwrwngY"
+      "id": "v1vQEwrwngY",
+      "broadcasts": [
+        {
+          "id": "v1vQEwrwngY",
+          "start": "2026-10-31T13:25:41+00:00",
+          "end": "2026-10-31T20:22:42+00:00"
+        }
+      ]
     },
     "VE-V5-26-65956": {
-      "id": "BfC5xHLMdbg"
+      "id": "BfC5xHLMdbg",
+      "broadcasts": [
+        {
+          "id": "BfC5xHLMdbg",
+          "start": "2026-10-31T12:17:08+00:00",
+          "end": "2026-10-31T21:43:14+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-4596": {
-      "id": "LmBIKUcyCoI"
+      "id": "LmBIKUcyCoI",
+      "broadcasts": [
+        {
+          "id": "LmBIKUcyCoI",
+          "start": "2026-10-31T13:08:48+00:00",
+          "end": "2026-10-31T22:01:10+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-4351": {
-      "id": "9H4powqTyUA"
+      "id": "9H4powqTyUA",
+      "broadcasts": [
+        {
+          "id": "9H4powqTyUA",
+          "start": "2026-11-07T15:23:26+00:00",
+          "end": "2026-11-07T23:10:00+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-4701": {
       "channel": "@lmsvideowall2484"
@@ -300,16 +482,44 @@ window.RCReplayIndex = {
       "channel": "@supernovarobotics3324"
     },
     "RE-V5RC-26-5118": {
-      "id": "-YRrALicJ3M"
+      "id": "-YRrALicJ3M",
+      "broadcasts": [
+        {
+          "id": "-YRrALicJ3M",
+          "start": "2026-11-07T15:31:21+00:00",
+          "end": "2026-11-07T22:50:30+00:00"
+        }
+      ]
     },
     "VE-V5-26-66057": {
-      "id": "zix-9q6S2dA"
+      "id": "zix-9q6S2dA",
+      "broadcasts": [
+        {
+          "id": "zix-9q6S2dA",
+          "start": "2026-11-07T14:21:53+00:00",
+          "end": "2026-11-07T15:12:23+00:00"
+        }
+      ]
     },
     "VE-V5-26-66538": {
-      "id": "Vs-KnLh8L9E"
+      "id": "Vs-KnLh8L9E",
+      "broadcasts": [
+        {
+          "id": "Vs-KnLh8L9E",
+          "start": "2026-11-07T16:01:36+00:00",
+          "end": "2026-11-07T20:46:07+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-4223": {
-      "id": "1VaNmuUAsVA"
+      "id": "1VaNmuUAsVA",
+      "broadcasts": [
+        {
+          "id": "1VaNmuUAsVA",
+          "start": "2026-11-08T14:38:00+00:00",
+          "end": "2026-11-08T14:40:15+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-5240": {
       "channel": "@supernovarobotics3324"
@@ -318,13 +528,34 @@ window.RCReplayIndex = {
       "channel": "@WHRobotics1"
     },
     "VE-V5-26-65660": {
-      "id": "Pg9DbOPRrX0"
+      "id": "Pg9DbOPRrX0",
+      "broadcasts": [
+        {
+          "id": "Pg9DbOPRrX0",
+          "start": "2026-11-13T14:01:00+00:00",
+          "end": "2026-11-13T19:56:41+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-4653": {
-      "id": "IiwYiwHgHJY"
+      "id": "IiwYiwHgHJY",
+      "broadcasts": [
+        {
+          "id": "IiwYiwHgHJY",
+          "start": "2026-11-14T15:11:59+00:00",
+          "end": "2026-11-14T23:03:12+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-4983": {
-      "id": "oxCzx8uHouU"
+      "id": "oxCzx8uHouU",
+      "broadcasts": [
+        {
+          "id": "oxCzx8uHouU",
+          "start": "2026-11-14T16:34:53+00:00",
+          "end": "2026-11-15T00:17:22+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-5021": {
       "channel": "@WHRobotics1"
@@ -336,34 +567,83 @@ window.RCReplayIndex = {
       "id": "NeHNjY7oFY4"
     },
     "VE-V5-26-65815": {
-      "id": "BbyBtzbTfSc"
+      "id": "BbyBtzbTfSc",
+      "broadcasts": [
+        {
+          "id": "BbyBtzbTfSc",
+          "start": "2026-11-14T14:46:56+00:00",
+          "end": "2026-11-15T05:14:50+00:00"
+        }
+      ]
     },
     "VE-V5-26-65855": {
       "id": "UYObaJ5lN34"
     },
     "VE-V5-26-66664": {
-      "id": "BrfFTY6YNU4"
+      "id": "BrfFTY6YNU4",
+      "broadcasts": [
+        {
+          "id": "BrfFTY6YNU4",
+          "start": "2026-11-14T08:50:39+00:00",
+          "end": "2026-11-14T14:42:46+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-4984": {
-      "id": "WKZZXeh5J38"
+      "id": "WKZZXeh5J38",
+      "broadcasts": [
+        {
+          "id": "WKZZXeh5J38",
+          "start": "2026-11-15T16:03:37+00:00",
+          "end": "2026-11-15T16:25:12+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-5284": {
-      "id": "UkEmovGTJuU"
+      "id": "UkEmovGTJuU",
+      "broadcasts": [
+        {
+          "id": "UkEmovGTJuU",
+          "start": "2026-11-15T15:39:38+00:00",
+          "end": "2026-11-16T01:08:23+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-5235": {
       "channel": "channel/UCaWzcZC0Akf_15WRrdIopBg"
     },
     "RE-V5RC-26-5232": {
-      "id": "EywbjiB_Seg"
+      "id": "EywbjiB_Seg",
+      "broadcasts": [
+        {
+          "id": "EywbjiB_Seg",
+          "start": "2026-11-21T19:01:14+00:00",
+          "end": "2026-11-22T00:42:01+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-5322": {
       "id": "ZWg_LzBWL7M"
     },
     "VE-V5-26-65827": {
-      "id": "Ekk8-ntmpGE"
+      "id": "Ekk8-ntmpGE",
+      "broadcasts": [
+        {
+          "id": "Ekk8-ntmpGE",
+          "start": "2026-11-21T14:30:39+00:00",
+          "end": "2026-11-21T22:31:58+00:00"
+        }
+      ]
     },
     "VE-V5-26-65888": {
-      "id": "d6b7e_hl-F4"
+      "id": "d6b7e_hl-F4",
+      "broadcasts": [
+        {
+          "id": "d6b7e_hl-F4",
+          "start": "2026-11-21T13:00:20+00:00",
+          "end": "2026-11-21T22:46:56+00:00"
+        }
+      ]
     },
     "VE-V5-26-65904": {
       "id": "We4QwQsJQaI"
@@ -372,13 +652,27 @@ window.RCReplayIndex = {
       "id": "We4QwQsJQaI"
     },
     "VE-V5-26-66881": {
-      "id": "XwRD_p-UB7I"
+      "id": "XwRD_p-UB7I",
+      "broadcasts": [
+        {
+          "id": "XwRD_p-UB7I",
+          "start": "2026-11-21T15:03:46+00:00",
+          "end": "2026-11-21T22:17:22+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-5237": {
       "channel": "channel/UCaWzcZC0Akf_15WRrdIopBg"
     },
     "VE-V5-26-65581": {
-      "id": "C9J_o5l6DhM"
+      "id": "C9J_o5l6DhM",
+      "broadcasts": [
+        {
+          "id": "C9J_o5l6DhM",
+          "start": "2026-12-04T14:20:37+00:00",
+          "end": "2026-12-04T19:56:38+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-4276": {
       "channel": "@1xRobotics"
@@ -399,7 +693,14 @@ window.RCReplayIndex = {
       "channel": "channel/UCfYLoXdoqYwL8IH5vM37GUQ"
     },
     "RE-V5RC-26-5333": {
-      "id": "uE-SOQCh6Vg"
+      "id": "uE-SOQCh6Vg",
+      "broadcasts": [
+        {
+          "id": "uE-SOQCh6Vg",
+          "start": "2026-12-05T13:47:39+00:00",
+          "end": "2026-12-05T23:02:41+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-5387": {
       "channel": "channel/UC-grQ9qvMoKXjtxOPDrC-yg"
@@ -411,7 +712,14 @@ window.RCReplayIndex = {
       "channel": "@VistaRobotics"
     },
     "VE-V5-26-65567": {
-      "id": "Wao9OhpsQdw"
+      "id": "Wao9OhpsQdw",
+      "broadcasts": [
+        {
+          "id": "Wao9OhpsQdw",
+          "start": "2026-12-04T14:01:25+00:00",
+          "end": "2026-12-04T14:41:32+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-4738": {
       "channel": "@PlacerRobotics"
@@ -420,10 +728,24 @@ window.RCReplayIndex = {
       "channel": "@roboticsisez"
     },
     "RE-V5RC-26-5274": {
-      "id": "1F45-xeGKp0"
+      "id": "1F45-xeGKp0",
+      "broadcasts": [
+        {
+          "id": "1F45-xeGKp0",
+          "start": "2026-12-11T17:25:58+00:00",
+          "end": "2026-12-12T01:11:54+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-4493": {
-      "id": "hMBMDBqVKS4"
+      "id": "hMBMDBqVKS4",
+      "broadcasts": [
+        {
+          "id": "hMBMDBqVKS4",
+          "start": "2026-12-12T16:14:00+00:00",
+          "end": "2026-12-13T01:14:55+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-4689": {
       "channel": "@margarettrent2631"
@@ -432,34 +754,83 @@ window.RCReplayIndex = {
       "channel": "@margarettrent2631"
     },
     "RE-V5RC-26-4985": {
-      "id": "EtFcv0fV2qE"
+      "id": "EtFcv0fV2qE",
+      "broadcasts": [
+        {
+          "id": "EtFcv0fV2qE",
+          "start": "2026-12-12T16:41:01+00:00",
+          "end": "2026-12-13T00:05:58+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-5056": {
       "channel": "@ndvex"
     },
     "VE-V5-26-66249": {
-      "id": "hVzGbdmrYy0"
+      "id": "hVzGbdmrYy0",
+      "broadcasts": [
+        {
+          "id": "hVzGbdmrYy0",
+          "start": "2026-12-12T15:56:24+00:00",
+          "end": "2026-12-12T21:42:57+00:00"
+        }
+      ]
     },
     "VE-V5-26-66465": {
-      "id": "Her5W0DC-_g"
+      "id": "Her5W0DC-_g",
+      "broadcasts": [
+        {
+          "id": "Her5W0DC-_g",
+          "start": "2026-12-12T15:40:35+00:00",
+          "end": "2026-12-12T21:39:10+00:00"
+        }
+      ]
     },
     "VE-V5-26-66927": {
-      "id": "2kIUzn-Fh2k"
+      "id": "2kIUzn-Fh2k",
+      "broadcasts": [
+        {
+          "id": "2kIUzn-Fh2k",
+          "start": "2026-12-12T14:51:48+00:00",
+          "end": "2026-12-13T01:51:54+00:00"
+        }
+      ]
     },
     "VE-V5-26-66950": {
-      "id": "2d5o65ZzMbE"
+      "id": "2d5o65ZzMbE",
+      "broadcasts": [
+        {
+          "id": "2d5o65ZzMbE",
+          "start": "2026-12-12T15:14:27+00:00",
+          "end": "2026-12-13T01:26:06+00:00"
+        }
+      ]
     },
     "VE-V5-26-66768": {
       "id": "6VMlyKRt-Tc"
     },
     "VE-V5-26-65762": {
-      "id": "DJb69bb3lGc"
+      "id": "DJb69bb3lGc",
+      "broadcasts": [
+        {
+          "id": "DJb69bb3lGc",
+          "start": "2026-12-16T21:27:45+00:00",
+          "end": "2026-12-17T01:56:04+00:00"
+        }
+      ]
     },
     "RE-V5RC-26-4707": {
       "id": "dejfCm5zZVg"
     },
     "VE-V5-26-67362": {
-      "id": "FA0lGunE1Ts"
+      "id": "FA0lGunE1Ts",
+      "broadcasts": [
+        {
+          "id": "FA0lGunE1Ts",
+          "start": "2026-12-19T13:13:39+00:00",
+          "end": "2026-12-19T19:35:53+00:00"
+        }
+      ]
     }
   },
   "matches": {
