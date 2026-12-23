@@ -62,7 +62,6 @@ export function associate(e,matches,index,flags,config,prior,metadata){
    r.clip={id:manual.id,at:manual.at,end:manual.end};r.confidence='verified';r.reason=manual.evidence;continue;
   }
   if(index.matches[r.id]){r.confidence='direct';r.reason='Existing match mapping';continue}
-  if(flag?.hold){hold('Existing timing hold');continue}
   const hits=feeds.filter(b=>matchesFeed(r,b));
   r.candidates=hits.map(b=>b.id);
   if(hits.length!==1){hold(hits.length?'Multiple compatible streams':'No compatible broadcast');continue}
@@ -70,6 +69,7 @@ export function associate(e,matches,index,flags,config,prior,metadata){
   const at=Math.round((t-utc(b.start))/1000)+(b.offset||0);
   const duration=Math.floor((utc(b.end)-utc(b.start))/1000);
   r.proposal={id:b.id,at:Math.max(0,at-5),end:Math.min(duration,at+135)};
+  if(flag?.hold){hold('Existing timing hold');continue}
   if(!r.division||!r.field){hold('Unknown field or division');continue}
   if(overlaps.has(r.id)){hold('Starts less than 120 seconds apart');continue}
   if(at<0||at+135>duration){hold('Truncated window');continue}
