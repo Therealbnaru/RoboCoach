@@ -16,7 +16,7 @@ select{flex:1;min-width:180px}button{cursor:pointer}button:disabled{opacity:.55}
 <h2 id="counts"></h2><main></main>
 <script>
 const $=s=>document.querySelector(s);
-const base='https://raw.githubusercontent.com/Therealbnaru/RoboCoach/replay-data/';
+const base='https://raw.githubusercontent.com/Therealbnaru/RoboCoach-Videos/replay-data/';
 const cache=window.localReplayData;
 const get=async name=>{if(cache)return cache[name];const res=await fetch(base+name+'.json',{cache:'no-cache'});if(!res.ok)throw Error('Not available');return res.json()};
 let current,catalog;

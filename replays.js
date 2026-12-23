@@ -24,7 +24,23 @@ window.RCReplays = (() => {
  };
  const key=g=>'rc.video.1.'+g.code+'.'+g.time.slice(0,10)+'.'+g.division;
 // Public records contain team numbers, match timing and reviewed video IDs only.
-const dailyRoot='https://raw.githubusercontent.com/Therealbnaru/RoboCoach/replay-data/';
+const dailyRoot='https://raw.githubusercontent.com/Therealbnaru/RoboCoach-Videos/replay-data/';
+let indexRequest;
+function loadVideoIndex(){
+ if(!indexRequest){
+  indexRequest=Promise.all(['replay-index','replay-timing'].map(async name=>{
+   const response=await fetch('https://raw.githubusercontent.com/Therealbnaru/RoboCoach-Videos/main/'+name+'.js',{signal:AbortSignal.timeout(8000),credentials:'omit'});
+   if(!response.ok)throw Error('Video index unavailable');
+   const source=await response.text();
+   return JSON.parse(source.slice(source.indexOf('=')+1).trim().replace(/;$/,''));
+  })).then(([index,timing])=>{
+   window.RCReplayIndex=index;
+   window.RCReplayTiming=timing;
+   return true;
+  }).catch(()=>{indexRequest=null;return false});
+ }
+ return indexRequest;
+}
 const dailyRequests=new Map(),dailyEvents=new Map();
 function dailyGet(name){
  if(!dailyRequests.has(name)){
@@ -249,10 +265,10 @@ function dailyClip(g){
    render(false)
   };
   if(typeof fetch==='function'&&typeof AbortSignal!=='undefined'){
-   loadDaily(games).then(ok=>{
+   Promise.all([loadDaily(games),loadVideoIndex()]).then(([ok,loaded])=>{
     if(!box.isConnected||editor.open||box.querySelector('.rc-watch'))return;
-    if(ok)render(true);
-    else info.textContent+=' · Daily update unavailable. Showing bundled links.';
+    render(true);
+    if(!ok||!loaded)info.textContent+=' · Some replay data is unavailable.';
    }).catch(()=>{});
   }
   pick.onchange=load;select.onchange=()=>{box.querySelector('.rc-watch button')?.click();render(true)};render(true)
