@@ -165,6 +165,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  assert.match(await p.innerText('#sequence'),/Match Driver/);
  assert.deepEqual(await p.evaluate(()=>window.received.slice(4)),['START','STOP']);
  await click('#armMatch');
+ const modal=p.getByRole('dialog',{name:'Prepare a bench match?'});
+ for(const [width,height] of [[1320,900],[360,740],[320,568]]){
+  await p.setViewportSize({width,height});
+  assert(await modal.evaluate(d=>d.scrollWidth<=d.clientWidth && d.scrollHeight<=d.clientHeight &&
+   parseFloat(getComputedStyle(d.querySelector('h2')).fontSize)<=24 && d.getBoundingClientRect().bottom<=innerHeight));
+ }
+ await p.setViewportSize({width:1320,height:900});
  await click('#confirmMatch');
  await p.waitForFunction(()=>remote.session.matchTest==='auto'&&!remote.session.request);
  assert.equal(await p.innerText('#clock'),'0:15');
