@@ -63,3 +63,24 @@ test('daily discovery, pagination, official channel, rerun, API failure, no repl
  fail=true;
  await assert.rejects(run({...args,targets:[sku]}));assert.equal(a,file());
 });
+
+test('eight events share twelve searches and same-day repeat does no extra YouTube work',async t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'rc-quotas-'));
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const events=Array.from({length:8},(_,i)=>({...event,sku:'RE-V5RC-26-'+(8100+i),id:8100+i,date:'2026-10-09'}));
+ const request=async url=>{
+  const u=new URL(url),route=u.pathname;
+  if(route.endsWith('/calendar'))return Response.json({meta:{last_page:1},data:events});
+  if(route.endsWith('/matches')){
+   const e=events.find(x=>x.id===+route.split('/')[3]);
+   return Response.json({meta:{last_page:1,total:1,current_page:1},data:[{...m,event:{code:e.sku},id:e.id}]});
+  }
+  if(route.endsWith('/search'))return Response.json({items:[]});
+  throw Error('Unexpected request');
+ };
+ const args={dir,now,request,key:'fixture',config:{sources:{},decisions:{}}};
+ const a=await run(args);
+ assert.equal(a.counts.search,12);assert.equal(Object.keys(a.state.events).length,8);
+ const b=await run(args);assert.equal(b.counts.search,0);
+ assert.deepEqual(JSON.parse(JSON.stringify(a.state)),b.state);
+});
