@@ -282,7 +282,7 @@ function decodeStatus(view) {
 // Hardware writes are available only for the explicitly selected, verified bench unit.
 // A transport ACK does not confirm a mode change. Wait for a new status report.
 const commands=Object.freeze({
- AUTO:[1,1,0,0], DRIVER:[1,1,1,0], MATCH:[1,1,2,0], START:[1,2,0,0], STOP:[1,3,0,0]
+ AUTO:[1,1,0,0], DRIVER:[1,1,1,0], MATCH:[1,1,2,0], MATCH_DRIVER:[1,1,3,0], START:[1,2,0,0], STOP:[1,3,0,0]
 });
 async function identifyTimer(primary,device){
  try{
@@ -304,39 +304,43 @@ function queueBoard(s,op){
  remote.paint();
  if(!s.polling){clearTimeout(s.timer);s.poll()}
 }
-function prepareMatch(){
+function prepareMatch(driverOnly=false){
  const s=remote.session,x=remote.sample;
  if(!s?.control||!x||x.running||s.request||countIn||startLocked||performance.now()-remote.at>1000)return;
  const dialog=document.createElement('dialog');
  dialog.style.cssText='max-width:min(390px,80vw);background:#162333;color:white;border:1px solid #567;border-radius:14px;padding:24px';
- dialog.innerHTML='<form method="dialog"><strong>Prepare a bench match?</strong><p>Disconnect all motors and actuators. Socket 2 can stay enabled after Stop. Check each Brain directly.</p><p>The first 15 seconds use the board’s Auto timer. Teams trigger their own macros in Driver.</p><button autofocus>Cancel</button> <button value="ready" id="confirmMatch">Prepare timer</button></form>';
+ dialog.innerHTML='<form method="dialog"><strong>Prepare a bench match?</strong><p>Disconnect all motors and actuators. Socket 2 can stay enabled after Stop. Check each Brain directly.</p><p>'+(driverOnly?'Select Driver only (1:45). This skips Autonomous.':'Select Alliance Auto (0:15). Verify Auto on each Brain before starting.')+' Preparing changes the mode only.</p><button autofocus>Cancel</button> <button value="ready" id="confirmMatch">Prepare timer</button></form>';
  document.body.append(dialog);
  dialog.onclose=()=>{
  dialog.remove();
  if(dialog.returnValue!=='ready'||s!==remote.session||!remote.sample||remote.sample.id!==x.id||remote.sample.running||s.request||countIn||startLocked||performance.now()-remote.at>1000)return;
  s.driverTest=false;s.armed=true;s.preview=null;s.matchTest='prepare';s.feedback='';
- if(x.id===2){s.matchTest='macro';tick()}else queueBoard(s,'MATCH');
+ s.matchOp=driverOnly?'MATCH_DRIVER':'MATCH';
+ if(x.id===commands[s.matchOp][2]){
+  s.matchTest=driverOnly?'driverReady':'auto';
+  tick()
+ }else queueBoard(s,s.matchOp);
  };
  dialog.showModal();
 }
 function observeMatch(s,prev,x){
  if(s.matchTest==='prepare'){
-  if(x.id===2&&!x.running&&s.request==='MATCH'&&s.sent)s.matchTest='macro';
-  else if(!x.running&&s.request==='MATCH'&&x.id===prev.id)return;
+  if(!x.running&&s.request===s.matchOp&&s.sent&&x.id===commands[s.matchOp][2])s.matchTest=x.id===2?'auto':'driverReady';
+  else if(!x.running&&s.request===s.matchOp&&x.id===prev.id)return;
   else s.matchTest=null;
- }else if(s.matchTest==='macro'&&prev.id===2&&prev.running&&x.id===3&&!x.running){
+ }else if(s.matchTest==='auto'&&prev.id===2&&prev.running&&x.id===3&&!x.running){
   s.matchTest='hold';cue(330);
  }else if(x.id!==prev.id){
   s.matchTest=null;
  }else if(prev.running&&!x.running){
   s.matchTest='end';cue(330);
- }else if(x.running&&s.matchTest==='hold')s.matchTest='driver';
+ }else if(x.running&&['hold','driverReady'].includes(s.matchTest))s.matchTest='driver';
  if(!s.matchTest){s.armed=false;clearRequest(s);s.feedback=''}
 }
 function checkRequest(s,x){
  const op=s.request;
  if(!op||!s.sent)return;
- const ok=op==='STOP'?!x.running:op==='START'?x.running:op==='MATCH'?x.id===2&&!x.running:x.mode===op&&!x.running;
+ const ok=op==='STOP'?!x.running:op==='START'?x.running:(op==='MATCH'||op==='MATCH_DRIVER')?x.id===commands[op][2]&&!x.running:x.mode===op&&!x.running;
  if(ok){
   if(op==='START')cue(880);
   clearRequest(s);
@@ -350,8 +354,8 @@ let startLocked=false;
 function paintCommands(s,x){
  $('boardNote').hidden=!x;
  if(x)$('boardNote').textContent=s?.control?
- 'Bench only · Keep motors disconnected. Socket 2 left the Brain enabled with the timer stopped.'+(x.mode==='AUTO'?' Auto tests ran Driver.':''):
- x.mode==='AUTO'?'Auto timer only. The test Brain entered Driver during both Auto modes. Keep motors disconnected.':
+ 'Bench only · Keep motors disconnected. Socket 2 left the Brain enabled with the timer stopped.'+(x.mode==='AUTO'?' Verify Auto on the Brain. Earlier tests sometimes ran Driver.':''):
+ x.mode==='AUTO'?'Auto timer only. Verify Autonomous on the Brain. Keep motors disconnected.':
  x.match?'Match Driver · Monitor only. Use the board buttons. Robot state unknown.':
  'Driver Skills · 60 seconds. Verify enable and disable on the Brain. Bluetooth Stop is not an emergency stop.';
  const compact=tab!=='Field Control';
@@ -371,10 +375,10 @@ function paintCommands(s,x){
   b.hidden=!!(s.driverTest||s.matchTest)&&['AUTO','DRIVER'].includes(op);
   b.classList.toggle('driverAction',!!(s.driverTest||s.matchTest));
   if(op==='START'){
-   b.hidden=!!s.matchTest&&(!['macro','hold'].includes(s.matchTest)||x.running);
-   b.textContent=s.matchTest?(x.id===2?'Start macros · 0:15':'Start Driver · 1:45'):s.driverTest?'Request Driver · 60 s':'Start timer';
+   b.hidden=!!s.matchTest&&(!['auto','hold','driverReady'].includes(s.matchTest)||x.running);
+   b.textContent=s.matchTest?(x.id===2?'Start Auto · 0:15':'Start Driver · 1:45'):s.driverTest?'Request Driver · 60 s':'Start timer';
   }
-  if(op==='STOP')b.textContent=countIn?'Cancel start':s.driverTest||s.matchTest?'Request Stop':'Stop timer';
+  if(op==='STOP')b.textContent=countIn?'Cancel start':s.matchTest?'Request Stop · All ports':s.driverTest?'Request Stop':'Stop timer';
   b.disabled=op==='STOP'?(!x.running&&s.request!=='START')||s.request==='STOP':startLocked||x.running||!!s.request||op===x.mode;
   if(op==='AUTO'||op==='DRIVER')b.setAttribute('aria-pressed',String(op===x.mode))
  }
@@ -399,7 +403,7 @@ for(const b of $('timerKeys').querySelectorAll('button'))b.onclick=()=>{
  if(countIn){if(op==='STOP')cancelCount();return}
  if(!s?.armed||!s.control||b.disabled||!remote.sample||!Object.hasOwn(commands,op))return;
  if(s.matchTest){
-  if(op!=='STOP'&&(op!=='START'||!((s.matchTest==='macro'&&remote.sample.id===2)||(s.matchTest==='hold'&&remote.sample.id===3))))return;
+  if(op!=='STOP'&&(op!=='START'||!((s.matchTest==='auto'&&remote.sample.id===2)||(['hold','driverReady'].includes(s.matchTest)&&remote.sample.id===3))))return;
  }else if(remote.sample.match||s.driverTest&&(remote.sample.id!==1||!['START','STOP'].includes(op)))return;
  if(op!=='STOP'&&(startLocked||s.request||remote.sample.running||performance.now()-remote.at>1000))return;
  function send(){
@@ -480,7 +484,7 @@ const remote={
      this.sample=next;checkRequest(s,next);
      if(this.state==='connecting'&&document.activeElement===$('connectBLE'))$('bleState').focus({preventScroll:true});
      this.at=performance.now();this.name=device.name||'VEX field';this.state='connected';
-     this.reason='Read only · Use the controller buttons to start or stop.';
+     this.reason=s.matchTest?'All ports · Check robot state on each Brain.':'Read only · Use the controller buttons to start or stop.';
      clearTimeout(s.watch);s.watch=setTimeout(s.lost,2400);
      if(!s.checkedBattery||this.at-s.checkedBattery>=30000){
       s.checkedBattery=this.at||1;
@@ -530,9 +534,10 @@ const remote={
   if(!x||elapsed>=2400)return {time:'—:—',label:this.state==='connecting'?'Connecting…':'Controller unavailable',bar:null};
   const ms=Math.max(0,x.remainingMs-(x.running?elapsed:0));
   const stage=this.session?.matchTest;
+  if(stage==='driverReady')return {time:'1:45',label:'Driver ready',bar:null};
   if(stage==='hold')return {time:'1:45',label:'Scoring hold · Driver ready',bar:null};
-  if(stage==='macro'&&!x.running)return {time:'0:15',label:'Team macros · Ready',bar:null};
-  const title=stage&&x.running?(x.id===2?'Team macros':'Driver'):x.title.toUpperCase();
+  if(stage==='auto'&&!x.running)return {time:'0:15',label:'Autonomous · Ready',bar:null};
+  const title=stage&&x.running?(x.id===2?'Autonomous':'Driver'):x.title.toUpperCase();
   return {time:fmt(Math.ceil(ms/1000)),label:title+' · '+(x.running?'Running':'Stopped'),bar:null}
  },
  paint(){
@@ -551,7 +556,7 @@ const remote={
   const label=this.sample?'Connected · '+this.name+' · '+this.clock().label:lost?'Disconnected':this.active?'Connecting…':'Standalone';
   if($('bleState').textContent!==label)$('bleState').textContent=label;
   $('bleState').dataset.state=this.state;
-  if(s?.armed)$('status').textContent=startLocked?'Laptop start locked · Robot state unknown':s.matchTest?'Board match · Motors disconnected':s.driverTest?'Board controls armed · Driver Skills':'Bench only · Keep all competition cables unplugged';else if(this.active)$('status').textContent='Read-only clock · Robot enable state unknown';
+  if(s?.armed)$('status').textContent=startLocked?'Laptop start locked · Robot state unknown':s.matchTest?'Board match · Keep motors disconnected':s.driverTest?'Board controls armed · Driver Skills':'Bench only · Keep all competition cables unplugged';else if(this.active)$('status').textContent='Read-only clock · Robot enable state unknown';
   else if(!practice)$('status').textContent='Timer only · Control robots separately on the Brain';
   $('bleHint').textContent=s?.armed?'Board timer only · Robot state unknown':this.reason||(practice?'Leave simulation to connect.':live()||phase==='Scoring break'?'Finish or reset the local clock before connecting.':'Optional · Mirror the ESP32 clock over Bluetooth.');
   button.textContent=this.session?(this.sample?'Disconnect':'Cancel'):lost?'Reconnect':'Connect Field Controller';
@@ -1031,8 +1036,9 @@ function controlRoom(){
   choose(target);
   $('go').focus();
  };
- $('useLaptop').insertAdjacentHTML('beforebegin','<button id="armMatch" hidden>Prepare board match</button>');
- $('armMatch').onclick=prepareMatch;
+ $('useLaptop').insertAdjacentHTML('beforebegin','<button id="armMatch" hidden>Prepare board match</button><button id="armDriver" hidden>Driver only · 1:45</button>');
+ $('armMatch').onclick=()=>prepareMatch();
+ $('armDriver').onclick=()=>prepareMatch(true);
  team.innerHTML='<label>Skills team<input data-lock id="solo" maxlength="16" placeholder="Team number"></label>';
  $('panel').querySelector('.console').prepend(team);
  $('solo').value=names()[0]||'';
@@ -1101,7 +1107,7 @@ function paintRoom(){
    let title=preview?selected+' · Board still on '+x.title:x.title+' · Board mode';
    let tip=s.armed&&!s.driverTest?'Bench controls · Choosing Auto Skills or Driver Skills changes the board timer. Match play opens a preview.':preview?
     (x.match||!solo?'Hold the board’s mode button for 1 second, then release.':'Tap the board’s mode button once.')+' Or disconnect Bluetooth to run the laptop clock only.':
-    x.match?'Board buttons control the timer. The Brain entered Driver during Auto in testing. The laptop clock disconnects Bluetooth and controls timing only.':
+    x.match?'Board buttons control the timer. Check each Brain for its actual mode. The laptop clock disconnects Bluetooth and controls timing only.':
     'Select Match play for the four-station view. Change modes on the PCB while stopped.';
    if(s.armed&&s.driverTest)tip='Press Escape to cancel the countdown or request a stop. Keep a physical stop available.';
    if(!s.armed&&s.control&&!x.running&&!x.match){
@@ -1112,14 +1118,16 @@ function paintRoom(){
    const arm=$('armMatch');
    arm.hidden=!s.control||solo||x.running||!!s.request||!!countIn||!!(s.matchTest&&s.matchTest!=='end');
    arm.disabled=startLocked;
+   $('armDriver').hidden=arm.hidden;
+   $('armDriver').disabled=arm.disabled;
    arm.textContent=s.matchTest==='end'?'Prepare next match':'Prepare board match';
    if(!arm.hidden){
     title=s.matchTest==='end'?'Period ended · Check each Brain':'Match play · Bluetooth';
-    tip='15 s for team macros → scoring hold → 1:45 Driver. Prepare sets the board timer without starting it.';
+    tip='0:15 Autonomous → scoring hold → 1:45 Driver. Prepare sets the board timer without starting it.';
    }else if(s.matchTest){
-    title=({prepare:'Setting match timer…',macro:'Team macros · 0:15',hold:'Scoring hold',driver:'Driver · 1:45',end:'Period ended'})[s.matchTest];
-    tip=s.matchTest==='hold'?'Check that each Brain is disabled. Score the macros, then start Driver when ready.':
-     'Use normal Run. Teams trigger their own macros. The timer cannot verify robot mode or disable.';
+    title=({prepare:'Setting match timer…',auto:'Autonomous · 0:15',hold:'Scoring hold',driverReady:'Driver ready · 1:45',driver:'Driver · 1:45',end:'Period ended'})[s.matchTest];
+    tip=s.matchTest==='hold'?'Check that each Brain is disabled. Score Autonomous, then start Driver when ready.':
+     'Check mode and enable on each Brain. Bluetooth reports the board timer only.';
    }
    if($('formatTitle').textContent!==title)$('formatTitle').textContent=title;
    if($('formatTip').textContent!==tip)$('formatTip').textContent=tip;
@@ -1172,12 +1180,12 @@ function paintRoom(){
   if(preview)$('sequence').textContent=solo?'Skills clock · '+fmt(e.skills):'Laptop match · '+fmt(e.auton)+' Auto → Score → '+fmt(e.driver)+' Driver';
   if(s?.matchTest){
    $('source').textContent='Bluetooth · Board timer';
-   $('stationTitle').textContent='Board-wide requests only';
-   $('stationNote').textContent='Verify disable on every Brain. Bluetooth Stop is not an emergency stop.';
-   $('sequence').textContent='0:15 Macros → Score → 1:45 Driver';
+   $('stationTitle').textContent='All four ports together';
+   $('stationNote').textContent='Individual disable unavailable. Check every Brain after Stop. Bluetooth is not an emergency stop.';
+   $('sequence').textContent=s.matchOp==='MATCH_DRIVER'?'Driver only · 1:45':'0:15 Auto → Score → 1:45 Driver';
    if(!x.running&&!countIn){
-    $('phase').textContent=({prepare:'Preparing',macro:'Macros ready',hold:'Scoring hold',end:'Check disable'})[s.matchTest]||'Stopped';
-    $('clock').textContent=s.matchTest==='macro'?'0:15':s.matchTest==='hold'?'1:45':'0:00';
+    $('phase').textContent=({prepare:'Preparing',auto:'Autonomous ready',driverReady:'Driver ready',hold:'Scoring hold',end:'Check disable'})[s.matchTest]||'Stopped';
+    $('clock').textContent=s.matchTest==='auto'?'0:15':['hold','driverReady'].includes(s.matchTest)?'1:45':'0:00';
    }
   }
   if(!hw){
