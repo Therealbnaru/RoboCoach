@@ -23,6 +23,45 @@ window.RCReplays = (() => {
   return parts.reduce((a,b)=>60*a+b,0)
  };
  const key=g=>'rc.video.1.'+g.code+'.'+g.time.slice(0,10)+'.'+g.division;
+// Public records contain team numbers, match timing and reviewed video IDs only.
+const dailyRoot='https://raw.githubusercontent.com/Therealbnaru/RoboCoach/replay-data/';
+const dailyRequests=new Map(),dailyEvents=new Map();
+function dailyGet(name){
+ if(!dailyRequests.has(name)){
+  const pending=fetch(dailyRoot+name+'.json',{signal:AbortSignal.timeout(6500),credentials:'omit'})
+    .then(r=>{if(!r.ok)throw Error('Daily replay data unavailable');return r.json()})
+    .catch(()=>{dailyRequests.delete(name);return null});
+  dailyRequests.set(name,pending);
+ }
+ return dailyRequests.get(name);
+}
+async function loadDaily(games){
+ const catalog=await dailyGet('catalog');
+ if(!catalog?.events)return false;
+ await Promise.all([...new Set(games.map(g=>g.code))].filter(sku=>/^(RE-V5RC|VE-V5)-26-\d{4,6}$/.test(sku)&&catalog.events[sku]?.total).map(async sku=>{
+  const event=await dailyGet(sku);
+  if(event?.schema===1&&event.sku===sku&&event.rows)dailyEvents.set(sku,event);
+ }));
+ return true;
+}
+function dailyClip(g){
+ const r=dailyEvents.get(g.code)?.rows[g.id];
+ if(!r)return null;
+ const hold={kind:'Check timing'};
+ if(r.id!==Number(g.id)||!g.actual||Date.parse(r.actual)!==Date.parse(g.actual)||Number(g.division)!==r.division)return hold;
+ for(const color of ['red','blue']){
+  if(!Array.isArray(g[color])||!Array.isArray(r[color])||[...g[color]].sort().join('|')!==r[color].join('|'))return hold;
+ }
+ const c=r.clip;
+ if(!c||!['verified','estimated'].includes(r.confidence)||!/^[-\w]{11}$/.test(c.id)||!Number.isSafeInteger(c.at)||!Number.isSafeInteger(c.end)||c.at<0||c.end<=c.at)return hold;
+ if(r.confidence==='verified')return {...c,kind:'Verified replay'};
+ const b=dailyEvents.get(g.code).sources?.[c.id];
+ if(!b?.approved)return hold;
+ const at=Math.round((Date.parse(g.actual)-Date.parse(b.start))/1000)+b.offset;
+ const duration=Math.floor((Date.parse(b.end)-Date.parse(b.start))/1000);
+ if(!Number.isInteger(at)||!Number.isFinite(duration)||at<0||Math.max(0,at-5)!==c.at||at+135!==c.end||c.end>duration)return hold;
+ return {id:c.id,at,duration,kind:'Estimated'};
+}
  function source(g){
   const db=window.RCReplayIndex||{},event=db.events?.[g.code]||{};
   let clip=db.matches?.[g.id],custom;
@@ -36,6 +75,8 @@ window.RCReplays = (() => {
    }
   }catch{}
   if(clip?.id&&/^[\w-]{11}$/.test(clip.id))return {...clip,kind:'Match video'};
+  const daily=dailyClip(g);
+  if(daily)return daily;
   const ms=Date.parse(g.actual);
   const timing=window.RCReplayTiming?.[g.id];
   const same=timing?.sku===g.code&&Date.parse(timing?.actual)===ms;
@@ -207,6 +248,13 @@ window.RCReplays = (() => {
    else if(confirm('Remove the stream sync for this division and day?'))localStorage.removeItem(key(g));
    render(false)
   };
+  if(typeof fetch==='function'&&typeof AbortSignal!=='undefined'){
+   loadDaily(games).then(ok=>{
+    if(!box.isConnected||editor.open||box.querySelector('.rc-watch'))return;
+    if(ok)render(true);
+    else info.textContent+=' · Daily update unavailable. Showing bundled links.';
+   }).catch(()=>{});
+  }
   pick.onchange=load;select.onchange=()=>{box.querySelector('.rc-watch button')?.click();render(true)};render(true)
  }
  return {mount};
