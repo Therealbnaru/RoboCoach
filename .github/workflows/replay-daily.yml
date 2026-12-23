@@ -1,5 +1,8 @@
 name: Daily replay index
 on:
+  push:
+    branches: [main]
+    paths: ['replay-daily/config.json', 'replay-daily/run.mjs', 'replay-daily/core.mjs']
   schedule:
     - cron: '23 10 * * *'
   workflow_dispatch:
@@ -20,13 +23,17 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
       - name: Prepare isolated replay database
         run: |
           if git ls-remote --exit-code --heads origin replay-data; then
             git fetch --depth=1 origin refs/heads/replay-data
             git worktree add --detach daily-output FETCH_HEAD
           else
-            git worktree add --orphan -b replay-data daily-output
+            git worktree add --detach daily-output HEAD
+            git -C daily-output switch --orphan replay-data
           fi
       - name: Test and refresh
         env:
