@@ -1,0 +1,74 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Replay review | RoboCoach</title>
+<style>
+body{max-width:1050px;margin:4vh auto;padding:0 4vw;background:#0d1620;color:#ecf2fa;font:16px/1.5 system-ui}
+h1{margin:6px 0;font-size:clamp(28px,5vw,44px)}small,a{color:#baf77a}p,span{color:#b0c2d4}
+section,nav,form{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+input,select,button{background:#1b2a3b;border:1px solid #40536b;border-radius:8px;color:inherit;padding:10px;font:inherit;max-width:100%;box-sizing:border-box}
+select{flex:1;min-width:180px}button{cursor:pointer}button:disabled{opacity:.55}#save{background:#bbf87c;color:#11212a;font-weight:600}article{padding:18px 0;border-top:1px solid #364453}summary{cursor:pointer}input[type=number]{width:110px}article span{display:block;font-size:14px}form{margin:12px 0}#message{min-height:24px}h2{font-size:18px}
+</style>
+<small>ROBOCOACH / MATCH VIDEO</small><h1>Replay review</h1>
+<p>Check the scoreboard, field and actual kickoff. Enter clip bounds in seconds. Exported decisions stay on your device until a maintainer applies them.</p>
+<nav><select id="event" aria-label="Choose event"></select><button id="save" disabled>Export decisions</button></nav>
+<p id="message" role="status">Loading the event catalog…</p>
+<section id="suggestions"></section>
+<nav><input type="search" id="search" placeholder="Team, match or field" aria-label="Search matches"><label><input id="all" type="checkbox"> Include linked matches</label></nav>
+<h2 id="counts"></h2><main></main>
+<script>
+const $=s=>document.querySelector(s);
+const base='https://raw.githubusercontent.com/Therealbnaru/RoboCoach/replay-data/';
+const cache=window.localReplayData;
+const get=async name=>{if(cache)return cache[name];const res=await fetch(base+name+'.json',{cache:'no-cache'});if(!res.ok)throw Error('Not available');return res.json()};
+let current,catalog;
+const decisions={};
+function add(el,tag,text=''){const child=document.createElement(tag);child.textContent=text;el.append(child);return child}
+function link(el,id,at=0){if(!/^[\w-]{11}$/.test(id))return;const a=add(el,'a','Watch '+id+' at '+at+'s ');a.href='https://www.youtube.com/watch?v='+id+'&t='+at+'s';a.rel='noopener';a.target='_blank'}
+function render(){
+ const list=$('main');list.replaceChildren();if(!current)return;
+ const q=$('#search').value.trim().toLowerCase();
+ const rows=Object.values(current.rows).filter(r=>($('#all').checked||r.confidence==='review')&&[r.id,r.name,r.field,r.reason,...r.red,...r.blue].join(' ').toLowerCase().includes(q));
+ $('#counts').textContent=rows.length+' matches shown · '+current.queue.length+' awaiting review';
+ for(const r of rows){
+  const item=add(list,'article');
+  add(item,'strong',r.name+' · '+r.red.join(' + ')+' vs '+r.blue.join(' + '));
+  add(item,'span',[r.actual||'No actual start',r.field||'Field unknown','Division '+r.division,r.id].join(' · '));
+  add(item,'p',r.confidence+' · '+r.reason);
+  const clip=decisions[r.id]||r.clip||r.proposal||r.previous||{};
+  if(clip.id)link(item,clip.id,clip.at);
+  for(const id of new Set([...(r.candidates||[]),...(r.discovered||[])]))if(id!==clip.id)link(item,id);
+  if(!r.actual||r.confidence==='direct')continue;
+  const details=add(item,'details');const summary=add(details,'summary',decisions[r.id]?'Decision recorded':'Record a decision');
+  const f=add(details,'form');
+  function input(label,value,type='text'){
+   const x=add(f,'input');x.type=type;x.required=true;x.value=value??'';x.placeholder=label;x.setAttribute('aria-label',label);
+   if(type==='number')x.min=0;return x;
+  }
+  const id=input('Video ID',clip.id),start=input('Start',clip.at,'number'),end=input('End',clip.end,'number'),proof=input('Evidence',decisions[r.id]?.evidence);
+  id.pattern='[a-zA-Z0-9_\\-]{11}';
+  add(f,'button','Confirm clip');
+  const hold=add(f,'button','Hold');hold.type='button';
+  function record(v){decisions[r.id]={sku:current.sku,actual:r.actual,...v};details.open=false;summary.textContent='Recorded · '+(v.hold?'Hold':'Verified');$('#save').disabled=false;$('#save').textContent='Export '+Object.keys(decisions).length+' decisions'}
+  hold.onclick=()=>record({hold:true});
+  f.onsubmit=e=>{e.preventDefault();if(+end.value<=+start.value||!proof.value.trim()){summary.textContent='Enter evidence and an end after the start';return}
+    record({id:id.value,at:+start.value,end:+end.value,evidence:proof.value.trim()})};
+ }
+}
+async function select(){
+ const sku=$('#event').value;
+ current=null;render();$('#suggestions').replaceChildren();$('#counts').textContent='';
+ const entry=catalog.events[sku];
+ if(!entry?.total){$('#message').textContent=entry?.issue||'No matches';return}
+ $('#message').textContent='Loading matches…';
+ try{
+  const data=await get(sku);if(sku!==$('#event').value)return;
+  current=data;$('#message').textContent=data.checked+' UTC · '+data.discovery;
+  for(const s of data.suggestions){const box=add($('#suggestions'),'div',s.proof+' · ');link(box,s.id)}
+  render();
+ }catch{$('#message').textContent='Event data unavailable. Retry after the next successful run.'}
+}
+$('#save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({decisions},null,2)],{type:'application/json'}));a.download='replay-decisions.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+$('#event').onchange=select;$('#search').oninput=render;$('#all').onchange=render;
+get('catalog').then(c=>{catalog=c;for(const [sku,e] of Object.entries(c.events).sort((a,b)=>b[1].review-a[1].review)){
+ const opt=add($('#event'),'option',e.review+' · '+e.name+' · '+sku);opt.value=sku
+}return select()}).catch(()=>$('#message').textContent='Catalog unavailable. Check the Daily replay index workflow.');
+</script></html>
