@@ -217,6 +217,18 @@ function dailyClip(g){
      if(v.id)el(actions,'button','▶ '+(v.kind==='Estimated'?'Estimated replay':v.kind),'watch-btn').onclick=()=>play(g,v,()=>render(false),box);
      else {
       el(actions,'small',v.kind==='Check timing'?'Timing needs review':'Replay unavailable');
+      const held=dailyEvents.get(g.code)?.rows[g.id];
+      if(held?.confidence==='review'){
+       const review=el(actions,'a','Check sources');
+       review.href='./replay-daily/review.html?v=2&event='+encodeURIComponent(g.code)+'&match='+encodeURIComponent(g.id);
+       review.target='_blank';review.rel='noopener';
+       const p=held.proposal;
+       if(p&&/^[\w-]{11}$/.test(p.id)&&Number.isInteger(p.at)&&p.at>=0&&held.reason==='Needs source and timing confirmation'){
+        const preview=el(actions,'a','Preview estimate');
+        preview.href='https://www.youtube.com/watch?v='+p.id+'&t='+p.at+'s';
+        preview.target='_blank';preview.rel='noopener';
+       }
+      }
       el(actions,'button','Link replay').onclick=()=>{pick.value=g.id;editor.open=true;load();url.focus()};
      }
      if(v.id){
