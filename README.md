@@ -6,9 +6,15 @@ A browser-based workspace for VEX V5 Robotics Competition teams playing **Overri
 
 ## Match videos
 
+[Review unresolved replays](https://therealbnaru.github.io/RoboCoach/replay-daily/review.html) · [Maintainer guide](replay-daily/README.md) · [Daily job](https://github.com/Therealbnaru/RoboCoach/actions/workflows/replay-daily.yml)
+
+The daily index uses the public VEX schedule and actual alliance rosters. The Teams page loads a per-event JSON record from the replay-data branch. Approved broadcast windows produce estimated clips. A verified label requires an explicit decision. Matches without reliable evidence go to review. Private clips and session corrections stay in the browser. A queue export does not change the website until a maintainer applies it.
+
+The first successful [production run](https://github.com/Therealbnaru/RoboCoach/actions/runs/51242190112) recorded 475 matches across six completed events. Two other events were still open. Both sides of Forge Qualifier 1 opened the same Day 1 video at 39:11–41:31. Forge Q120 and Q121 stayed on hold. Supernova Part 2 remains a candidate pending timing checks. Next steps are to connect a restricted YouTube Data API key and confirm organizer channels. Without the key the daily job uses known sources only.
+
 Search **Teams** for `20850D` and open **Match videos**. Direct videos appear first. Full streams open at the beginning until synced. Pause at a match start and select **Sync this match**, or use **Link** to enter a URL and timestamp. Other matches in that event, division and day use actual VEX start times to estimate their playback positions. Stream breaks and edited footage can shift timing. Individual links take priority. Saved corrections stay in this browser. Videos play on YouTube without downloading copies.
 
-The initial index uses [VEX webcasts](https://events.vex.com/webcasts?program=vex-robotics-competition), the [Smoky Mountain Forge listing](https://events.vex.com/robot-competitions/vex-robotics-competition/RE-V5RC-26-4846.html) and [R16 #5-1](https://www.youtube.com/watch?v=0z0q4EcsaJQ). Directory listings may point to a channel or a different day. Run `node refresh-replays.mjs` with a server-side `YOUTUBE_API_KEY` to refresh broadcast times for indexed streams. Append event codes to search completed YouTube streams for exact event codes in their titles or descriptions. Publish the updated index with the site. Never put the key in the browser.
+The initial index uses [VEX webcasts](https://events.vex.com/webcasts?program=vex-robotics-competition), the [Smoky Mountain Forge listing](https://events.vex.com/robot-competitions/vex-robotics-competition/RE-V5RC-26-4846.html) and [R16 #5-1](https://www.youtube.com/watch?v=0z0q4EcsaJQ). Directory listings may point to a channel or a different day. The older refresh script replaces broadcast arrays. Keep it away from the production index.
 
 ## Try it in two minutes
 
