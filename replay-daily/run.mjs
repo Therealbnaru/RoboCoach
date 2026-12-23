@@ -65,7 +65,7 @@ export async function run({dir=process.env.REPLAY_DIR||'replay-daily/local',key=
  const changes=calendar.filter(e=>state.events[e.sku]&&state.events[e.sku].config!==signature(e.sku));
  function signature(sku){
   const subset=records=>Object.entries(records).filter(([,r])=>r.sku===sku);
-  return createHash('sha256').update(JSON.stringify([subset(config.sources),subset(config.decisions),config.channels?.[sku],index.events[sku]])).digest('hex');
+  return createHash('sha256').update(JSON.stringify([subset(config.sources),subset(config.decisions),config.channels?.[sku],config.candidates?.[sku],index.events[sku]])).digest('hex');
  }
  const selection=targets.length?targets:[...new Set([...changes,...seed,...recent.slice(0,5),...stale.slice(0,3),...recent,...stale].map(e=>e.sku))].slice(0,8);
  const errors=[],pending=[];
@@ -91,7 +91,7 @@ export async function run({dir=process.env.REPLAY_DIR||'replay-daily/local',key=
    }
    const old=fs.existsSync(file(sku))?json(file(sku)):undefined;
    if(!matches.length&&old?.rows&&Object.keys(old.rows).length)throw Error('Empty replacement');
-   const ids=new Set([...(index.events[sku]?.broadcasts||[]).map(b=>b.id),...Object.values(config.sources).filter(b=>b.sku===sku).map(b=>b.id),...Object.values(config.decisions).filter(b=>b.sku===sku&&b.id).map(b=>b.id)]);
+   const ids=new Set([...(config.candidates?.[sku]||[]).map(b=>b.id),...(index.events[sku]?.broadcasts||[]).map(b=>b.id),...Object.values(config.sources).filter(b=>b.sku===sku).map(b=>b.id),...Object.values(config.decisions).filter(b=>b.sku===sku&&b.id).map(b=>b.id)]);
    let metadata,discovery='No YouTube key. Check organizer links manually.';
    const suggestions=[];
    if(youtube&&matches.length){
