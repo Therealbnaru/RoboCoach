@@ -117,3 +117,31 @@ input[role=combobox]:focus,textarea[role=combobox]:focus,.rc-leader button:focus
 #compBoard .event-roster td:nth-child(n){color:inherit;font-weight:normal}
 #compBoard>details td:nth-child(2){white-space:normal;min-width:150px}
 #compBoard button.rc-star[aria-pressed=true]{color:#142315;background:#bafa85}
+
+/* Competition roster */
+.event-roster{container-type:inline-size}
+.rank-tools,.rank-pages:not([hidden]),.rank-tools label{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.rank-tools{margin:16px 0 4px;font-size:14px;color:#bdd0e4}
+.rank-tools select{background:#0d151f;color:#f1f6ff;border:1px solid #465973;padding:10px;border-radius:8px;font:inherit}
+.rank-tools .roster-report{margin-left:auto}
+.rank-status{display:block;margin:0 0 12px}
+.rank-line{display:grid;grid-template-columns:minmax(0,1fr) 110px 76px 74px 98px;gap:14px;align-items:center;border-top:1px solid #2a3849;padding:15px 10px;font-size:15px;font-variant-numeric:tabular-nums;text-align:right}
+.rank-line>:first-child,.rank-line>:nth-child(2){text-align:left}
+.rank-labels{font-size:12px;color:#bacbdf;background:#1c2939;border-radius:8px 8px 0 0;border:0;padding-block:12px}
+.rank-identity{display:grid;grid-template-columns:80px 1fr;align-items:center;overflow-wrap:anywhere;gap:8px}
+.rank-identity .rc-link{white-space:nowrap;justify-self:start;font-size:16px;font-weight:700}
+.rank-identity small{display:block;margin-top:3px}
+.rank-score b{font-size:21px;color:#b7f986}
+.rank-score>div{height:4px;border-radius:4px;background:#324257;margin-top:5px}
+.rank-score i{display:block;border-radius:4px;background:#b7f986;height:100%}
+.rank-score small{font-size:11px}
+.rank-pages{justify-content:center;padding-top:16px;border-top:1px solid #324257;font-size:14px}
+@container (max-width:740px){
+ .rank-labels{display:none}
+ .rank-line:not(.rank-labels){grid-template-columns:1fr 1fr 1fr 76px;gap:12px 6px;padding:16px 0}
+ .rank-identity{grid-column:1/4;display:block}
+ .rank-stat{text-align:left;font-size:14px}
+ .rank-stat:before{display:block;content:attr(data-label);font-size:11px;color:#b7c5d8;margin-bottom:4px}
+ .rank-stat:last-child{grid-column:3/5}
+ .rank-tools .roster-report{margin-left:0}
+}

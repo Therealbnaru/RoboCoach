@@ -171,32 +171,135 @@ function eventInfo(ev,code){
   ]);
  }
 }
+// Five neutral matches temper short records. Missing data never counts as a loss.
+function roboScore(p,percentile){
+ if(!p?.count)return null;
+ const points=p.avg+p.against;
+ const share=points?p.avg/points:0.5;
+ const results=p.rows.reduce((s,r)=>s+(r.diff>0?1:r.diff===0?0.5:0),0);
+ const match=(35*(results+2.5)+25*(share*p.count+2.5))/(p.count+5);
+ return Math.round(percentile==null?match/0.6:match+0.4*percentile);
+}
 function rosterPanel(teams,numbers){
  const wrap=add(board,'section',null,'rc-panel event-roster');
  const head=add(wrap,'div',null,'rc-head');
  add(head,'h3','Registered teams');
  if(!teams){add(wrap,'p','Registration list unavailable. Check the official event page.');return}
- const list=[...new Map(teams.filter(t=>t.number).map(t=>[t.number.toUpperCase(),t])).values()].sort((a,b)=>a.number.localeCompare(b.number,'en',{numeric:true}));
+ const list=[...new Map(teams.filter(t=>t.number).map(t=>[t.number.toUpperCase(),{...t,number:t.number.toUpperCase(),location:place(t)}])).values()];
  if(!list.length){add(wrap,'p','No registrations are currently listed.');return}
  const input=add(head,'input');input.type='search';input.placeholder='Number, team, school or city';input.setAttribute('aria-label','Search registered teams');input.value=numbers.join(', ');
- const report=add(wrap,'div',null,'roster-report');report.setAttribute('role','status');
- const body=add(wrap,'div');
- const show=()=>{
+ const tools=add(wrap,'div',null,'rank-tools');
+ const label=add(tools,'label','Sort by ');
+ const select=add(label,'select');
+ const options={score:'RoboScore',number:'Team number',team_name:'Team name',organization:'Organization',location:'Location',win:'Win rate',margin:'Avg margin',avg:'Avg points',count:'Matches',skills:'World Skills points',driving:'Driver Skills',programming:'Autonomous Skills'};
+ const text=['number','team_name','organization','location'];
+ for(const [k,v] of Object.entries(options))add(select,'option',v).value=k;
+ const direction=add(tools,'button','↓ Highest first');
+ let desc=true,page=0;
+ const report=add(tools,'div',null,'roster-report');report.setAttribute('role','status');
+ const info=add(wrap,'details');add(info,'summary','How RoboScore works');
+ add(info,'p','RoboScore is an unofficial season rating out of 100. It combines 40% World Skills percentile within the team’s grade, 35% match results (ties count half) and 25% share of combined alliance points. Five neutral matches pull short records toward 50. Alliance partners and opponents affect these numbers.');
+ add(info,'p','Provisional means fewer than five matches or missing Skills. Without Skills, the two match measures share the full weight in the same ratio. Teams without match results stay unranked. W–L–T and points use played season matches excluding practice.');
+ const status=add(wrap,'small',null,'rank-status');
+ const body=add(wrap,'div',null,'rank-body');
+ const foot=add(wrap,'div',null,'rank-pages');
+ const prev=add(foot,'button','Previous'),counter=add(foot,'span'),next=add(foot,'button','Next');
+ const compare=new Intl.Collator('en',{numeric:true,sensitivity:'base'});
+ function show(){
   const terms=input.value.trim().split(/[,;]+/).map(simplify).filter(Boolean);
   report.replaceChildren();body.replaceChildren();
   const exact=terms.map(q=>list.find(t=>simplify(t.number)===q));
-  const shown=terms.length?list.filter(t=>exact.includes(t)||terms.some((q,i)=>!exact[i]&&simplify([t.number,t.team_name,t.organization,place(t)].join(' ')).includes(q))):list;
-  if(terms.length)terms.forEach((q,i)=>{
+  const shown=terms.length?list.filter(t=>exact.includes(t)||terms.some((q,i)=>!exact[i]&&simplify([t.number,t.team_name,t.organization,t.location].join(' ')).includes(q))):list.slice();
+  terms.forEach((q,i)=>{
    if(exact[i])add(report,'strong',exact[i].number+' · Registered','confirmed');
    else if(/^\d+[a-z]+$/.test(q))add(report,'span',q.toUpperCase()+' · Not on the current list');
   });
   add(report,'span',shown.length+' of '+list.length+' teams');
-  if(input.value)add(report,'button','Show all').onclick=()=>{input.value='';show();input.focus()};
-  if(!shown.length)return;
-  table(body,['Team','Name','Organization','Location'],shown.map(t=>[t.number,t.team_name,t.organization,place(t)]));
-  body.querySelectorAll('td:first-child').forEach(td=>{const n=td.textContent;td.replaceChildren();add(td,'button',n,'rc-link').onclick=()=>teamLink(n)});
- };
- input.oninput=show;show();
+  if(input.value)add(report,'button','Show all').onclick=()=>{input.value='';page=0;show();input.focus()};
+  const k=select.value,alpha=text.includes(k);
+  direction.textContent=alpha?(desc?'↓ Z to A':'↑ A to Z'):(desc?'↓ Highest first':'↑ Lowest first');
+  shown.sort((a,b)=>{
+   const x=a[k]??null,y=b[k]??null;
+   if((x==null)!==(y==null))return x==null?1:-1;
+   return (desc?-1:1)*(alpha?compare.compare(x,y):x-y)||compare.compare(a.number,b.number);
+  });
+  foot.hidden=shown.length<=15;prev.disabled=!page;next.disabled=(page+1)*15>=shown.length;
+  counter.textContent='Page '+(page+1)+' of '+Math.ceil(shown.length/15);
+  if(!shown.length){add(body,'p','No teams match this search.');return}
+  const extra=['margin','count','driving','programming','avg'].includes(k)?k:'skills';
+  const headers=add(body,'div',null,'rank-line rank-labels');
+  for(const title of ['Team','RoboScore','W–L–T','Win rate',options[extra]])add(headers,'span',title);
+  for(const t of shown.slice(page*15,page*15+15)){
+   const row=add(body,'div',null,'rank-line');
+   const identity=add(row,'div',null,'rank-identity');
+   add(identity,'button',t.number,'rc-link').onclick=()=>teamLink(t.number);
+   const name=add(identity,'div');add(name,'strong',t.team_name||t.organization||'—');
+   add(name,'small',[t.team_name&&t.organization,t.location].filter(Boolean).join(' · '));
+   const score=add(row,'div',null,'rank-score');
+   add(score,'b',t.score??'—');
+   if(t.score!=null){
+    const meter=add(score,'div');add(meter,'i').style.width=t.score+'%';
+    if(t.count<5||t.percentile==null)add(score,'small','Provisional');
+   }
+   for(const [key,value] of [['W–L–T',t.record],['Win rate',t.win==null?null:fmt(t.win)+'%'],[options[extra],fmt(t[extra])]]){
+    const cell=add(row,'div',value??'—','rank-stat');cell.dataset.label=key;
+   }
+  }
+ }
+ select.onchange=()=>{desc=!text.includes(select.value);page=0;show()};
+ direction.onclick=()=>{desc=!desc;page=0;show()};
+ input.oninput=()=>{page=0;show()};
+ function turn(n){page+=n;show();head.scrollIntoView({block:'start'})}
+ prev.onclick=()=>turn(-1);next.onclick=()=>turn(1);
+ show();
+ async function load(){
+  let done=0,errors=0,busy=false;
+  const queue=list.filter(t=>!t.fetched);
+  const progress=()=>{status.textContent='Loading season records · '+done+' / '+queue.length};
+  progress();
+  const skills=api.skills().then(map=>{
+   const groups=new Map();
+   for(const s of map.values()){
+    if(!groups.has(s.grade))groups.set(s.grade,[]);
+    groups.get(s.grade).push(s.score);
+   }
+   for(const t of list){
+    const s=map.get(t.number);if(!s)continue;
+    const group=groups.get(s.grade);
+    const below=group.filter(v=>v<s.score).length,ties=group.filter(v=>v===s.score).length;
+    t.percentile=group.length>1?100*(below+(ties-1)/2)/(group.length-1):50;
+    t.skills=s.score;
+    for(const key of ['driving','programming'])if(s[key]!=null&&Number.isFinite(+s[key]))t[key]=+s[key];
+   }
+   return !map.partial;
+  }).catch(()=>false);
+  let cursor=0;
+  async function worker(){
+   while(cursor<queue.length&&wrap.isConnected&&!busy){
+    const t=queue[cursor++];
+    try{
+     const data=await api.pages('teams/'+t.id+'/matches?season=204');
+     t.stats=api.stats(data.map(api.game),t.number);t.fetched=true;
+    }catch(e){errors++;busy=e.message.includes('busy')||busy}
+    done++;progress();
+   }
+  }
+  const [complete]=await Promise.all([skills,worker(),worker()]);
+  if(!wrap.isConnected)return;
+  for(const t of list){
+   const p=t.stats;
+   if(!p?.count)continue;
+   for(const key of ['win','margin','avg','count','record'])t[key]=p[key];
+   t.score=roboScore(p,t.percentile);
+  }
+  show();
+  status.textContent='2026–27 season · '+list.filter(t=>t.score!=null).length+' rated · — means no results available';
+  if(errors||!complete){
+   add(status,'span',busy?' · Request limit reached. Try again in a minute.':' · Some season data unavailable. ');
+   add(status,'button','Retry').onclick=()=>load();
+  }
+ }
+ load();
 }
 function profile(parent,n,s,p,compact=false){
  const panel=add(parent,'article',null,'rc-panel');

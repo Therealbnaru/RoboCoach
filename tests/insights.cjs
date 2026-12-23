@@ -17,6 +17,15 @@ w.eval(fs.readFileSync('scrim.js','utf8'));
  f.elements.metric.value=metric;await submit('scrimForm');assert.equal($('scrimMatches').rows.length,3,$('scrimStatus').textContent);assert.equal(+$('scrimRatings').querySelector('input').value,({skills:130,margin:5,avg:105,win:50})[metric]);}
  $('scoutForm').elements.team.value='1A';$('scoutForm').elements.team.dispatchEvent(new w.Event('input'));await new Promise(r=>setTimeout(r,650));assert.match($('scoutStats').textContent,/130/);
  const board=$('compBoard');assert.equal(board.querySelectorAll('.event-roster .rc-link').length,4);
+ await new Promise(resolve=>setTimeout(resolve,20));
+ const roster=board.querySelector('.event-roster'),sortTeams=roster.querySelector('select');
+ const scores=()=>Array.from(roster.querySelectorAll('.rank-score b'),b=>Number(b.textContent));
+ assert.ok(scores().every(v=>v>0&&v<=100));
+ assert.deepEqual(scores(),scores().sort((a,b)=>b-a));
+ roster.querySelector('.rank-tools button').click();
+ assert.deepEqual(scores(),scores().sort((a,b)=>a-b));
+ sortTeams.value='number';sortTeams.onchange();
+ assert.deepEqual(Array.from(roster.querySelectorAll('.rc-link'),b=>b.textContent),nums);
  const filter=board.querySelector('[aria-label="Match status"]');filter.selectedIndex=2;filter.dispatchEvent(new w.Event('change'));assert.equal(filter.closest('section').querySelectorAll('tbody tr').length,1);
  board.querySelector('.rc-star').click();assert.match(w.localStorage.getItem('rc.events'),/4498/);
  const sort=board.querySelector('[aria-label="Sort division standings"]');sort.value='OPR';sort.dispatchEvent(new w.Event('change'));assert.equal(board.querySelectorAll('details .rc-link').length,4);
