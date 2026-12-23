@@ -61,6 +61,27 @@ async function loadDaily(games){
  }));
  return true;
 }
+// Set to false to withdraw previews without changing the replay database.
+const showPreviews=true;
+function previews(g){
+ const d=dailyEvents.get(g.code),r=d?.rows?.[g.id];
+ if(!showPreviews||!r||r.confidence!=='review'||g.conflict||g.hold||r.clip||
+    /manual hold|correction|conflict|changed saved/i.test(r.reason||'')||
+    r.id!==Number(g.id)||Date.parse(r.actual)!==Date.parse(g.actual)||r.division!==Number(g.division))return [];
+ for(const side of ['red','blue']){
+  if(!r[side]?.length||!Array.isArray(g[side])||[...g[side]].sort().join('|')!==[...r[side]].sort().join('|'))return [];
+ }
+ const p=r.proposal,result=[];
+ const ids=new Set([p?.id,...(r.candidates||[]),...(r.discovered||[])]);
+ for(const id of ids){
+  if(!/^[\w-]{11}$/.test(id||'')||id==='dejfCm5zZVg')continue;
+  const b=d.sources?.[id],duration=(Date.parse(b?.end)-Date.parse(b?.start))/1000;
+  const timed=p?.id===id&&Number.isSafeInteger(p.at)&&p.at>=0&&Number.isSafeInteger(p.end)&&p.end>p.at&&p.end<=duration;
+  if(timed)result.push({id,at:p.at,end:p.end,kind:'Unverified preview'});
+  else if(b||d.suggestions?.some(s=>s.id===id))result.push({id,at:null,kind:'Unverified stream'});
+ }
+ return result;
+}
 function dailyClip(g){
  const r=dailyEvents.get(g.code)?.rows[g.id];
  if(!r)return null;
@@ -233,6 +254,7 @@ function dailyClip(g){
      const actions=el(row,'div',null,'replay-actions');
      if(v.id)el(actions,'button','▶ '+(v.kind==='Estimated'?'Estimated replay':v.kind),'watch-btn').onclick=()=>play(g,v,()=>render(false),box);
      else {
+      for(const candidate of previews(g))el(actions,'button',candidate.kind,'watch-btn').onclick=()=>play(g,candidate,()=>render(false),box);
       el(actions,'small',v.kind==='Check timing'?'Timing needs review':'Replay unavailable');
       el(actions,'button','Link replay').onclick=()=>{pick.value=g.id;editor.open=true;load();url.focus()};
      }
@@ -274,5 +296,5 @@ function dailyClip(g){
   }
   pick.onchange=load;select.onchange=()=>{box.querySelector('.rc-watch button')?.click();render(true)};render(true)
  }
- return {mount,loadVideoIndex,dailyGet,loadDaily,dailyClip,play,grab,stamp,detail:sku=>dailyEvents.get(sku),close:()=>active?.close()};
+ return {mount,previews,loadVideoIndex,dailyGet,loadDaily,dailyClip,play,grab,stamp,detail:sku=>dailyEvents.get(sku),close:()=>active?.close()};
 })();
