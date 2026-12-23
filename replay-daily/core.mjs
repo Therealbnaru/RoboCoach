@@ -18,7 +18,7 @@ export function associate(e,matches,index,flags,config,prior,metadata){
  const previous=prior?.rows||{};
  const ids=new Set(matches.map(m=>m.id));
  assert(ids.size===matches.length&&Object.keys(previous).every(id=>ids.has(+id)),'Incomplete or duplicated schedule');
- for(const b of index.events[sku]?.broadcasts||[])sources[b.id]={...b,evidence:'Existing broadcast window'};
+ for(const b of [...(index.events[sku]?.broadcasts||[]),...(config.candidates?.[sku]||[])])sources[b.id]={...b,evidence:'Existing broadcast window'};
  for(const [id,b] of Object.entries(config.sources)){
   if(b.sku!==sku)continue;
   assert(video.test(id)&&id===b.id&&utc(b.end)>utc(b.start)&&b.evidence&&Number.isInteger(b.offset),'Invalid approved broadcast');
