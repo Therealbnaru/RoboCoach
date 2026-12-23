@@ -28,7 +28,7 @@ window.RCVideos=(()=>{
  field('season','Season',['All seasons','2026–27']);
  field('date','Event date');
  field('round','Round',['All rounds','Qualification','Elimination','Final']);
- field('timing','Timing',['All statuses','Verified only','Estimated','Needs review']);
+ field('timing','Timing',['All statuses','Verified only','Estimated','Unverified','Needs review']);
  const summary=add(root,'div',null,'vbar'),count=add(summary,'b');
  count.setAttribute('role','status');
  button(summary,'Clear all',()=>{form.reset();type='All videos';change()});
@@ -125,7 +125,13 @@ window.RCVideos=(()=>{
   const teams=add(left,'div');
   add(teams,'span',g.red.join(' + '),'vred');add(teams,'span',' vs ');add(teams,'span',g.blue.join(' + '),'vblue');
   if(m.reason)add(left,'small',m.reason);
-  if(!m.clip)return;
+  if(!m.clip){
+   if(m.previews?.length){
+    const actions=add(line,'div',null,'vbuttons');
+    for(const v of m.previews)button(actions,v.at==null?'Unverified stream': 'Preview '+api.stamp(v.at),()=>watch(g,v));
+   }
+   return;
+  }
   const actions=add(line,'div',null,'vbuttons');
   button(actions,m.clip.at==null?'Watch match':'Watch '+api.stamp(m.clip.at),()=>watch(g,m.clip));
   button(actions,'Review match',()=>api.grab(g,m.clip));
@@ -170,7 +176,7 @@ window.RCVideos=(()=>{
   if(token!==serial)return;
   const errors=new Set(lib.errors.filter(x=>!x.startsWith("Conflicting")));
   const events=[...lib.events.values()].filter(e=>(e.name+' '+e.sku).toLowerCase().includes(f.event.toLowerCase()));
-  const needed=events.filter(e=>!e.loaded&&(e.meta?.total&&(f.timing||teams.length||f.round||e.meta.total>e.meta.review||e.streams.size)||
+  const needed=events.filter(e=>!e.loaded&&(e.meta?.total&&(f.timing||teams.length||f.round||e.meta.suggestions||e.meta.total>e.meta.review||e.streams.size)||
    [...e.streams.keys()].some(id=>open.has(e.sku+id))));
   await Promise.all(Array.from({length:4},async()=>{
    while(needed.length&&token===serial){
@@ -205,17 +211,21 @@ window.RCVideos=(()=>{
     if(teams.length&&!teams[f.join==='All'?'every':'some'](n=>played.includes(n)))continue;
     if(f.round&&f.round!==(g.round===2?'Qualification':g.round===5?'Final':'Elimination'))continue;
     const m=mapping(e,g);
-    if(f.timing&&!f.timing.startsWith(m.status))continue;
+    if(!m.clip)m.previews=api.previews(g);
+    if(f.timing==='Unverified'?!m.previews?.length:f.timing&&!f.timing.startsWith(m.status))continue;
     rows.push({g,m});
    }
-   const clips=rows.filter(r=>r.m.clip),held=rows.filter(r=>!r.m.clip);
+   const clips=rows.filter(r=>r.m.clip),held=rows.filter(r=>!r.m.clip&&!r.m.previews?.length);
+   const previews=rows.filter(r=>r.m.previews?.length);
+   const feeds=new Map();
+   for(const r of previews)for(const v of r.m.previews)feeds.set(v.id,v);
    const parts=[...e.streams.values()].sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));
    const direct=parts.filter(b=>!filtered||clips.some(r=>r.m.clip.id===b.id));
    const possible=filtered&&held.length&&type!=='Match clips'?parts.filter(b=>!direct.includes(b)):[];
    const showPending=f.timing==='Needs review'||teams.length||f.round||e.streams.size;
-   if(type==='Full streams'&&!direct.length&&!possible.length)continue;
-   if(type==='Match clips'&&!clips.length&&f.timing!=='Needs review')continue;
-   if(!direct.length&&!possible.length&&!clips.length&&!(showPending&&held.length&&type!=='Full streams'))continue;
+   if(!previews.length&&type==='Full streams'&&!direct.length&&!possible.length)continue;
+   if(!previews.length&&type==='Match clips'&&!clips.length&&f.timing!=='Needs review')continue;
+   if(!previews.length&&!direct.length&&!possible.length&&!clips.length&&!(showPending&&held.length&&type!=='Full streams'))continue;
    const card=add(results,'article');
    add(card,'small',[e.date,e.sku].filter(Boolean).join(' · '));add(card,'h2',e.name);
    streams+=direct.length;matches+=clips.length;
@@ -225,6 +235,24 @@ window.RCVideos=(()=>{
     possibleCount+=possible.length;
     add(card,'p','Possible event streams · no confirmed match timestamp or team appearance');
     possible.forEach(b=>stream(card,e,b,parts.indexOf(b),rows,true));
+   }
+   if(previews.length){
+    const section=add(card,'div');
+    add(section,'b','Unverified · Match, teams and timing may be wrong.');
+    const actions=add(section,'div',null,'vbuttons');
+    if(type!=='Match clips')for(const [id] of feeds){
+     if(direct.some(b=>b.id===id)||possible.some(b=>b.id===id))continue;
+     possibleCount++;
+     button(actions,'Unverified stream · '+id,()=>watch({name:e.name},{id,at:null,kind:'Unverified stream'}));
+    }
+    if(type!=='Full streams'){
+     pending+=previews.length;
+     const group=add(section,'details');
+     add(group,'summary','Unverified previews ('+previews.length+')');
+     const show=()=>{if(group.open&&group.childElementCount===1)previews.forEach(r=>row(group,r))};
+     group.ontoggle=show;
+     if(previews.length<=5||f.timing==='Unverified'){group.open=true;show()}
+    }
    }
    if(showPending&&held.length&&type!=='Full streams'){
     pending+=held.length;

@@ -1,6 +1,6 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
- const browser=await chromium.launch();
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
  try{
   const p=await browser.newPage({viewport:{width:390,height:844}});
   p.setDefaultTimeout(6000);
@@ -36,9 +36,16 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   for(let i=0;i<2;i++){await p.reload();await wait('1 recording')}
   await p.evaluate(()=>document.querySelector('#videos .vbuttons').lastChild.click());
   await wait('My saved clip');
-  await p.evaluate(()=>document.querySelector('#videos article summary').click());
+  await p.evaluate(()=>[...document.querySelectorAll('#videos article summary')].find(e=>e.innerText.includes('need review')).click());
   await wait('Q121');await wait('Q120');
-  assert.equal(await p.evaluate(()=>document.querySelectorAll('#videos article details button').length),0);
+  await wait('Unverified previews (1)');
+  const preview=p.getByRole('button',{name:/^Preview /});
+  assert.equal(await preview.count(),1);
+  await preview.click();
+  assert.match(await p.locator('#videos iframe').getAttribute('src'),/start=340&end=470/);
+  await p.evaluate(()=>{const t=[...document.querySelectorAll('#videos select')].find(s=>s.textContent.includes('Verified only'));t.value='Verified only';t.dispatchEvent(new Event('input',{bubbles:true}))});
+  await p.waitForFunction(()=>!document.querySelector('#videos').innerText.includes('Unverified previews'));
+  assert.equal(await preview.count(),0);
   await p.evaluate(()=>{const t=document.querySelectorAll('#videos input')[1];t.value='2862';t.dispatchEvent(new Event('input',{bubbles:true}))});
   await wait('No videos match');
   offline=true;await p.reload();await wait('unavailable');
