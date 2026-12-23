@@ -67,11 +67,12 @@ export async function run({dir=process.env.REPLAY_DIR||'replay-daily/local',key=
   const subset=records=>Object.entries(records).filter(([,r])=>r.sku===sku);
   return createHash('sha256').update(JSON.stringify([subset(config.sources),subset(config.decisions),config.channels?.[sku],config.candidates?.[sku],index.events[sku]])).digest('hex');
  }
+ const mode=key?'YouTube API':'Reviewed sources only';
  const selection=targets.length?targets:[...new Set([...changes,...seed,...recent.slice(0,5),...stale.slice(0,3),...recent,...stale].map(e=>e.sku))].slice(0,8);
  const errors=[],pending=[];
- if(!changes.length&&!targets.length&&state.daily?.day===today&&state.daily?.mode===(key?'YouTube API':'Reviewed sources only'))return {counts,state};
+ if(!changes.length&&!targets.length&&state.daily?.day===today&&state.daily?.mode===mode)return {counts,state};
  let youtube=!!key;
- for(const sku of new Set(selection)){
+ for(const [position,sku] of [...new Set(selection)].entries()){
   assert(skuPattern.test(sku),'Invalid SKU');
   try{
    let e=calendar.find(e=>e.sku===sku);
@@ -100,7 +101,7 @@ export async function run({dir=process.env.REPLAY_DIR||'replay-daily/local',key=
      assert(Array.isArray(x.items));for(const v of x.items)if(v.id?.videoId)ids.add(v.id.videoId);
      return x.items.length;
     };
-    if(!await query(sku)&&counts.search<limit.search)await query(e.name+' VEX '+e.start.slice(0,4));
+    if(!await query(sku)&&counts.search<limit.search-(selection.length-position-1))await query(e.name+' VEX '+e.start.slice(0,4));
     metadata=new Map();
     const all=[...ids];
     while(all.length){
@@ -111,8 +112,8 @@ export async function run({dir=process.env.REPLAY_DIR||'replay-daily/local',key=
      if(!eligible(v)||config.sources[v.id])continue;
      const {actualStartTime:start,actualEndTime:end}=v.liveStreamingDetails;
      if(!matches.some(m=>utc(m.started)>=utc(start)&&utc(m.started)<utc(end)))continue;
-     const exact=(v.snippet.title+' '+v.snippet.description).toUpperCase().includes(sku);
-     const official=exact&&config.channels?.[sku]?.includes(v.snippet.channelId);
+     const exact=new RegExp('\\b'+sku+'\\b','i').test(v.snippet.title+' '+v.snippet.description);
+     const official=exact&&Array.isArray(config.channels?.[sku])&&config.channels[sku].includes(v.snippet.channelId);
      suggestions.push({id:v.id,channel:v.snippet.channelId,start,end,proof:official?'Organizer channel and SKU':exact?'SKU only':'Time overlap only'});
     }
     discovery='YouTube checked';
@@ -142,7 +143,7 @@ export async function run({dir=process.env.REPLAY_DIR||'replay-daily/local',key=
    if(/HTTP 403|budget reached|HTTP 429/.test(reason))break;
   }
  }
- if(!targets.length)state.daily={day:today,calendarCandidates:calendar.length,mode:key?'YouTube API':'Reviewed sources only'};
+ if(!targets.length)state.daily={day:today,calendarCandidates:calendar.length,mode};
  if(errors.length){save(file('failures'),errors);throw Error('Incomplete refresh. Do not publish.')}
  for(const [dest,data] of pending)save(dest,data);
  save(file('catalog'),state);
