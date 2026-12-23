@@ -70,5 +70,5 @@ $('#save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObj
 $('#event').onchange=select;$('#search').oninput=render;$('#all').onchange=render;
 get('catalog').then(c=>{catalog=c;for(const [sku,e] of Object.entries(c.events).sort((a,b)=>b[1].review-a[1].review)){
  const opt=add($('#event'),'option',e.review+' · '+e.name+' · '+sku);opt.value=sku
-}return select()}).catch(()=>$('#message').textContent='Catalog unavailable. Check the Daily replay index workflow.');
+}const params=new URLSearchParams(location.search);if(c.events[params.get("event")])$("#event").value=params.get("event");$("#search").value=params.get("match")||"";return select()}).catch(()=>$('#message').textContent='Catalog unavailable. Check the Daily replay index workflow.');
 </script></html>
