@@ -1,0 +1,34 @@
+name: Replay backlog
+on:
+  push:
+    branches: [main]
+    paths: ['replay-daily/backfill.mjs']
+  schedule:
+    - cron: '47 12 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: replay-data
+  cancel-in-progress: false
+jobs:
+  backfill:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify existing pipeline
+        run: |
+          node --test replay-daily/test.mjs
+          git fetch --depth=1 origin refs/heads/replay-data
+          git worktree add --detach daily-output FETCH_HEAD
+      - name: Resume from the last published checkpoint
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          REPLAY_DIR: daily-output
+          PUBLISH_BACKLOG: '1'
+        run: node replay-daily/backfill.mjs
