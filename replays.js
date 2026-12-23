@@ -42,20 +42,21 @@ function loadVideoIndex(){
  return indexRequest;
 }
 const dailyRequests=new Map(),dailyEvents=new Map();
-function dailyGet(name){
- if(!dailyRequests.has(name)){
-  const pending=fetch(dailyRoot+name+'.json',{signal:AbortSignal.timeout(6500),credentials:'omit'})
+function dailyGet(name,revision=""){
+ const request=name+":"+revision;
+ if(!dailyRequests.has(request)){
+  const pending=fetch(dailyRoot+name+'.json'+(revision?'?rev='+encodeURIComponent(revision):''),{signal:AbortSignal.timeout(6500),credentials:'omit'})
     .then(r=>{if(!r.ok)throw Error('Daily replay data unavailable');return r.json()})
-    .catch(()=>{dailyRequests.delete(name);return null});
-  dailyRequests.set(name,pending);
+    .catch(()=>{dailyRequests.delete(request);return null});
+  dailyRequests.set(request,pending);
  }
- return dailyRequests.get(name);
+ return dailyRequests.get(request);
 }
 async function loadDaily(games){
  const catalog=await dailyGet('catalog');
  if(!catalog?.events)return false;
  await Promise.all([...new Set(games.map(g=>g.code))].filter(sku=>/^(RE-V5RC|VE-V5)-26-\d{4,6}$/.test(sku)&&catalog.events[sku]?.total).map(async sku=>{
-  const event=await dailyGet(sku);
+  const event=await dailyGet(sku,catalog.events[sku].config+"-"+catalog.events[sku].checked);
   if(event?.schema===1&&event.sku===sku&&event.rows)dailyEvents.set(sku,event);
  }));
  return true;
@@ -168,7 +169,7 @@ function dailyClip(g){
    else frame.src=origin+'/embed/'+v.id+'?autoplay=1&playsinline=1&enablejsapi=1&origin='+encodeURIComponent(location.origin)+(at==null?'':'&start='+start+'&end='+end);
    if(!player)attach();else sync.disabled=false;
    foot.replaceChildren();
-   el(foot,'button','Review match').onclick=()=>grab(g,{...v,at,end:v.end?end:null});
+   if(g.id)el(foot,'button','Review match').onclick=()=>grab(g,{...v,at,end:v.end?end:null});
    if(at!=null){
     el(foot,'button','−10s').onclick=()=>{at=Math.max(0,at-10);draw()};
     el(foot,'b',stamp(at));
@@ -273,5 +274,5 @@ function dailyClip(g){
   }
   pick.onchange=load;select.onchange=()=>{box.querySelector('.rc-watch button')?.click();render(true)};render(true)
  }
- return {mount};
+ return {mount,loadVideoIndex,dailyGet,loadDaily,dailyClip,play,grab,stamp,detail:sku=>dailyEvents.get(sku),close:()=>active?.close()};
 })();
