@@ -6,11 +6,11 @@ A browser-based workspace for VEX V5 Robotics Competition teams playing **Overri
 
 ## Match videos
 
-[Review unresolved replays](https://therealbnaru.github.io/RoboCoach/replay-daily/review.html) · [Maintainer guide](replay-daily/README.md) · [Daily job](https://github.com/Therealbnaru/RoboCoach/actions/workflows/replay-daily.yml)
+[Browse videos](https://therealbnaru.github.io/RoboCoach/?view=videos) · [Review unresolved replays](https://therealbnaru.github.io/RoboCoach/replay-daily/review.html) · [How indexing works](https://github.com/Therealbnaru/RoboCoach-Videos#readme) · [Workflow runs](https://github.com/Therealbnaru/RoboCoach-Videos/actions)
 
 The daily index uses the public VEX schedule and actual alliance rosters. The Teams page loads a per-event JSON record from the replay-data branch. Approved broadcast windows produce estimated clips. A verified label requires an explicit decision. Matches without reliable evidence go to review. Private clips and session corrections stay in the browser. A queue export does not change the website until a maintainer applies it.
 
-The first successful [production run](https://github.com/Therealbnaru/RoboCoach/actions/runs/51242190112) recorded 475 matches across six completed events. Two other events were still open. Both sides of Forge Qualifier 1 opened the same Day 1 video at 39:11–41:31. Forge Q120 and Q121 stayed on hold. Supernova Part 2 remains a candidate pending timing checks. Next steps are to connect a restricted YouTube Data API key and confirm organizer channels. Without the key the daily job uses known sources only.
+Choose **Videos → Filters → Timing → Unverified** to see possible recordings. A proposed timestamp opens a preview. A possible stream without a timestamp opens at the beginning. Check the scoreboard and teams before relying on either. The [RoboCoach-Videos database](https://github.com/Therealbnaru/RoboCoach-Videos/tree/replay-data) tracks each match separately from its recording.
 
 Search **Teams** for `20850D` and open **Match videos**. Direct videos appear first. Full streams open at the beginning until synced. Pause at a match start and select **Sync this match**, or use **Link** to enter a URL and timestamp. Other matches in that event, division and day use actual VEX start times to estimate their playback positions. Stream breaks and edited footage can shift timing. Individual links take priority. Saved corrections stay in this browser. Videos play on YouTube without downloading copies.
 
