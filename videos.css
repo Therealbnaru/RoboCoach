@@ -4,19 +4,19 @@
 #videos .vbuttons{justify-content:flex-start}
 #videos h1{font-size:32px;margin:0}
 #videos h2{font-size:20px;line-height:1.3;margin:6px 0 12px}
-#videos article,#videos>details{background:#131e2c;border:1px solid #324559;border-radius:14px;padding:18px;margin:16px 0}
+#videos article,#videos>details{background:#202124;border:1px solid #39393c;border-radius:14px;padding:18px;margin:16px 0}
 #videos form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-top:14px}
-#videos label,#videos small{display:block;color:#b6c9db;font-size:13px;line-height:1.55}
-#videos :is(select,input){display:block;box-sizing:border-box;width:100%;min-width:0;background:#0c131d;color:#fff;border:1px solid #3d5369;border-radius:8px;padding:10px;margin-top:5px;color-scheme:dark}
+#videos label,#videos small{display:block;color:#c0c0c4;font-size:13px;line-height:1.55}
+#videos :is(select,input){display:block;box-sizing:border-box;width:100%;min-width:0;background:#121316;color:#fff;border:1px solid #4f5053;border-radius:8px;padding:10px;margin-top:5px;color-scheme:dark}
 #videos :is(button,summary,a){cursor:pointer;font-size:14px;min-height:38px}
 #videos summary{line-height:38px}
-#videos a,#videos summary{color:#b7ef96}
-#videos .vbuttons button[aria-pressed=true]{background:#baf780;color:#102115}
-#videos .vrow{border-top:1px solid #304257;padding:14px 0 6px;line-height:1.6}
+#videos a,#videos summary{color:#ffbb59}
+#videos .vbuttons button[aria-pressed=true]{background:#ffbb59;color:#291900}
+#videos .vrow{border-top:1px solid #3f4043;padding:14px 0 6px;line-height:1.6}
 #videos .vred{color:#ffa3a3}
 #videos .vblue{color:#8ac7ff}
 #videos .vnotice small{color:#ffd184}
-#videos :focus-visible{outline:3px solid #c4fb8a;outline-offset:3px}
+#videos :focus-visible{outline:3px solid #ffbb59;outline-offset:3px}
 #videos .rc-watch{scroll-margin-top:80px}
 @media(max-width:680px){
  #videos form{grid-template-columns:1fr}

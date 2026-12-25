@@ -3,15 +3,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RoboCoach · Match review and scouting</title>
-<link rel="stylesheet" href="./styles.css?v=auto-score-1">
-<link rel="stylesheet" href="./insights.css?v=5">
-<link rel="stylesheet" href="./workspace.css?v=1">
-<link rel="stylesheet" href="./replays.css?v=3">
+<link rel="stylesheet" href="./styles.css?v=graphite-1">
+<link rel="stylesheet" href="./insights.css?v=graphite-1">
+<link rel="stylesheet" href="./workspace.css?v=graphite-1">
+<link rel="stylesheet" href="./replays.css?v=graphite-1">
 <style>
 #videoReview.clip-review :is(#video,#empty,.volume-control,#analyzeVideo,#videoScoreBadge,#shareLiveTab,#openYouTube){display:none}
 #videoReview.clip-review #ink.drawing{z-index:4}
 
-header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+header .app-version { margin-inline-start:auto; color:var(--rc-muted,#b9babd); font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap; }
 #noteDialog {
   position: fixed;
   top: 72px;
@@ -55,17 +55,17 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
   padding: 6px 10px;
   border: 1px solid #46566b;
   border-radius: 7px;
-  background: #202a37;
-  color: #edf3fa;
+  background: #28292c;
+  color: #faf8f3;
   font-size: 13px;
   font-weight: 600;
 }
-.library #importMatchVideo:hover { background: #2b3747; border-color: #7286a0; }
+.library #importMatchVideo:hover { background: #353639; border-color: #7286a0; }
 .match-upload-icon {
   width: 13px;
   height: 12px;
   flex: 0 0 13px;
-  border: 1px solid #acbbcd;
+  border: 1px solid #c0c0c4;
   border-radius: 3px;
   position: relative;
 }
@@ -74,7 +74,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
   position: absolute;
   top: 3px;
   left: 4px;
-  border-left: 4px solid #acbbcd;
+  border-left: 4px solid #c0c0c4;
   border-top: 2px solid transparent;
   border-bottom: 2px solid transparent;
 }
@@ -86,34 +86,34 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
   gap: 4px;
   width: min(236px, calc(100vw - 16px));
   padding: 8px;
-  border: 1px solid var(--rc-border, #354253);
+  border: 1px solid var(--rc-border, #39393c);
   border-radius: 9px;
-  background: var(--rc-surface, #171e28);
+  background: var(--rc-surface, #202124);
   box-shadow: 0 8px 24px #0008;
 }
 #matchSelection button { text-align: left; }
-.video-row.drop-before { box-shadow: inset 0 2px var(--rc-accent, #b9f47e); }
-.video-row.drop-after { box-shadow: inset 0 -2px var(--rc-accent, #b9f47e); }
+.video-row.drop-before { box-shadow: inset 0 2px var(--rc-accent, #ffbb59); }
+.video-row.drop-after { box-shadow: inset 0 -2px var(--rc-accent, #ffbb59); }
 #matchSelection p { margin:4px 0 0; }
-.library .tree-video[aria-pressed="true"] { background:#2c3d26; color:#d6ffab; }
+.library .tree-video[aria-pressed="true"] { background:#392d1d; color:#ffdb9e; }
 .library .tree-video[aria-pressed="true"]:focus-visible { outline-offset:-3px; }
 
-.library .export-video:hover { background: var(--rc-raised, #354253); }
+.library .export-video:hover { background: var(--rc-raised, #39393c); }
 .scout-rating { min-width: 0; margin: 0; padding: 0; border: 0; }
 .scout-rating legend { margin-bottom: .4rem; }
 .scout-rating-buttons { display: flex; flex-wrap: wrap; gap: .35rem; }
 .scout-rating-buttons button { min-inline-size: 2.5rem; min-block-size: 2.5rem; padding: .25rem; }
-.scout-rating-buttons button[aria-pressed="true"] { background: #b6ee78; color: #17220d; border-color: #b6ee78; font-weight: 700; }
-#scrimRatings input { width: min(100%, 110px); min-width: 74px; padding: 6px; font: inherit; color: inherit; background: var(--rc-surface,#171e28); border: 1px solid var(--rc-border,#46566b); border-radius: 6px; }
+.scout-rating-buttons button[aria-pressed="true"] { background: #ffbb59; color: #291900; border-color: #ffbb59; font-weight: 700; }
+#scrimRatings input { width: min(100%, 110px); min-width: 74px; padding: 6px; font: inherit; color: inherit; background: var(--rc-surface,#202124); border: 1px solid var(--rc-border,#46566b); border-radius: 6px; }
 #scrim .scrim-red { color: #ff9da5; }
 #scrim .scrim-blue { color: #8ec5ff; }
 #scrim .scout-results { overflow: auto; }
 #scrim th, #scrim td { white-space: nowrap; }
 
-#stageOpen{pointer-events:auto;background:#bafa83;color:#102014;font-weight:700;border:0;padding:13px 20px}
-#empty:has(#stageOpen){z-index:3;background:radial-gradient(ellipse at center,#192738,#080e16 85%)}
+#stageOpen{pointer-events:auto;background:#ffbb59;color:#291900;font-weight:700;border:0;padding:13px 20px}
+#empty:has(#stageOpen){z-index:3;background:radial-gradient(ellipse at center,#252629,#0d0e11 85%)}
 #empty[hidden]{display:none}
-:focus-visible{outline:3px solid #bafa83;outline-offset:3px}
+:focus-visible{outline:3px solid #ffbb59;outline-offset:3px}
 @media(max-width:780px){
  main>header{display:grid;grid-template-columns:1fr auto;padding:10px 12px;gap:8px}
  main>header .app-version{grid-column:2;grid-row:1}
@@ -126,7 +126,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 }
 </style>
 <main>
-<header><span class="app-brand"><svg viewBox="0 0 55 32" style="width:48px;flex:none" aria-hidden="true" fill="currentColor"><path d="M2 4h18l7 7-7 7h-4l11 10h-9L7 17l6-5h5l1-1-1-1H2zM2 17l6 6v5H2zM24 17 37 4H53L47 10H40L33 17 38 22H53L47 28H35Z"/></svg>RoboCoach</span><nav class="tools" aria-label="RoboCoach views"><button id="reviewView" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h13v14H3z M16 10l5-3v10l-5-3"/></svg>Video Review</button><button id="scoutView" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5H5v16h14V5h-3 M9 3h6v4H9z M8 12l2 2 5-4 M9 17h6"/></svg>Scouting</button><button id="teamsView" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M2 20a7 6 0 0 1 14 0 M16 5a4 4 0 0 1 0 7 M18 15q4 1 4 5"/></svg>Teams</button><button id="videosView" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>Videos</button><button id="compView" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v16H3z M3 10h18 M7 3v4 M17 3v4 M7 15h3 M14 15h3"/></svg>Events</button><button id="scrimView" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h4c5 0 5 12 10 12h4l-3-3 M18 21l3-3 M3 18h4l3-3 M14 9l3-3h4l-3-3 M18 9l3-3"/></svg>Scrim Maker</button><button id="profileView" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16v12H4z M12 8V3 M9 3h6 M8 13v2 M16 13v2 M2 12v4 M22 12v4"/></svg>Profile</button></nav><span id="appVersion" class="app-version" aria-label="RoboCoach version 2026.12.23.30">v2026.12.23.30</span></header>
+<header><span class="app-brand"><svg viewBox="0 0 55 32" style="width:48px;flex:none" aria-hidden="true" fill="currentColor"><path d="M2 4h18l7 7-7 7h-4l11 10h-9L7 17l6-5h5l1-1-1-1H2zM2 17l6 6v5H2zM24 17 37 4H53L47 10H40L33 17 38 22H53L47 28H35Z"/></svg>RoboCoach</span><nav class="tools" aria-label="RoboCoach views"><button id="reviewView" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h13v14H3z M16 10l5-3v10l-5-3"/></svg>Video Review</button><button id="scoutView" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5H5v16h14V5h-3 M9 3h6v4H9z M8 12l2 2 5-4 M9 17h6"/></svg>Scouting</button><button id="teamsView" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M2 20a7 6 0 0 1 14 0 M16 5a4 4 0 0 1 0 7 M18 15q4 1 4 5"/></svg>Teams</button><button id="videosView" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>Videos</button><button id="compView" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v16H3z M3 10h18 M7 3v4 M17 3v4 M7 15h3 M14 15h3"/></svg>Events</button><button id="scrimView" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h4c5 0 5 12 10 12h4l-3-3 M18 21l3-3 M3 18h4l3-3 M14 9l3-3h4l-3-3 M18 9l3-3"/></svg>Scrim Maker</button><button id="profileView" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16v12H4z M12 8V3 M9 3h6 M8 13v2 M16 13v2 M2 12v4 M22 12v4"/></svg>Profile</button></nav><span id="appVersion" class="app-version" aria-label="RoboCoach version 2026.12.23.31">v2026.12.23.31</span></header>
 <aside class="library" aria-label="Match library">
 <div class="explorer-title"><h2>Match library</h2><button id="newFolder" title="New folder" aria-label="New folder">＋</button></div>
 <div class="tools">
@@ -315,7 +315,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 <div id="savedTeams"></div>
 </section></details></section>
 <section class="review" id="scrim" hidden aria-labelledby="scrimTitle">
-<div class="rc-head"><div><small>V5RC · Override 2026–27</small><h1 id="scrimTitle">Scrim Maker</h1></div><div class="tools"><button id="useSaved">Add favorite teams</button><button id="fieldOpen" style="background:#bafa83;color:#101920">Field console ↗</button></div></div>
+<div class="rc-head"><div><small>V5RC · Override 2026–27</small><h1 id="scrimTitle">Scrim Maker</h1></div><div class="tools"><button id="useSaved">Add favorite teams</button><button id="fieldOpen" style="background:#ffbb59;color:#291900">Field console ↗</button></div></div>
 <div class="setup-grid">
 <section class="desk setup"><h2>Match setup</h2>
 <form id="scrimForm" class="scout-form">
@@ -351,7 +351,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 </section></main>
 <style>
 #reviewZoomControl { display:flex; align-items:center; gap:6px; font-size:13px; white-space:nowrap; }
-#reviewZoomControl input { width:clamp(44px, 6vw, 94px); accent-color:#b9f47e; }
+#reviewZoomControl input { width:clamp(44px, 6vw, 94px); accent-color:#ffbb59; }
 .review-media { position:relative; }
 #videoReview.review-expanded .review-media {
   width:100%; height:100%;
@@ -365,16 +365,16 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#aebccc); f
 <script src="./teams.js?v=1"></script><script src="./competition.js?v=2"></script><script src="./replays.js?v=9"></script><script src="./insights.js?v=7"></script>
 <script src="./scrim.js?v=3"></script>
 <script>
-document.getElementById('fieldOpen').onclick=()=>location.assign('./field.html?v=20');
+document.getElementById('fieldOpen').onclick=()=>location.assign('./field.html?v=21');
 document.getElementById('fieldRun').onclick=()=>{
  const rows=Array.from(document.getElementById('scrimMatches').rows,row=>Array.from(row.cells).slice(1,5).map(c=>c.textContent));
- if(rows.length){sessionStorage.setItem('rc.transfer',JSON.stringify(rows));location.assign('./field.html?v=20#schedule')}
+ if(rows.length){sessionStorage.setItem('rc.transfer',JSON.stringify(rows));location.assign('./field.html?v=21#schedule')}
 };
 </script>
 <script src="./workspace.js?v=1"></script>
 <script src="./vision-model.js?v=scoring-audit-1"></script>
-<link rel="stylesheet" href="./studio.css?v=1">
+<link rel="stylesheet" href="./studio.css?v=graphite-1">
 <script src="./studio.js?v=1"></script>
-<link rel="stylesheet" href="./videos.css?v=1">
+<link rel="stylesheet" href="./videos.css?v=graphite-1">
 <script src="./videos.js?v=2"></script>
 </html>
