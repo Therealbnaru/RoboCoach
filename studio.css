@@ -47,7 +47,7 @@ main .review:not(#videoReview){max-width:1200px;margin-inline:auto;width:100%;pa
 #videoReview:not(.review-expanded,.youtube-active,.live-tab-active):has(#empty:not([hidden]) #stageOpen) .playback-tools button:hover{background:#303134}
 @media(pointer:coarse){#empty .drop-copy span{display:none}}
 #videoReview:not(.review-expanded) .playback-tools{gap:8px;padding:10px}
-#videoReview:not(.review-expanded) .playback-tools button{min-height:40px}
+#videoReview:not(.review-expanded) .playback-tools button:not(.marker){min-height:40px}
 @media(max-width:1100px){main>header{flex-wrap:wrap;gap:8px}main>header nav.tools button{padding:8px}main>header nav.tools svg{display:none}}
 @media(max-width:900px){
  main>header{display:grid;grid-template-columns:1fr auto}

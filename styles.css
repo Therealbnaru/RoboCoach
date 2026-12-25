@@ -1,5 +1,5 @@
 *{box-sizing:border-box}body{margin:0;background:#131416;color:#faf8f3;font:16px system-ui,sans-serif}main{max-width:1120px;margin:40px auto;padding:0 20px}header,.tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between}h1{font-size:25px}button,.open{font:inherit;padding:9px 14px;border:1px solid #515255;border-radius:8px;background:#2c2d30;color:inherit;cursor:pointer}button[aria-pressed=true],.open{background:#ffbb59;color:#291900;border-color:#ffbb59}button:disabled{opacity:.4;cursor:default}.stage{position:relative;background:#08090c;border:1px solid #39393c;border-radius:12px;overflow:hidden;margin:12px 0}video{display:block;width:100%;height:min(60vh,630px);object-fit:contain}canvas{position:absolute;pointer-events:none}canvas.drawing{pointer-events:auto;touch-action:none;cursor:crosshair}.empty{position:absolute;inset:0;display:grid;place-items:center;color:#b4b5b8;pointer-events:none}[hidden]{display:none!important}.seek{flex:1;min-width:120px;accent-color:#ffbb59}.hint{color:#b4b5b8;font-size:14px}input[type=color]{width:36px;height:34px;background:transparent;border:0;padding:0}
-.timeline{position:relative;height:22px;margin:4px 8px 0}.marker{position:absolute;top:3px;transform:translateX(-50%);width:15px;height:15px;padding:0;border:2px solid #131416;border-radius:50%;background:#ffbb59}.marker:hover,.marker:focus-visible{outline:2px solid white}.track{flex:1;min-width:120px}.track input{width:100%;margin:0;display:block}dialog{background:#2c2d30;color:inherit;border:1px solid #515255;border-radius:12px;width:min(420px,90vw);padding:20px}dialog::backdrop{background:#0008}textarea{display:block;width:100%;margin:10px 0 16px;padding:10px;background:#131416;color:inherit;border:1px solid #7d7e81;border-radius:6px;font:inherit}
+.timeline{position:relative;height:22px;margin:4px 8px 0}.marker{min-height:0;min-width:0;position:absolute;top:3px;transform:translateX(-50%);width:15px;height:15px;padding:0;border:2px solid #131416;border-radius:50%;background:#ffbb59}.marker:hover,.marker:focus-visible{outline:2px solid white}.track{flex:1;min-width:120px}.track input{width:100%;margin:0;display:block}dialog{background:#2c2d30;color:inherit;border:1px solid #515255;border-radius:12px;width:min(420px,90vw);padding:20px}dialog::backdrop{background:#0008}textarea{display:block;width:100%;margin:10px 0 16px;padding:10px;background:#131416;color:inherit;border:1px solid #7d7e81;border-radius:6px;font:inherit}
 .library{margin:12px 0 18px;padding:14px;background:#212225;border-radius:10px}.library summary{cursor:pointer;font-weight:600}.library .tools{margin-top:12px}.library select,.library input{font:inherit;padding:6px;max-width:100%}.library select{min-width:130px}
 main{max-width:1440px;display:grid;grid-template-columns:250px minmax(0,1fr);gap:0 24px;margin:24px auto}
 header{grid-column:1/-1;margin-bottom:12px}h1{margin:8px 0;font-weight:650;letter-spacing:-.025em}
@@ -130,7 +130,7 @@ header{grid-column:2;grid-row:1;margin:0;padding:12px 22px;border-bottom:1px sol
  border:1px solid #ffffff26;border-radius:12px;background:#16171aeb;
  box-shadow:0 4px 24px #0006;backdrop-filter:blur(12px);
 }
-#videoReview.review-expanded .playback-tools button{padding:8px 11px;font-size:13px;white-space:nowrap}
+#videoReview.review-expanded .playback-tools button:not(.marker){padding:8px 11px;font-size:13px;white-space:nowrap}
 #videoReview.review-expanded .playback-tools .track{min-width:60px;flex:1}
 #videoReview.review-expanded .playback-tools .timeline{height:6px;margin:2px 8px 0}
 #videoReview.review-expanded .playback-tools .marker{top:-2px;width:9px;height:9px}
@@ -162,7 +162,7 @@ header{grid-column:2;grid-row:1;margin:0;padding:12px 22px;border-bottom:1px sol
 @media(max-width:800px){
  #videoReview.review-expanded .playback-tools{left:6px;right:6px;bottom:6px;gap:5px;padding:6px}
  #videoReview.review-expanded .volume-control{display:none}
- #videoReview.review-expanded .playback-tools button{padding:8px;font-size:12px}
+ #videoReview.review-expanded .playback-tools button:not(.marker){padding:8px;font-size:12px}
 }
 @media(max-width:540px){
  #videoReview.review-expanded #time{display:none}
