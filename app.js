@@ -61,9 +61,7 @@ function frame() {
   if (drawingLive || !frozenLiveFrame.hidden) return 0;
   return timestamps().find(t => Math.abs(t - reviewClock().currentTime) < 0.02) ?? reviewClock().currentTime;
 }
-function redraw() {
-  context.clearRect(0, 0, ink.width, ink.height);
-  const strokes = reviewClock().paused ? visibleDrawings().get(frame()) ?? [] : [];
+function paintReviewStrokes(context, ink, strokes) {
   context.lineCap = context.lineJoin = 'round';
   context.lineWidth = Math.max(2, ink.width * 0.004);
   for (const stroke of strokes) {
@@ -79,6 +77,11 @@ function redraw() {
       context.stroke();
     }
   }
+}
+function redraw() {
+  context.clearRect(0, 0, ink.width, ink.height);
+  const strokes = reviewClock().paused ? visibleDrawings().get(frame()) ?? [] : [];
+  paintReviewStrokes(context, ink, strokes);
   undo.disabled = clear.disabled = !strokes.length;
 }
 function layout() {
