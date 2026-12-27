@@ -28,7 +28,7 @@ window.RCVideos=(()=>{
  field('season','Season',['All seasons','2026–27']);
  field('date','Event date');
  field('round','Round',['All rounds','Qualification','Elimination','Final']);
- field('timing','Timing',['All statuses','Verified only','Estimated','Unverified','Needs review']);
+ field('timing','Timing',['All statuses','Verified only','Calibrated','Estimated','Unverified','Needs review']);
  const summary=add(root,'div',null,'vbar'),count=add(summary,'b');
  count.setAttribute('role','status');
  button(summary,'Clear all',()=>{form.reset();type='All videos';change()});
@@ -89,7 +89,7 @@ window.RCVideos=(()=>{
    for(const [id,r] of Object.entries(d.rows)){
     if(String(r.id)!==id)continue;
     const b=d.sources?.[r.clip?.id];
-    if(b&&b.id===r.clip.id&&r.confidence==='verified'&&api.dailyClip({...r,code:e.sku}).id)lib.record(e,b);
+    if(b&&b.id===r.clip.id&&['verified','calibrated'].includes(r.confidence)&&api.dailyClip({...r,code:e.sku}).id)lib.record(e,b);
     insert(e,r);
    }
   }else{
@@ -112,7 +112,7 @@ window.RCVideos=(()=>{
   const checked=api.dailyClip(g);
   if(!v||!b||b.id!==c.id||checked?.id!==c.id||!(c.end<=(Date.parse(b.end)-Date.parse(b.start))/1000))
    return {status:'Needs review',reason:g.reason||'No approved timestamp'};
-  const status=g.confidence==='verified'?'Verified':'Estimated';
+  const status=g.confidence==='verified'?'Verified':g.confidence==='calibrated'?'Calibrated':'Estimated';
   return {status,clip:{...c,kind:status+' replay'},reason:g.reason||b.evidence};
  }
  function watch(g,v){
