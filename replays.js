@@ -52,7 +52,23 @@ function dailyGet(name,revision=""){
  }
  return dailyRequests.get(request);
 }
+let pointsRequest;
+function applyPoints(event,rows,points){
+ for(const [mid,r] of Object.entries(rows)){
+  const a=points?.[mid];
+  if(!Array.isArray(a)||r.confidence!=='review'||r.reason!=='Needs source and timing confirmation'||r.previous||r.hold||r.clip||r.conflict)continue;
+  const [sku,id,at,proposal,actual,name,red,blue]=a,b=event.sources?.[id];
+  if(sku!==event.sku||!b||b.id!==id||!Number.isSafeInteger(at)||at<0||Math.abs(at-proposal)>300||
+    r.proposal?.id!==id||r.proposal.at!==proposal||r.actual!==actual||r.name!==name||
+    r.candidates?.join()!==id||r.discovered?.some(x=>x!==id)||window.RCReplayTiming?.[mid]||window.RCReplayIndex?.matches?.[mid]||
+    JSON.stringify([red,blue])!==JSON.stringify([r.red,r.blue]))continue;
+  const duration=Math.floor((Date.parse(b.end)-Date.parse(b.start))/1000);
+  if(!(at<duration))continue;
+  rows[mid]={...r,confidence:'located',clip:{id,at,end:Math.min(duration,at+140),duration},reason:'Match number and team plates matched. Playback may start mid-match.'};
+ }
+}
 async function loadDaily(games){
+ pointsRequest??=fetch('https://raw.githubusercontent.com/Therealbnaru/RoboCoach-Videos/main/replay-daily/match-points.json',{signal:AbortSignal.timeout(4500),credentials:'omit'}).then(r=>r.ok?r.json():{}).catch(()=>({}));
  const catalog=await dailyGet('catalog');
  if(!catalog?.events)return false;
  await Promise.all([...new Set(games.map(g=>g.code))].filter(sku=>/^(RE-V5RC|VE-V5)-26-\d{4,6}$/.test(sku)&&catalog.events[sku]?.total).map(async sku=>{
@@ -70,6 +86,7 @@ async function loadDaily(games){
        !(left.clip.at<c.at&&c.at<right.clip.at))continue;
     rows[id]={...r,confidence:'calibrated',clip:{id:c.id,at:c.at,end:c.end},reason:c.reason,anchors:c.anchors};
    }
+   applyPoints(event,rows,await pointsRequest);
    dailyEvents.set(sku,{...event,rows});
   }
  }));
@@ -105,7 +122,8 @@ function dailyClip(g){
   if(!Array.isArray(g[color])||!Array.isArray(r[color])||[...g[color]].sort().join('|')!==r[color].join('|'))return hold;
  }
  const c=r.clip;
- if(!c||!['verified','estimated','calibrated'].includes(r.confidence)||!/^[-\w]{11}$/.test(c.id)||!Number.isSafeInteger(c.at)||!Number.isSafeInteger(c.end)||c.at<0||c.end<=c.at)return hold;
+ if(!c||!['verified','estimated','calibrated','located'].includes(r.confidence)||!/^[-\w]{11}$/.test(c.id)||!Number.isSafeInteger(c.at)||!Number.isSafeInteger(c.end)||c.at<0||c.end<=c.at)return hold;
+ if(r.confidence==='located')return window.RCReplayTiming?.[r.id]||window.RCReplayIndex?.matches?.[r.id]?hold:{...c,kind:'Match found'};
  if(r.confidence==='calibrated'){
   if([r.id,...r.anchors].some(id=>window.RCReplayTiming?.[id]||window.RCReplayIndex?.matches?.[id]))return hold;
   return {...c,kind:'Calibrated replay'};
@@ -173,6 +191,7 @@ function dailyClip(g){
   sync.disabled=true;
   const note=el(d,'small');
   if(!sync.hidden)note.textContent=(v.kind==='Estimated'?'Estimated from broadcast timing. ':'')+'Pause at the start of '+g.name+' to estimate the rest of this session.';
+  if(v.kind.startsWith('Match found')){sync.hidden=true;note.textContent='Playback may start mid-match. Use −10s or +10s to adjust.'}
   const origin='https://www.youtube-nocookie.com';
   if(!window.YT&&!document.getElementById('rc-yt-api')){
    const script=el(document.head,'script');script.id='rc-yt-api';script.src='https://www.youtube.com/iframe_api';
