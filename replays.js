@@ -217,11 +217,24 @@ function dailyClip(g){
   };
   draw();d.scrollIntoView({block:'nearest'});
  }
+ const dayFormat=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+ function matchDate(g){
+  // Keep the calendar date in the event's original time zone.
+  const day=(g.actual||g.time||'').slice(0,10);
+  return Number.isFinite(Date.parse(day))?dayFormat.format(new Date(day)):'Date unavailable';
+ }
+ function matchOrder(a,b,oldest=false){
+  const x=Date.parse(a.actual||a.time),y=Date.parse(b.actual||b.time);
+  if(isNaN(x)!==isNaN(y))return isNaN(x)?1:-1;
+  return (oldest?1:-1)*((x-y)||(a.id-b.id));
+ }
  function mount(parent,n,rows){
   const box=el(parent,'section',null,'rc-replays');
   const top=el(box,'div',null,'replay-head');el(top,'h3','Match videos');
   const select=el(top,'select');select.setAttribute('aria-label','Replay competition for '+n);
-  const games=rows.slice().reverse(),events=new Map();
+  const order=el(top,'select');order.setAttribute('aria-label','Sort match videos for '+n);
+  for(const label of ['Videos first','Newest first','Oldest first'])el(order,'option',label);
+  const games=rows.slice().sort(matchOrder),events=new Map();
   for(const g of games)events.set(g.code||g.event,g.event);
   el(select,'option','All events').value='';
   events.forEach((title,id)=>el(select,'option',title).value=id);
@@ -254,26 +267,32 @@ function dailyClip(g){
   }
   function render(reset){
    const visible=games.filter(g=>!select.value||(g.code||g.event)===select.value);
-   if(reset){pick.replaceChildren();for(const g of visible)el(pick,'option',g.name+' · '+g.event).value=g.id}
-   const items=visible.map(g=>({g,v:source(g)}));
-   const ready=items.filter(x=>x.v.id&&x.v.kind!=='Full stream');
-   info.textContent=ready.length+' linked · '+visible.length+' matches · Scores shown for '+n+' first';
+   const sorted=visible.map(g=>{
+    const v=source(g),candidates=v.id?[]:previews(g);
+    return {g,v,candidates,available:!!(v.id||candidates.length)};
+   }).sort((a,b)=>(order.selectedIndex===0&&Number(b.available)-Number(a.available))||
+     matchOrder(a.g,b.g,order.selectedIndex===2));
+   if(reset){
+    pick.replaceChildren();
+    for(const {g} of sorted)el(pick,'option',matchDate(g)+' · '+g.name+' · '+g.event).value=g.id;
+   }
+   const available=sorted.filter(x=>x.available).length;
+   const unverified=sorted.filter(x=>x.candidates.length).length;
+   info.textContent=available+' of '+visible.length+' matches with video'+(unverified?' · '+unverified+' unverified':'')+' · Scores shown for '+n+' first';
    list.replaceChildren();
    let limit=4;
    function show(){
     list.replaceChildren();
-    const sorted=[...ready,...items.filter(x=>x.v.kind==='Full stream'),...items.filter(x=>!x.v.id)];
-    if(reset&&limit===4)pick.value=sorted[0].g.id;
-    for(const {g,v} of sorted.slice(0,limit)){
+    for(const {g,v,candidates} of sorted.slice(0,limit)){
      const row=el(list,'div',null,'replay-row'),meta=el(row,'div');
      el(meta,'b',g.name+'  ·  '+g.outcome+'  '+g.own+'–'+g.opp);
-     el(meta,'small',g.event);
+     el(meta,'small',matchDate(g)+' · '+g.event);
      el(meta,'small',g.red.join(' + ')+'  vs  '+g.blue.join(' + '));
      const actions=el(row,'div',null,'replay-actions');
      if(v.id)el(actions,'button','▶ '+(v.kind==='Estimated'?'Estimated replay':v.kind),'watch-btn').onclick=()=>play(g,v,()=>render(false),box);
      else {
-      for(const candidate of previews(g))el(actions,'button',candidate.kind,'watch-btn').onclick=()=>play(g,candidate,()=>render(false),box);
-      el(actions,'small',v.kind==='Check timing'?'Timing needs review':'Replay unavailable');
+      for(const candidate of candidates)el(actions,'button',candidate.kind,'watch-btn').onclick=()=>play(g,candidate,()=>render(false),box);
+      el(actions,'small',candidates.length||v.kind==='Check timing'?'Timing needs review':'Replay unavailable');
       el(actions,'button','Link replay').onclick=()=>{pick.value=g.id;editor.open=true;load();url.focus()};
      }
      if(v.id){
@@ -312,7 +331,7 @@ function dailyClip(g){
     if(!ok||!loaded)info.textContent+=' · Some replay data is unavailable.';
    }).catch(()=>{});
   }
-  pick.onchange=load;select.onchange=()=>{box.querySelector('.rc-watch button')?.click();render(true)};render(true)
+  pick.onchange=load;order.onchange=select.onchange=()=>{box.querySelector('.rc-watch button')?.click();render(true)};render(true)
  }
- return {mount,previews,loadVideoIndex,dailyGet,loadDaily,dailyClip,play,grab,stamp,detail:sku=>dailyEvents.get(sku),close:()=>active?.close()};
+ return {mount,matchDate,matchOrder,previews,loadVideoIndex,dailyGet,loadDaily,dailyClip,play,grab,stamp,detail:sku=>dailyEvents.get(sku),close:()=>active?.close()};
 })();

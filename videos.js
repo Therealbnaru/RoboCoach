@@ -121,7 +121,7 @@ window.RCVideos=(()=>{
  }
  function row(p,{g,m}){
   const line=add(p,'div',null,'vrow'),left=add(line,'div');
-  add(left,'b',g.name+' · '+m.status);
+  add(left,'b',g.name+' · '+m.status);add(left,'small',api.matchDate(g));
   const teams=add(left,'div');
   add(teams,'span',g.red.join(' + '),'vred');add(teams,'span',' vs ');add(teams,'span',g.blue.join(' + '),'vblue');
   if(m.reason)add(left,'small',m.reason);
@@ -203,6 +203,7 @@ window.RCVideos=(()=>{
   if(errors.size)button(notice,'Retry',()=>{cache=null;render()});
   let streams=0,matches=0,pending=0,possibleCount=0;
   const filtered=teams.length||f.round||f.timing;
+  const withoutVideo=document.createDocumentFragment();
   for(const e of events.sort((a,b)=>(b.date||'').localeCompare(a.date||''))){
    if(f.date&&f.date!==e.date||f.season&&!(e.date>='2026-05-01'&&e.date<'2027-06-01'))continue;
    const rows=[];
@@ -215,6 +216,7 @@ window.RCVideos=(()=>{
     if(f.timing==='Unverified'?!m.previews?.length:f.timing&&!f.timing.startsWith(m.status))continue;
     rows.push({g,m});
    }
+   rows.sort((a,b)=>api.matchOrder(a.g,b.g));
    const clips=rows.filter(r=>r.m.clip),held=rows.filter(r=>!r.m.clip&&!r.m.previews?.length);
    const previews=rows.filter(r=>r.m.previews?.length);
    const feeds=new Map();
@@ -226,7 +228,8 @@ window.RCVideos=(()=>{
    if(!previews.length&&type==='Full streams'&&!direct.length&&!possible.length)continue;
    if(!previews.length&&type==='Match clips'&&!clips.length&&f.timing!=='Needs review')continue;
    if(!previews.length&&!direct.length&&!possible.length&&!clips.length&&!(showPending&&held.length&&type!=='Full streams'))continue;
-   const card=add(results,'article');
+   const playable=direct.length||possible.length||clips.length||previews.length;
+   const card=add(playable?results:withoutVideo,'article');
    add(card,'small',[e.date,e.sku].filter(Boolean).join(' · '));add(card,'h2',e.name);
    streams+=direct.length;matches+=clips.length;
    if(type!=='Match clips')direct.forEach(b=>stream(card,e,b,parts.indexOf(b),rows,false));
@@ -260,6 +263,7 @@ window.RCVideos=(()=>{
     d.ontoggle=()=>{if(d.open&&d.childElementCount===1)held.forEach(r=>row(d,r))};
    }
   }
+  results.append(withoutVideo);
   count.textContent=streams+(streams===1?' recording':' recordings')+' · '+matches+(matches===1?' match clip':' match clips')+(possibleCount?' · '+possibleCount+' possible streams':'')+(pending?' · '+pending+' need review':'');
   if(!results.children.length)add(results,'p','No videos match these filters. Try another team or clear all filters.');
   if(y!=null)requestAnimationFrame(()=>{if(token===serial&&active)scrollTo(0,y)});
