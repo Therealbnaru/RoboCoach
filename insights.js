@@ -115,6 +115,71 @@ function cards(parent,values){
  const box=add(grid,'div');add(box,'small',label);add(box,'strong',v??'—');
  }
 }
+// Keep panels mounted so filters, edits and media state survive tab changes.
+function sections(parent,label,items){
+ const search=parent.id==='compBoard'?$('eventSearch'):parent.id==='insights'?$('profileSearch'):null;
+ if(search){
+  const toggle=add(parent,'button',parent.id==='compBoard'?'Change event':'Change teams','change-search');
+  toggle.type='button';toggle.setAttribute('aria-controls',search.id);
+  search.classList.remove('search-open');
+  toggle.setAttribute('aria-expanded','false');
+  toggle.onclick=()=>{
+   const open=search.classList.toggle('search-open');
+   toggle.setAttribute('aria-expanded',String(open));
+   if(open)search.querySelector('input').focus();
+  };
+ }
+ const deck=add(parent,'div',null,'section-deck');
+ const rail=add(deck,'div',null,'section-tabs');
+ rail.setAttribute('role','tablist');rail.setAttribute('aria-label',label);
+ const views={},tabs=[];
+ const paths={
+  overview:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+  teams:'M14 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M3 21a7 7 0 0 1 14 0 M17 5q6 3 0 6 M19 15q3 1 3 6',
+  schedule:'M3 6h18v15H3z M7 3v6 M17 3v6 M3 11h18 M7 15h2 M14 15h2',
+  ratings:'M4 20v-6h3v6z M11 20V9h3v11z M18 20V4h3v16z',
+  videos:'M2 4h20v16H2z M10 9l5 3-5 3z',
+  photos:'M3 4h18v16H3z M3 16l5-5 4 4 3-3 6 6 M15 8h1',
+  history:'M3 5v5h5 M4 9a9 9 0 1 1 0 7 M12 7v5l4 2',
+  routes:'M6 16a3 3 0 1 0 0 6 3 3 0 1 0 0-6 M18 2a3 3 0 1 0 0 6 3 3 0 1 0 0-6 M9 19h8a3.5 3.5 0 0 0 0-7H7a3.5 3.5 0 0 1 0-7h8'
+ };
+ const vertical=window.matchMedia?.('(min-width: 960px)');
+ function select(key){
+  for(const tab of tabs){
+   const on=tab.dataset.section===key,panel=views[tab.dataset.section];
+   if(!on&&!panel.hidden)panel.querySelector('.rc-watch button')?.click();
+   panel.hidden=!on;
+   if(on)panel.dispatchEvent(new Event('sectionopen'));
+   tab.tabIndex=on?0:-1;tab.setAttribute('aria-selected',String(on));
+  }
+ }
+ for(const [key,title] of items){
+  const tab=add(rail,'button');tabs.push(tab);tab.type='button';tab.dataset.section=key;
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+  const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',paths[key]||paths.overview);svg.append(path);
+  tab.append(svg,title);
+  const pane=views[key]=add(deck,'div',null,'section-pane');
+  pane.id=parent.id+'-'+key;tab.id=pane.id+'-tab';
+  tab.setAttribute('role','tab');tab.setAttribute('aria-controls',pane.id);
+  pane.setAttribute('role','tabpanel');pane.setAttribute('aria-labelledby',tab.id);
+  tab.onclick=()=>{
+   select(key);
+   if(deck.getBoundingClientRect().top<0)deck.scrollIntoView?.({block:'start'});
+  };
+  tab.onkeydown=e=>{
+   const index=tabs.indexOf(tab),delta={ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1}[e.key];
+   const next=e.key==='Home'?tabs[0]:e.key==='End'?tabs.at(-1):delta?tabs[(index+delta+tabs.length)%tabs.length]:null;
+   if(next){e.preventDefault();next.focus();next.click()}
+  };
+ }
+ const orient=()=>rail.setAttribute('aria-orientation',vertical?.matches?'vertical':'horizontal');
+ orient();
+ if(window.ResizeObserver)new ResizeObserver(orient).observe(rail);
+ select(items[0][0]);return {...views,select,deck};
+}
+window.RCSections=sections;
+
 function table(parent,headers,rows){
  const t=add(add(parent,'div',null,'rc-scroll'),'table');
  const tr=add(add(t,'thead'),'tr');headers.forEach(h=>add(tr,'th',h));
@@ -155,7 +220,7 @@ async function upcoming(panel,p){
   if(more)box.append(more);
  }catch{message.textContent='Could not load registrations. Try the team lookup again.'}
 }
-function eventInfo(ev,code){
+function eventInfo(ev,code,board){
  const info=add(board,'div',null,'event-info');
  const where=add(info,'div');
  add(where,'strong',dates(ev));add(where,'p',[ev.location?.venue,ev.location?.address_1,place(ev)].filter(Boolean).join(' · '));
@@ -180,7 +245,7 @@ function roboScore(p,percentile){
  const match=(35*(results+2.5)+25*(share*p.count+2.5))/(p.count+5);
  return Math.round(percentile==null?match/0.6:match+0.4*percentile);
 }
-function rosterPanel(teams,numbers){
+function rosterPanel(teams,numbers,board){
  const wrap=add(board,'section',null,'rc-panel event-roster');
  const head=add(wrap,'div',null,'rc-head');
  add(head,'h3','Registered teams');
@@ -299,7 +364,7 @@ function rosterPanel(teams,numbers){
    add(status,'button','Retry').onclick=()=>load();
   }
  }
- load();
+ board.addEventListener('sectionopen',load,{once:true});
 }
 function validDay(day){
  return typeof day==='string' && /^20\d\d-\d\d-\d\d$/.test(day) && Number.isFinite(Date.parse(day)) && new Date(day).toISOString().slice(0,10)===day
@@ -332,10 +397,15 @@ async function robotPhoto(parent,n){
   }
  }catch{}
 }
-function profile(parent,n,s,p,compact=false){
- const panel=add(parent,'article',null,'rc-panel');
+function profile(parent,n,s,p,compact=false,views){
+ let panel=add(parent,'article',null,'rc-panel');
  if(!compact&&(s||p)){
-  robotPhoto(add(panel,'div'),n);
+  const photo=add(views.photos,'article',null,'rc-panel');
+  add(photo,'h3',n+' · Robot photos');
+  const hint=add(photo,'p','Checking for photos…');
+  robotPhoto(photo,n).then(()=>{
+   if(photo.querySelector('img'))hint.remove();else hint.textContent='No robot photos available for this team.';
+  });
   const actions=add(panel,'div',null,'rc-actions');
   star(actions,n);
   add(actions,'button','Scout team').onclick=()=>{
@@ -348,11 +418,19 @@ function profile(parent,n,s,p,compact=false){
  add(panel,'small',[p?.team.organization,p?.team.location?.region,s?.grade,'Override 2026–27'].filter(Boolean).join('  ·  '));
  if(!p&&!s){add(panel,'p','No data returned. Check the team number and connection.');return}
  cards(panel,{'Skills':s?.score,'Grade rank':s?'#'+s.rank:null,'W–L–T':p?.historyMissing?'—':p?.record,'Win rate':p?.count?fmt(p.win)+'%':null,'Avg scored':fmt(p?.avg),'Avg allowed':fmt(p?.against),'Avg margin':fmt(p?.margin),'High score':p?.best});
- if(s){bar(panel,'Driving',s.driving,s.score,'#a9ef80');bar(panel,'Autonomous',s.programming,s.score,'#77bcff')}
- if(!compact&&p)upcoming(panel,p);
+ if(s){bar(panel,'Driving',s.driving,s.score,'#ffbb59');bar(panel,'Autonomous',s.programming,s.score,'#77bcff')}
+ function teamPanel(key){
+  const section=add(views[key],'article',null,'rc-panel');
+  add(section,'h3',[n,p?.team.team_name||s?.name].filter(Boolean).join(' · '));
+  return section;
+ }
+ const eventsPanel=compact?null:teamPanel('schedule');
+ if(!compact&&p)upcoming(eventsPanel,p);
+ if(!compact&&!p)add(eventsPanel,'p','Registration history unavailable.');
+ if(!compact&&!p?.count)for(const key of ['videos','history'])add(teamPanel(key),'p','No completed matches available.');
  if(!p?.count){add(panel,'p',p&&!p.historyMissing?'No completed matches found.':'Match history unavailable.');return}
  if(compact)return;
- window.RCReplays?.mount(panel,n,p.rows);
+ window.RCReplays?.mount(teamPanel('videos'),n,p.rows);
  const recent=p.rows.slice(-12);
  add(panel,'h4','Last '+recent.length+' matches · oldest first');
  const chart=add(panel,'div',null,'rc-chart');
@@ -362,11 +440,12 @@ function profile(parent,n,s,p,compact=false){
   for(const v of [g.own,g.opp])add(col,'i').style.height=100*v/max+'%';
   add(col,'small',g.outcome);
  }
- add(panel,'small','Green · team alliance     Blue · opposing alliance');
+ add(panel,'small','Amber · team alliance     Blue · opposing alliance');
  const last=api.stats(p.rows.slice(-5),n);
  add(panel,'p','Last five or fewer · '+last.record+'   /   '+fmt(last.margin)+' average margin');
  const groups=new Map();
  for(const g of p.rows){const key=g.code||g.event;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(g)}
+ panel=eventsPanel;
  add(panel,'h4','By competition');
  const past=add(panel,'div',null,'visit-history');
  const history=[...groups.values()].reverse();
@@ -375,8 +454,8 @@ function profile(parent,n,s,p,compact=false){
   const g=history[i][0];if(!g.code)return;
   td.replaceChildren();eventLink(td,{sku:g.code,name:g.event});
  });
- const details=add(panel,'details');add(details,'summary','Match history ('+p.count+')');
- table(details,['Match','Alliance','Opponent','Score','Result'],p.rows.slice().reverse().map(g=>[g.name,(g.red.includes(n)?g.red:g.blue).join(' + '),(g.red.includes(n)?g.blue:g.red).join(' + '),g.own+' – '+g.opp,g.outcome]));
+ const details=teamPanel('history');add(details,'h4','Match history ('+p.count+')');
+ table(details,['Date','Match','Alliance','Opponent','Score','Result'],p.rows.slice().reverse().map(g=>[window.RCReplays?.matchDate(g)||g.time?.slice(0,10)||'—',g.name,(g.red.includes(n)?g.red:g.blue).join(' + '),(g.red.includes(n)?g.blue:g.red).join(' + '),g.own+' – '+g.opp,g.outcome]));
 }
 const form=$('profileSearch'),out=$('insights'),status=$('lookupMessage');
 
@@ -549,9 +628,12 @@ form.onsubmit=async e=>{
  if(nums.length>8){status.textContent='Compare up to eight teams.';return}
  const ps=await api.batch(nums);if(run!==id)return;
  status.textContent='VEX Events · Alliance scores and margins exclude practice. Skills rank is within grade.'+(!s.size||s.partial?' Some Skills results are unavailable.':'');
- if(nums.length>1)table(out,['Team','Skills','Played','W–L–T','Win %','Avg scored','Avg allowed','Margin'],nums.map(n=>{const p=ps.get(n);return [n,s.get(n)?.score,p?.count,p?.record,fmt(p?.win),fmt(p?.avg),fmt(p?.against),fmt(p?.margin)]}));
+ const tabs=sections(out,'Team sections',[
+  ['overview','Overview'],...(nums.length>1?[['ratings','Comparison']]:[]),['videos','Match videos'],['photos','Robot photos'],['schedule','Events'],['history','Match history']
+ ]);
+ if(nums.length>1)table(tabs.ratings,['Team','Skills','Played','W–L–T','Win %','Avg scored','Avg allowed','Margin'],nums.map(n=>{const p=ps.get(n);return [n,s.get(n)?.score,p?.count,p?.record,fmt(p?.win),fmt(p?.avg),fmt(p?.against),fmt(p?.margin)]}));
  if(nums.length>1){
-  const chart=add(out,'div',null,'rc-panel');
+  const chart=add(tabs.ratings,'div',null,'rc-panel');
   add(chart,'h3','Average alliance score');
   const max=Math.max(1,...nums.map(n=>ps.get(n)?.avg??0));
   for(const n of nums)if(ps.get(n)?.count)bar(chart,n,ps.get(n).avg,max,'#77bcff');
@@ -560,7 +642,12 @@ form.onsubmit=async e=>{
    send.onclick=()=>{const f=$('scrimForm');f.elements.teams.value=nums.join(', ');f.elements.metric.value='skills';f.elements.metric.dispatchEvent(new Event('change'));$('scrimView').click();$('scrimLoad').click()};
   }
  }
- const grid=add(out,'div',null,'rc-profiles');nums.forEach(n=>profile(grid,n,s.get(n),ps.get(n)));
+ const views={};
+ for(const key of ['overview','photos','schedule','history','videos'])views[key]=add(tabs[key],'div',null,'rc-profiles');
+ nums.forEach(n=>profile(views.overview,n,s.get(n),ps.get(n),false,views));
+ for(const panel of Object.values(views))if(!panel.childElementCount)add(panel,'p','No team data available.');
+
+ if(nums.length>1)tabs.select('ratings');
 };
 const scout=$('scoutForm').elements.team;
 let timer,seq=0;
@@ -698,15 +785,23 @@ comp.onsubmit=async e=>{
  if(id!==lookup)return;
  cs.textContent='';
  const heading=add(board,'div',null,'rc-head');
- const title=add(heading,'div');add(title,'small',code);add(title,'h2',ev.name);bookmark(heading,code);eventInfo(ev,code);
+ const title=add(heading,'div');add(title,'small',code);add(title,'h2',ev.name);bookmark(heading,code);
  const all=groups.flatMap(g=>g[1]);
  const played=all.filter(g=>g.played);
- cards(board,{'Divisions':groups.length,'Registered':teams?.length??'—','Matches played':all.length?played.length+' / '+all.length:'—','High score':played.length?Math.max(...played.flatMap(g=>[g.r,g.b])):'—'});
- rosterPanel(teams,numbers);
+ const tabs=sections(board,'Event sections',[
+  ['overview','Overview'],['teams','Registered teams'],['schedule','Match schedule'],['ratings','Ratings']
+ ]);
+ eventInfo(ev,code,tabs.overview);
+ cards(tabs.overview,{'Divisions':groups.length,'Registered':teams?.length??'—','Matches played':all.length?played.length+' / '+all.length:'—','High score':played.length?Math.max(...played.flatMap(g=>[g.r,g.b])):'—'});
+ rosterPanel(teams,numbers,tabs.teams);
+ if(!all.length){
+  add(tabs.schedule,'p','No schedule available yet.');
+  add(tabs.ratings,'p','Ratings appear after qualification results are available.');
+ }else if(!played.some(g=>g.round===2))add(tabs.ratings,'p','Waiting for qualification results.');
  const incomplete=groups.some(g=>g[3]);
  if(incomplete)add(board,'p','Some match schedules could not be loaded.');
  if(!all.length){if(!incomplete)add(board,'p','The match schedule has not been posted yet.');return}
- if(numbers.length)add(board,'p','Event totals include all teams. Initial team filter · '+numbers.join(', ')+'.','hint');
+ if(numbers.length)tabs.select('schedule');
  const schedules=[],selectedTeams=new Set(numbers);
  const names=new Map((teams||[]).map(t=>[t.number?.toUpperCase(),t.team_name]));
  const scheduled=[...new Set(all.flatMap(g=>[...g.red,...g.blue]))].filter(Boolean)
@@ -721,11 +816,11 @@ comp.onsubmit=async e=>{
  if(g.round===2&&g.played)previous.push(g);
  }
  if(!rows.length)continue;
- add(board,'h3',name+' · '+rows.length+' matches');
+ add(tabs.schedule,'h3',name+' · '+rows.length+' matches');
  const ranks=api.ratings(games).filter(r=>!numbers.length||numbers.includes(r.n));
  if(ranks.length){
-  const detail=add(board,'details');detail.open=true;
-  add(detail,'summary','Qualification ratings · '+ranks.length+' teams');
+  const detail=add(tabs.ratings,'details');detail.open=true;
+  add(detail,'summary',name+' · Qualification ratings · '+ranks.length+' teams');
   add(detail,'p','Estimates from two-team alliances. OPR estimates points scored, DPR estimates opponent points, and CCWM is their difference. Early results can be noisy.','hint');
   const standings=add(detail,'div');
   const sort=add(detail,'select');sort.setAttribute('aria-label','Sort division standings');
@@ -760,7 +855,7 @@ comp.onsubmit=async e=>{
    };
   }
  }
- const area=add(board,'section',null,'rc-panel');
+ const area=add(tabs.schedule,'section',null,'rc-panel');
  const line=add(area,'div',null,'rc-head');add(line,'h3','Match schedule');
  const stage=add(line,'select');stage.setAttribute('aria-label','Match status');
  for(const label of ['All matches','Completed','Upcoming'])add(stage,'option',label);
@@ -844,6 +939,7 @@ comp.onsubmit=async e=>{
  clear.onclick=()=>{selectedTeams.clear();input.value='';update();input.focus()};
  stage.onchange=draw;renderChips();draw();
  }
+ if(!tabs.ratings.childElementCount)add(tabs.ratings,'p','No ratings available for these teams.');
  }catch(err){if(id===lookup)cs.textContent=err.message}
 };
 })();

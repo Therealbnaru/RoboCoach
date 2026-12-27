@@ -1,5 +1,23 @@
 (()=>{
  const $=id=>document.getElementById(id);
+ const scrimTabs=RCSections($('scrim'),'Scrim sections',[
+  ['overview','Match setup'],['ratings','Team ratings'],['schedule','Match schedule']
+ ]);
+ scrimTabs.overview.append(document.querySelector('#scrim .setup-grid'));
+ for(const [key,id,help] of [['ratings','ratingBlock','Load ratings in Match setup to edit team strengths.'],['schedule','scheduleBlock','Generate matches in Match setup to see the schedule.']]){
+  const hint=document.createElement('p');hint.textContent=help;hint.className='hint';
+  scrimTabs[key].append($(id),hint);
+ }
+ const ratingAction=document.createElement('button');
+ ratingAction.textContent='Generate matches';ratingAction.type='button';
+ ratingAction.onclick=()=>$('scrimForm').requestSubmit();
+ $('ratingBlock').append(ratingAction);
+ scrimTabs.deck.before($('scrimStatus'));
+ const profileTabs=RCSections($('profileWorkspace'),'Profile sections',[['overview','Robot profile'],['routes','Field routes']]);
+ profileTabs.overview.append($('profileForm'));
+ const save=document.createElement('button');save.type='button';save.textContent='Save profile';
+ save.onclick=()=>{profileTabs.select('overview');$('profileForm').requestSubmit()};
+ profileTabs.routes.append(save);
  const form=$('scrimForm'),roster=form.elements.teams;
  function preview(){
   const teams=[...new Set(roster.value.toUpperCase().split(/[\s,;]+/).filter(Boolean))];
@@ -25,7 +43,13 @@
   $('ratingBlock').hidden=!$('scrimRatings').children.length;
   $('scheduleBlock').hidden=!$('scrimMatches').children.length;
  }
- const watch=new MutationObserver(()=>{tables();preview()});
+ const watch=new MutationObserver(changes=>{
+  tables();preview();
+  if(changes.some(c=>c.target===$('scrimMatches'))&&!$('scheduleBlock').hidden)scrimTabs.select('schedule');
+  else if(changes.some(c=>c.target===$('scrimRatings'))&&!$('ratingBlock').hidden)scrimTabs.select('ratings');
+ });
+ $('useSaved').addEventListener('click',()=>scrimTabs.select('overview'));
+ form.addEventListener('invalid',()=>scrimTabs.select('overview'),true);
  for(const id of ['scrimMatches','scrimRatings'])watch.observe($(id),{childList:true});
  form.addEventListener('input',preview);form.addEventListener('change',preview);
  $('scrimView').addEventListener('click',preview);

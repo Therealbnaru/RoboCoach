@@ -2690,7 +2690,7 @@ function mountRoutePlanner(view) {
   routeHistory = draft.history;
   plannerView = view;
   routeGesture = undefined;
-  byId(view === 'profile' ? 'profileWorkspace' : 'scoutWorkspace').append(byId('scoutPlanner'));
+  byId(view === 'profile' ? 'profileWorkspace-routes' : 'scoutWorkspace').append(byId('scoutPlanner'));
   byId('plannerSaveHint').textContent = view === 'profile' ? 'Save your profile to keep your routes.' : 'Save the scouting entry to keep your routes.';
   renderRouteTabs();
 }
