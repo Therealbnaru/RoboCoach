@@ -147,5 +147,11 @@ input[role=combobox]:focus,textarea[role=combobox]:focus,.rc-leader button:focus
 }
 
 #compBoard .schedule-filter{justify-content:flex-start;margin-bottom:8px}
-.schedule-filter input{flex:1 1 260px;min-width:0;background:#131416;color:#faf8f3;border:1px solid #58595e;border-radius:8px;padding:10px;font:inherit}
+#compBoard .schedule-filter .schedule-picker{display:flex;align-items:center;flex-wrap:wrap;gap:6px;flex:1 1 270px;min-width:0;padding:5px 8px;border:1px solid #58595e;border-radius:9px;background:#131416;cursor:text}
+.schedule-picker:focus-within{border-color:#ffbb59!important;box-shadow:0 0 0 2px #ffbb5930}
+#compBoard .schedule-picker input{background:transparent;border:0;outline:none;box-shadow:none;padding:6px 2px;flex:1 1 155px;min-width:0;color:#faf8f3;font:inherit}
+.schedule-chips{display:contents}
+.schedule-chip{display:inline-flex;align-items:center;gap:3px;border:1px solid #896233;border-radius:99px;background:#392d1d;color:#ffcb7e;padding-left:11px;font-size:14px;font-weight:650}
+#compBoard .schedule-chip button{background:transparent;border:0;color:inherit;font:20px/1 system-ui;width:30px;height:30px;min-height:0;padding:0;border-radius:50%}
+#compBoard .schedule-chip button:hover{background:#ffbb59;color:#291900}
 .schedule-team{background:#ffbb59;color:#291900;border-radius:4px;padding:2px 4px;font-weight:700}

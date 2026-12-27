@@ -457,12 +457,12 @@ function suggest(input,kind,multiple=false,scheduled=null){
  async function update(){
  if(choosing)return;
  closeMenu();
- const value=input.value,parts=scheduled?value.split(/[\s,;]+/):multiple?value.split(/[,;\n]/):[value],last=parts.pop(),q=simplify(last);
+ const value=input.value,parts=multiple?value.split(/[,;\n]/):[value],last=parts.pop(),q=simplify(last);
  if(!q)return;
  const id=epoch;owner=input;results.hidden=false;position();input.setAttribute('aria-expanded','true');results.textContent='Searching…';
  try{
- const prior=scheduled?new Set(split(parts.join(','))):null;
- const source=scheduled|| (event?(input.form===comp?await filteredCalendar():await api.calendar()):[...(await api.skills()).values()]);
+ const prior=scheduled?.selected;
+ const source=scheduled?.teams|| (event?(input.form===comp?await filteredCalendar():await api.calendar()):[...(await api.skills()).values()]);
  if(id!==epoch||value!==input.value)return;
  const options=[];
  for(const t of source){
@@ -483,7 +483,8 @@ function suggest(input,kind,multiple=false,scheduled=null){
  if(!scheduled)add(row,'small',event?[code,t.date,location].filter(Boolean).join(' · '):[t.grade,t.score+' Skills points'].filter(Boolean).join(' · '));
  const select=()=>{
  closeMenu();choosing=true;
- input.value=scheduled?[...prior,code].join(', ')+', ':multiple?[...new Set([...split(parts.join(',')),code])].join(', '):code;
+ if(scheduled){scheduled.choose(code);choosing=false;return}
+ input.value=multiple?[...new Set([...split(parts.join(',')),code])].join(', '):code;
  input.dispatchEvent(new Event('input',{bubbles:true}));choosing=false;
  if(input===query)form.requestSubmit();
  };
@@ -688,7 +689,7 @@ comp.onsubmit=async e=>{
  if(incomplete)add(board,'p','Some match schedules could not be loaded.');
  if(!all.length){if(!incomplete)add(board,'p','The match schedule has not been posted yet.');return}
  if(numbers.length)add(board,'p','Event totals include all teams. Initial team filter · '+numbers.join(', ')+'.','hint');
- const schedules=[];
+ const schedules=[],selectedTeams=new Set(numbers);
  const names=new Map((teams||[]).map(t=>[t.number?.toUpperCase(),t.team_name]));
  const scheduled=[...new Set(all.flatMap(g=>[...g.red,...g.blue]))].filter(Boolean)
   .sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))
@@ -746,8 +747,11 @@ comp.onsubmit=async e=>{
  const stage=add(line,'select');stage.setAttribute('aria-label','Match status');
  for(const label of ['All matches','Completed','Upcoming'])add(stage,'option',label);
  const controls=add(area,'div',null,'rc-head schedule-filter');
- const input=add(controls,'input');input.type='search';input.value=numbers.join(', ');
- input.placeholder='Team numbers, e.g. 6978F, 9185J';
+ const picker=add(controls,'div',null,'schedule-picker');
+ const chips=add(picker,'span',null,'schedule-chips');
+ const input=add(picker,'input');input.type='search';input.spellcheck=false;
+ picker.onclick=e=>{if(e.target===picker||e.target===chips)input.focus()};
+ input.placeholder='Search team number or name';
  input.setAttribute('aria-label','Filter matches by team number');
  const mode=add(controls,'select');mode.setAttribute('aria-label','Team matching');
  add(mode,'option','Any team').value='any';add(mode,'option','All together').value='all';
@@ -756,8 +760,8 @@ comp.onsubmit=async e=>{
  add(area,'p','Prior W–L–T counts earlier qualifications in this division.','hint');
  const matches=add(area,'div');
  function draw(){
-  const wanted=new Set(input.value.toUpperCase().split(/[\s,;]+/).filter(Boolean));
-  clear.disabled=!input.value;
+  const wanted=selectedTeams;
+  clear.disabled=!wanted.size&&!input.value;
   const shown=rows.filter(({g,players})=>{
    if(stage.selectedIndex&&g.played!==(stage.selectedIndex===1))return false;
    return !wanted.size||(mode.value==='all'?[...wanted].every(n=>players.includes(n)):players.some(n=>wanted.has(n)));
@@ -779,16 +783,48 @@ comp.onsubmit=async e=>{
    }
   });
  }
- schedules.push({input,mode,draw});
+ function renderChips(){
+  chips.replaceChildren();
+  for(const code of selectedTeams){
+   const chip=add(chips,'span',code,'schedule-chip');
+   chip.title=names.get(code)||code;
+   const remove=add(chip,'button','×');remove.type='button';
+   remove.setAttribute('aria-label','Remove '+code);
+   remove.onclick=()=>{selectedTeams.delete(code);update();input.focus()};
+  }
+  input.placeholder=selectedTeams.size?'Add another team':'Search team number or name';
+ }
+ schedules.push({mode,draw,renderChips});
  function update(){
   for(const schedule of schedules){
-   schedule.input.value=input.value;schedule.mode.value=mode.value;schedule.draw();
+   schedule.mode.value=mode.value;schedule.renderChips();schedule.draw();
   }
  }
- input.oninput=mode.onchange=update;
- suggest(input,'team',true,scheduled);
- clear.onclick=()=>{input.value='';update();input.focus()};
- stage.onchange=draw;draw();
+ function choose(code){
+  selectedTeams.add(code);input.value='';update();input.focus();
+ }
+ input.oninput=()=>{
+  const parts=input.value.split(/[\s,;]+/);
+  if(parts.length>1){
+   const pending=[];
+   for(const part of parts){
+    const code=part.toUpperCase();
+    if(scheduled.some(t=>t.number===code))selectedTeams.add(code);
+    else if(part)pending.push(part);
+   }
+   input.value=pending.join(' ');update();
+  }
+  clear.disabled=!selectedTeams.size&&!input.value;
+ };
+ input.addEventListener('keydown',e=>{
+  if(e.key==='Backspace'&&!e.repeat&&!e.isComposing&&!input.value&&selectedTeams.size){
+   e.preventDefault();selectedTeams.delete([...selectedTeams].at(-1));update();
+  }
+ });
+ mode.onchange=update;
+ suggest(input,'team',false,{teams:scheduled,selected:selectedTeams,choose});
+ clear.onclick=()=>{selectedTeams.clear();input.value='';update();input.focus()};
+ stage.onchange=draw;renderChips();draw();
  }
  }catch(err){if(id===lookup)cs.textContent=err.message}
 };
