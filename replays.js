@@ -56,8 +56,22 @@ async function loadDaily(games){
  const catalog=await dailyGet('catalog');
  if(!catalog?.events)return false;
  await Promise.all([...new Set(games.map(g=>g.code))].filter(sku=>/^(RE-V5RC|VE-V5)-26-\d{4,6}$/.test(sku)&&catalog.events[sku]?.total).map(async sku=>{
-  const event=await dailyGet(sku,catalog.events[sku].config+"-"+catalog.events[sku].checked);
-  if(event?.schema===1&&event.sku===sku&&event.rows)dailyEvents.set(sku,event);
+  const event=await dailyGet(sku,catalog.events[sku].config+"-"+catalog.events[sku].checked+'-c'+(catalog.events[sku].calibrated||0));
+  if(event?.schema===1&&event.sku===sku&&event.rows){
+   const rows={...event.rows};
+   for(const [id,c] of Object.entries(event.calibrations||{})){
+    const r=rows[id],b=event.sources?.[c?.id];
+    if(!r||r.confidence!=='review'||r.previous||r.clip||r.hold||!b||r.proposal?.id!==c.id||
+       !Array.isArray(c.anchors)||c.anchors.length!==2||!Number.isInteger(c.correction)||
+       Math.abs(c.correction)>10||c.at!==r.proposal.at+c.correction||c.end!==c.at+140||
+       !(c.end<=(Date.parse(b.end)-Date.parse(b.start))/1000))continue;
+    const [left,right]=c.anchors.map(k=>event.rows[k]);
+    if(![left,right].every(a=>a?.confidence==='verified'&&a.clip?.id===c.id&&a.division===r.division)||
+       !(left.clip.at<c.at&&c.at<right.clip.at))continue;
+    rows[id]={...r,confidence:'calibrated',clip:{id:c.id,at:c.at,end:c.end},reason:c.reason,anchors:c.anchors};
+   }
+   dailyEvents.set(sku,{...event,rows});
+  }
  }));
  return true;
 }
@@ -91,7 +105,11 @@ function dailyClip(g){
   if(!Array.isArray(g[color])||!Array.isArray(r[color])||[...g[color]].sort().join('|')!==r[color].join('|'))return hold;
  }
  const c=r.clip;
- if(!c||!['verified','estimated'].includes(r.confidence)||!/^[-\w]{11}$/.test(c.id)||!Number.isSafeInteger(c.at)||!Number.isSafeInteger(c.end)||c.at<0||c.end<=c.at)return hold;
+ if(!c||!['verified','estimated','calibrated'].includes(r.confidence)||!/^[-\w]{11}$/.test(c.id)||!Number.isSafeInteger(c.at)||!Number.isSafeInteger(c.end)||c.at<0||c.end<=c.at)return hold;
+ if(r.confidence==='calibrated'){
+  if([r.id,...r.anchors].some(id=>window.RCReplayTiming?.[id]||window.RCReplayIndex?.matches?.[id]))return hold;
+  return {...c,kind:'Calibrated replay'};
+ }
  if(r.confidence==='verified')return {...c,kind:'Verified replay'};
  const b=dailyEvents.get(g.code).sources?.[c.id];
  if(!b?.approved)return hold;
