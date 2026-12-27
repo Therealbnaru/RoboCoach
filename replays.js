@@ -64,7 +64,7 @@ function applyPoints(event,rows,points){
     JSON.stringify([red,blue])!==JSON.stringify([r.red,r.blue]))continue;
   const duration=Math.floor((Date.parse(b.end)-Date.parse(b.start))/1000);
   if(!(at<duration))continue;
-  rows[mid]={...r,confidence:'located',clip:{id,at,end:Math.min(duration,at+140),duration},reason:'Match number and team plates matched. Playback may start mid-match.'};
+  rows[mid]={...r,confidence:'located',clip:{id,at,end:Math.min(duration,at+140),duration},reason:'Qualification number matched. Playback may start mid-match.'};
  }
 }
 async function loadDaily(games){
