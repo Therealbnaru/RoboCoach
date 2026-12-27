@@ -391,9 +391,9 @@ async function robotPhoto(parent,n){
    const img=new Image();img.src=image;try{await img.decode()}catch{continue}
    const date=day(p)?new Date(p.date).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}):'Date unavailable';
    if(day(p))shown.push(p.date);
-   img.alt='Team '+n+' robot · '+date;img.style.cssText='display:block;max-width:100%;max-height:300px;border-radius:10px;margin:10px auto';
+   img.alt='Team '+n+' robot · '+date;img.style.cssText='display:block;width:auto;height:min(52vh,440px);max-width:100%;object-fit:contain;border-radius:10px;margin:16px auto';
    const link=document.createElement('a');link.href='https://www.youtube.com/watch?v='+video+'&t='+time+'s';link.target='_blank';link.rel='noopener noreferrer';
-   link.style.display='block';link.append(img,date+' · Watch source match ↗');parent.append(link);
+   link.style.cssText='display:block;text-align:center;margin-bottom:16px';link.append(img,date+' · Watch source match ↗');parent.append(link);
   }
  }catch{}
 }
