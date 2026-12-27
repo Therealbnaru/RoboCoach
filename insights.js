@@ -684,18 +684,18 @@ comp.onsubmit=async e=>{
  const incomplete=groups.some(g=>g[3]);
  if(incomplete)add(board,'p','Some match schedules could not be loaded.');
  if(!all.length){if(!incomplete)add(board,'p','The match schedule has not been posted yet.');return}
- if(numbers.length)add(board,'p','Event totals include all teams. Showing matches for '+numbers.join(', ')+'.','hint');
- let matched=false;
+ if(numbers.length)add(board,'p','Event totals include all teams. Initial team filter · '+numbers.join(', ')+'.','hint');
+ const schedules=[];
  for(const [name,games,ranking] of groups){
  games.sort((a,b)=>a.round-b.round||a.order-b.order||a.id-b.id);
  const previous=[],rows=[];
  for(const g of games){
- const selected=[...g.red,...g.blue].filter(n=>!numbers.length||numbers.includes(n));
- if(selected.length)rows.push([g.name,g.red.join(' + '),g.played?g.r+' – '+g.b:'Upcoming',g.blue.join(' + '),selected.map(n=>n+' '+api.stats(previous,n).record).join(' · ')]);
+ const players=[...g.red,...g.blue];
+ rows.push({g,players,records:players.map(n=>n+' '+api.stats(previous,n).record)});
  if(g.round===2&&g.played)previous.push(g);
  }
  if(!rows.length)continue;
- matched=true;add(board,'h3',name+' · '+rows.length+' matches');
+ add(board,'h3',name+' · '+rows.length+' matches');
  const ranks=api.ratings(games).filter(r=>!numbers.length||numbers.includes(r.n));
  if(ranks.length){
   const detail=add(board,'details');detail.open=true;
@@ -738,17 +738,50 @@ comp.onsubmit=async e=>{
  const line=add(area,'div',null,'rc-head');add(line,'h3','Match schedule');
  const stage=add(line,'select');stage.setAttribute('aria-label','Match status');
  for(const label of ['All matches','Completed','Upcoming'])add(stage,'option',label);
+ const controls=add(area,'div',null,'rc-head schedule-filter');
+ const input=add(controls,'input');input.type='search';input.value=numbers.join(', ');
+ input.placeholder='Team numbers, e.g. 6978F, 9185J';
+ input.setAttribute('aria-label','Filter matches by team number');
+ const mode=add(controls,'select');mode.setAttribute('aria-label','Team matching');
+ add(mode,'option','Any team').value='any';add(mode,'option','All together').value='all';
+ const clear=add(controls,'button','Clear teams');clear.type='button';
+ const count=add(area,'small');count.setAttribute('role','status');
  add(area,'p','Prior W–L–T counts earlier qualifications in this division.','hint');
  const matches=add(area,'div');
- const draw=()=>{
-  const shown=rows.filter(r=>!stage.selectedIndex||(r[2]==='Upcoming')===(stage.selectedIndex===2));
+ function draw(){
+  const wanted=new Set(input.value.toUpperCase().split(/[\s,;]+/).filter(Boolean));
+  clear.disabled=!input.value;
+  const shown=rows.filter(({g,players})=>{
+   if(stage.selectedIndex&&g.played!==(stage.selectedIndex===1))return false;
+   return !wanted.size||(mode.value==='all'?[...wanted].every(n=>players.includes(n)):players.some(n=>wanted.has(n)));
+  });
+  count.textContent=shown.length+' of '+rows.length+' matches';
   matches.replaceChildren();
-  if(!shown.length){add(matches,'p','No matches in this view.');return}
-  table(matches,['Match','Red','Score','Blue','Prior W–L–T'],shown);
- };
+  if(!shown.length){add(matches,'p','No matches fit these filters. Try another team or match status.');return}
+  table(matches,['Match','Red','Score','Blue','Prior W–L–T'],shown.map(({g,players,records})=>[
+   g.name,g.red.join(' + '),g.played?g.r+' – '+g.b:'Upcoming',g.blue.join(' + '),
+   records.filter((_,i)=>!wanted.size||wanted.has(players[i])).join(' · ')
+  ]));
+  if(wanted.size)matches.querySelectorAll('tbody tr').forEach((tr,i)=>{
+   for(const [column,side] of [[1,'red'],[3,'blue']]){
+    const cell=tr.cells[column];cell.replaceChildren();
+    shown[i].g[side].forEach((n,j)=>{
+     if(j)cell.append(' + ');
+     if(wanted.has(n))add(cell,'mark',n,'schedule-team');else cell.append(n);
+    });
+   }
+  });
+ }
+ schedules.push({input,mode,draw});
+ function update(){
+  for(const schedule of schedules){
+   schedule.input.value=input.value;schedule.mode.value=mode.value;schedule.draw();
+  }
+ }
+ input.oninput=mode.onchange=update;
+ clear.onclick=()=>{input.value='';update();input.focus()};
  stage.onchange=draw;draw();
  }
- if(!matched)add(board,'p','No scheduled matches for this filter.');
  }catch(err){if(id===lookup)cs.textContent=err.message}
 };
 })();

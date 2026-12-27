@@ -145,3 +145,7 @@ input[role=combobox]:focus,textarea[role=combobox]:focus,.rc-leader button:focus
  .rank-stat:last-child{grid-column:3/5}
  .rank-tools .roster-report{margin-left:0}
 }
+
+#compBoard .schedule-filter{justify-content:flex-start;margin-bottom:8px}
+.schedule-filter input{flex:1 1 260px;min-width:0;background:#131416;color:#faf8f3;border:1px solid #58595e;border-radius:8px;padding:10px;font:inherit}
+.schedule-team{background:#ffbb59;color:#291900;border-radius:4px;padding:2px 4px;font-weight:700}
