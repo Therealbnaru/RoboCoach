@@ -301,9 +301,23 @@ function rosterPanel(teams,numbers){
  }
  load();
 }
+async function robotPhoto(parent,n){
+ if(!/^\d+[A-Z]$/.test(n))return;
+ try{
+  const response=await fetch('https://raw.githubusercontent.com/Therealbnaru/RoboCoach-Videos/main/robot-photos/'+n+'.json');
+  if(!response.ok)return;
+  const {team,image,video,time}=await response.json();
+  if(team!==n||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(image)||image.length>2000000||!/^[-\w]{11}$/.test(video)||!Number.isSafeInteger(time)||time<0)return;
+  const img=new Image();img.src=image;await img.decode();
+  img.alt='Team '+n+' robot';img.style.cssText='display:block;max-width:100%;max-height:300px;border-radius:10px;margin:10px auto';
+  const link=document.createElement('a');link.href='https://www.youtube.com/watch?v='+video+'&t='+time+'s';link.target='_blank';link.rel='noopener noreferrer';
+  link.append(img,'Team '+n+' robot · Watch source match ↗');parent.append(link);
+ }catch{}
+}
 function profile(parent,n,s,p,compact=false){
  const panel=add(parent,'article',null,'rc-panel');
  if(!compact&&(s||p)){
+  robotPhoto(add(panel,'div'),n);
   const actions=add(panel,'div',null,'rc-actions');
   star(actions,n);
   add(actions,'button','Scout team').onclick=()=>{
