@@ -301,17 +301,35 @@ function rosterPanel(teams,numbers){
  }
  load();
 }
+function validDay(day){
+ return typeof day==='string' && /^20\d\d-\d\d-\d\d$/.test(day) && Number.isFinite(Date.parse(day)) && new Date(day).toISOString().slice(0,10)===day
+}
+function tooClose(a,b){
+ if(a>b)return tooClose(b,a)
+ const [y,m,d]=a.split('-').map(Number)
+ return Date.parse(b)<Date.UTC(y,m,Math.min(d,new Date(Date.UTC(y,m+1,0)).getUTCDate()))
+}
 async function robotPhoto(parent,n){
  if(!/^\d+[A-Z]$/.test(n))return;
  try{
   const response=await fetch('https://raw.githubusercontent.com/Therealbnaru/RoboCoach-Videos/main/robot-photos/'+n+'.json');
   if(!response.ok)return;
-  const {team,image,video,time}=await response.json();
-  if(team!==n||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(image)||image.length>2000000||!/^[-\w]{11}$/.test(video)||!Number.isSafeInteger(time)||time<0)return;
-  const img=new Image();img.src=image;await img.decode();
-  img.alt='Team '+n+' robot';img.style.cssText='display:block;max-width:100%;max-height:300px;border-radius:10px;margin:10px auto';
-  const link=document.createElement('a');link.href='https://www.youtube.com/watch?v='+video+'&t='+time+'s';link.target='_blank';link.rel='noopener noreferrer';
-  link.append(img,'Team '+n+' robot · Watch source match ↗');parent.append(link);
+  const data=await response.json();
+  if(data.team!==n)return;
+  const photos=Array.isArray(data.photos)?data.photos.slice():[data];
+  const day=p=>validDay(p?.date)?p.date:'';
+  const shown=[];
+  for(const p of photos.sort((a,b)=>day(b).localeCompare(day(a)))){
+   if(!p||p.team!==n||day(p)&&shown.some(d=>tooClose(d,p.date)))continue;
+   const {image,video,time}=p;
+   if(typeof image!=='string'||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(image)||image.length>2000000||!/^[-\w]{11}$/.test(video)||!Number.isSafeInteger(time)||time<0)continue;
+   const img=new Image();img.src=image;try{await img.decode()}catch{continue}
+   const date=day(p)?new Date(p.date).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}):'Date unavailable';
+   if(day(p))shown.push(p.date);
+   img.alt='Team '+n+' robot · '+date;img.style.cssText='display:block;max-width:100%;max-height:300px;border-radius:10px;margin:10px auto';
+   const link=document.createElement('a');link.href='https://www.youtube.com/watch?v='+video+'&t='+time+'s';link.target='_blank';link.rel='noopener noreferrer';
+   link.style.display='block';link.append(img,date+' · Watch source match ↗');parent.append(link);
+  }
  }catch{}
 }
 function profile(parent,n,s,p,compact=false){
