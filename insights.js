@@ -450,37 +450,40 @@ function position(){
 }
 window.addEventListener('resize',position);
 window.addEventListener('scroll',position,true);
-function suggest(input,kind,multiple=false){
+function suggest(input,kind,multiple=false,scheduled=null){
  const event=kind==='event';
  input.autocomplete='off';input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-controls',results.id);input.setAttribute('aria-expanded','false');
  let choosing=false;
  async function update(){
  if(choosing)return;
  closeMenu();
- const value=input.value,parts=multiple?value.split(/[,;\n]/):[value],last=parts.pop(),q=simplify(last);
+ const value=input.value,parts=scheduled?value.split(/[\s,;]+/):multiple?value.split(/[,;\n]/):[value],last=parts.pop(),q=simplify(last);
  if(!q)return;
  const id=epoch;owner=input;results.hidden=false;position();input.setAttribute('aria-expanded','true');results.textContent='Searching…';
  try{
- const source=event?(input.form===comp?await filteredCalendar():await api.calendar()):[...(await api.skills()).values()];
+ const prior=scheduled?new Set(split(parts.join(','))):null;
+ const source=scheduled|| (event?(input.form===comp?await filteredCalendar():await api.calendar()):[...(await api.skills()).values()]);
  if(id!==epoch||value!==input.value)return;
  const options=[];
  for(const t of source){
  const code=event?t.sku:t.number,location=event?[t.city,t.region,t.country].filter(Boolean).join(', '):'';
  const key=simplify(code),name=simplify(t.name),text=key+' '+name+' '+simplify(location);
- if(!q.split(/\s+/).every(word=>text.includes(word)))continue;
+ if(scheduled){
+  if(prior.has(code)||!(key.startsWith(q)||(!/^\d/.test(q)&&name.includes(q))))continue;
+ }else if(!q.split(/\s+/).every(word=>text.includes(word)))continue;
  const priority=key===q?0:key.startsWith(q)?1:name.startsWith(q)?2:3;
  options.push({code,t,location,priority});
  }
  results.replaceChildren();
- if(!options.length){results.textContent=event?'No match. Try another city or enter a code.':'No Skills match. You can still enter a team number.';return}
+ if(!options.length){results.textContent=scheduled?'No matching teams in this schedule.':event?'No match. Try another city or enter a code.':'No Skills match. You can still enter a team number.';return}
  options.sort((a,b)=>a.priority-b.priority||String(b.t.date||'').localeCompare(String(a.t.date||'')));
  for(const {code,t,location} of options.slice(0,8)){
  const row=add(results,'div');row.setAttribute('role','option');row.id='rc-opt-'+actions.length;
- add(row,'strong',event?t.name:code+' · '+(t.name||''));
- add(row,'small',event?[code,t.date,location].filter(Boolean).join(' · '):[t.grade,t.score+' Skills points'].filter(Boolean).join(' · '));
+ add(row,'strong',event?t.name:[code,t.name].filter(Boolean).join(' · '));
+ if(!scheduled)add(row,'small',event?[code,t.date,location].filter(Boolean).join(' · '):[t.grade,t.score+' Skills points'].filter(Boolean).join(' · '));
  const select=()=>{
  closeMenu();choosing=true;
- input.value=multiple?[...new Set([...split(parts.join(',')),code])].join(', '):code;
+ input.value=scheduled?[...prior,code].join(', ')+', ':multiple?[...new Set([...split(parts.join(',')),code])].join(', '):code;
  input.dispatchEvent(new Event('input',{bubbles:true}));choosing=false;
  if(input===query)form.requestSubmit();
  };
@@ -495,7 +498,7 @@ function suggest(input,kind,multiple=false){
  if(owner!==input)return;
  if(e.key==='Escape'){e.preventDefault();closeMenu();return}
  if(!actions.length)return;
- if(e.key==='Enter'&&active>=0){e.preventDefault();actions[active]();return}
+ if(e.key==='Enter'&&(active>=0||scheduled)){e.preventDefault();actions[Math.max(active,0)]();return}
  if(!['ArrowDown','ArrowUp'].includes(e.key))return;
  e.preventDefault();active=active<0?(e.key==='ArrowDown'?0:actions.length-1):(active+(e.key==='ArrowDown'?1:-1)+actions.length)%actions.length;
  [...results.children].forEach((el,i)=>el.setAttribute('aria-selected',String(i===active)));
@@ -686,6 +689,10 @@ comp.onsubmit=async e=>{
  if(!all.length){if(!incomplete)add(board,'p','The match schedule has not been posted yet.');return}
  if(numbers.length)add(board,'p','Event totals include all teams. Initial team filter · '+numbers.join(', ')+'.','hint');
  const schedules=[];
+ const names=new Map((teams||[]).map(t=>[t.number?.toUpperCase(),t.team_name]));
+ const scheduled=[...new Set(all.flatMap(g=>[...g.red,...g.blue]))].filter(Boolean)
+  .sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))
+  .map(number=>({number,name:names.get(number)}));
  for(const [name,games,ranking] of groups){
  games.sort((a,b)=>a.round-b.round||a.order-b.order||a.id-b.id);
  const previous=[],rows=[];
@@ -779,6 +786,7 @@ comp.onsubmit=async e=>{
   }
  }
  input.oninput=mode.onchange=update;
+ suggest(input,'team',true,scheduled);
  clear.onclick=()=>{input.value='';update();input.focus()};
  stage.onchange=draw;draw();
  }
