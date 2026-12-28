@@ -116,6 +116,9 @@ function cards(parent,values){
  }
 }
 // Keep panels mounted so filters, edits and media state survive tab changes.
+function rememberPanel(id,data){
+ history.replaceState({...history.state,[id]:data},'');
+}
 function sections(parent,label,items){
  const deck=add(parent,'div',null,'section-deck');
  const rail=add(deck,'div',null,'section-tabs');
@@ -153,6 +156,7 @@ function sections(parent,label,items){
   tab.setAttribute('role','tab');tab.setAttribute('aria-controls',pane.id);
   pane.setAttribute('role','tabpanel');pane.setAttribute('aria-labelledby',tab.id);
   tab.onclick=()=>{
+   rememberPanel(parent.id,{...history.state?.[parent.id],section:key});
    select(key);
    if(deck.getBoundingClientRect().top<0)deck.scrollIntoView?.({block:'start'});
   };
@@ -705,7 +709,11 @@ async function leaders(){
 }
 $('grade').onchange=leaders;
 $('teamsView').addEventListener('click',()=>{if(!discovery.hidden)leaders()});
-form.onreset=()=>{closeMenu();query.value='';refreshSelected();run++;out.replaceChildren();discovery.hidden=false;status.textContent='Choose a suggestion or enter up to eight team numbers.';leaders()};
+form.onreset=()=>{
+ const address=new URL(location.href);
+ address.searchParams.delete('team');
+ history.replaceState({...history.state,[out.id]:null},'',address);
+ closeMenu();query.value='';refreshSelected();run++;out.replaceChildren();discovery.hidden=false;status.textContent='Choose a suggestion or enter up to eight team numbers.';leaders()};
 $('leaders').onclick=()=>form.reset();
 const simplify=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const results=add(document.body,'div',null,'rc-suggest');
@@ -791,6 +799,14 @@ let run=0;
 form.onsubmit=async e=>{
  e.preventDefault();closeMenu();const id=++run;discovery.hidden=true;
  const q=form.elements.number.value.trim().toUpperCase().replace(/[,;]+$/,'');out.replaceChildren();
+ const restoredTeam=resumeTeam;resumeTeam=null;
+ rememberPanel(out.id,{q,section:restoredTeam?.section});
+ const address=new URL(location.href);
+ if(address.searchParams.has('team')){
+  if(/^[0-9A-Z]+$/.test(q))address.searchParams.set('team',q);
+  else address.searchParams.delete('team');
+  history.replaceState(history.state,'',address);
+ }
  status.textContent='Looking up teams…';
  const s=await api.skills().catch(()=>new Map());
  if(run!==id)return;
@@ -825,6 +841,7 @@ form.onsubmit=async e=>{
  for(const panel of Object.values(views))if(!panel.childElementCount)add(panel,'p','No team data available.');
 
  if(nums.length>1)tabs.select('ratings');
+ if(restoredTeam?.section&&tabs[restoredTeam.section])tabs.select(restoredTeam.section);
 };
 const scout=$('scoutForm').elements.team;
 let timer,seq=0;
@@ -910,6 +927,7 @@ async function browse(){
  }catch(err){if(id===calendarId)listing.textContent=err.message||'Calendar unavailable. Enter an event code above to open it directly.'}
 }
 function calendarView(){
+ rememberPanel(board.id,null);
  lookup++;cs.textContent='';board.replaceChildren();directory.hidden=false;limit=12;browse();
 }
 for(const b of modes.children)b.onclick=()=>{mode=b.textContent;limit=12;browse()};
@@ -980,10 +998,26 @@ function profileLink(parent,n,cls='rc-link',action=()=>teamLink(n)){
  };
  return a;
 }
-const linkedTeam=new URLSearchParams(location.search).get('team');
-if(linkedTeam&&/^[a-z0-9]{1,16}$/i.test(linkedTeam)){
- window.addEventListener('load',()=>teamLink(linkedTeam.toUpperCase()),{once:true});
-}
+let resumeTeam,resumeEvent;
+const initial=history.state;
+const params=new URLSearchParams(location.search);
+const linkedTeam=params.get('team');
+window.addEventListener('DOMContentLoaded',()=>{
+ if(params.get('view')==='videos')return;
+ const view=initial?.other;
+ if(view && ['teams','comp','scout','rules','scrim','profile'].includes(view)){
+  $(view+'View').click();
+  if(view==='teams'&&initial[out.id]?.q){
+   resumeTeam=initial[out.id];
+   query.value=resumeTeam.q;form.requestSubmit();
+  }else if(view==='comp'&&initial[board.id]?.code){
+   resumeEvent=initial[board.id];
+   comp.elements.event.value=resumeEvent.code;
+   comp.elements.teams.value=resumeEvent.teams;
+   comp.requestSubmit();
+  }
+ }else if(linkedTeam&&/^[a-z0-9]{1,16}$/i.test(linkedTeam))teamLink(linkedTeam.toUpperCase());
+},{once:true});
 function teamLink(n){$('teamsView').click();openTeams([n])}
 for(const [btn,formId] of [['scoutLookup','scoutForm'],['profileLookup','profileForm']]){
  const field=$(formId).elements.team;
@@ -1002,6 +1036,8 @@ comp.onsubmit=async e=>{
  let code=comp.elements.event.value.trim().toUpperCase();const numbers=comp.elements.teams.value.toUpperCase().split(/[\s,;]+/).filter(Boolean);
  clearTimeout(filterDelay);
  if(!code){mode='All';calendarView();return}
+ const restoredEvent=resumeEvent;resumeEvent=null;
+ rememberPanel(board.id,{code,teams:numbers.join(', '),section:restoredEvent?.section});
  directory.hidden=true;calendarId++;board.replaceChildren();cs.textContent='Loading divisions…';
  try{
  if(!/^(RE-V5RC|VE-V5)-\d{2}-\d{4,6}$/.test(code)){
@@ -1029,6 +1065,7 @@ comp.onsubmit=async e=>{
  const tabs=sections(board,'Event sections',[
   ['overview','Overview'],['teams','Registered teams'],['schedule','Match schedule'],['ratings','Ratings'],['skills','Skills']
  ]);
+ if(restoredEvent?.section&&tabs[restoredEvent.section])tabs.select(restoredEvent.section);
  eventInfo(ev,code,tabs.overview);
  cards(tabs.overview,{'Divisions':groups.length,'Registered':teams?.length??'—','Matches played':all.length?played.length+' / '+all.length:'—','High score':played.length?Math.max(...played.flatMap(g=>[g.r,g.b])):'—'});
  const names=new Map((teams||[]).map(t=>[t.number?.toUpperCase(),t.team_name]));
@@ -1042,7 +1079,7 @@ comp.onsubmit=async e=>{
  const incomplete=groups.some(g=>g[3]);
  if(incomplete)add(board,'p','Some match schedules could not be loaded.');
  if(!all.length){if(!incomplete)add(board,'p','The match schedule has not been posted yet.');return}
- if(numbers.length)tabs.select('schedule');
+ if(numbers.length&&!restoredEvent?.section)tabs.select('schedule');
  const schedules=[],selectedTeams=new Set(numbers);
 
  const scheduled=[...new Set(all.flatMap(g=>[...g.red,...g.blue]))].filter(Boolean)

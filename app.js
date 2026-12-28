@@ -1252,6 +1252,10 @@ function showView(view) {
   byId('rules').hidden = view !== 'rules';
   byId('videos').hidden = view !== 'videos';
   window.RCVideos?.view(view);
+  // Keep the selection with this history entry, independent of other tabs.
+  const address = new URL(location.href);
+  if (view !== 'teams') address.searchParams.delete('team');
+  history.replaceState({...history.state, other:view}, '', address);
   byId('teams').hidden = view !== 'teams';
   byId('competition').hidden = view !== 'comp';
   byId('scrim').hidden = view !== 'scrim';
