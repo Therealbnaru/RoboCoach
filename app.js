@@ -422,7 +422,7 @@ function renderLibrary() {
     if (!savedMatches.some(match => match.id === id)) selectedMatchIds.delete(id);
   }
   libraryTree.replaceChildren();
-  byId('saveFolder').textContent = 'New videos import into the match library.';
+  byId('saveFolder').textContent = savedMatches.length ? savedMatches.length + (savedMatches.length === 1 ? ' recording' : ' recordings') : '';
   for (const name of [...savedFolders.filter(folder => folder.name !== 'Unfiled').map(folder => folder.name), 'Unfiled']) {
     const atRoot = name === 'Unfiled';
     const open = atRoot || expanded.has(name);
@@ -520,7 +520,7 @@ function renderLibrary() {
     }
     if (!children.childElementCount) {
       if (atRoot) {
-        children.textContent = 'Drop videos here';
+        children.textContent = savedMatches.length ? 'Drop videos here' : 'Your saved matches will appear here.';
         children.classList.add('hint');
       } else children.textContent = 'No videos yet';
     }

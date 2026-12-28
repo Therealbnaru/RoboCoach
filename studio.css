@@ -31,21 +31,36 @@ main .review:not(#videoReview){max-width:1200px;margin-inline:auto;width:100%;pa
 .library #newFolder{width:34px;height:34px;font-size:19px;border:1px solid var(--line);background:#2c2d30;border-radius:8px}
 .library :is(#importMatchVideo,#importMatchReview){min-height:40px;font-size:13px}
 .library .hint{font-size:13px;line-height:1.5}
-#empty:has(#stageOpen){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(ellipse at center,#27282b 0%,#121316 74%);pointer-events:auto;text-align:center}
-#empty[hidden]{display:none!important}
-#empty .field-lines{position:absolute;inset:0;width:100%;height:100%;opacity:.28;pointer-events:none}
-#empty .drop-copy{position:relative;display:grid;justify-items:center;gap:12px;padding:10px}
-#empty .drop-copy strong{font-size:clamp(22px,2.5vw,36px);letter-spacing:-.04em;color:#f9fafd}
-#empty .drop-copy span{font-size:15px;color:#cccdd0}
-#empty .drop-copy div{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:8px}
-#empty .drop-copy button{font-size:14px;min-height:44px;padding:10px 18px;border-radius:9px}
+#videoReview:is(.youtube-active,.live-tab-active,.clip-review) #empty,#empty[hidden]{display:none!important}
+#videoReview:not(.review-expanded,.youtube-active,.live-tab-active,.clip-review):has(#empty:not([hidden]) #stageOpen){
+ max-width:1120px;margin-inline:auto;width:100%;align-self:start;padding:clamp(16px,4vw,62px)
+}
+#videoReview:not(.review-expanded,.youtube-active,.live-tab-active,.clip-review) .stage:has(#empty:not([hidden]) #stageOpen){
+ height:auto;min-height:0;background:#1a1b1e;margin:0;border:1px dashed #535457;border-radius:12px
+}
+#videoReview:not(.review-expanded,.youtube-active,.live-tab-active,.clip-review) .stage:has(#empty:not([hidden]) #stageOpen)>.review-media{display:none}
+#videoReview #empty:has(#stageOpen){
+ position:relative;display:flex;align-items:center;justify-content:space-between;gap:24px;
+ padding:clamp(24px,4vw,60px);background:none;pointer-events:auto;text-align:left
+}
+#empty .drive-sketch{width:41%;max-width:390px;pointer-events:none}
+#empty .drop-copy{min-width:0;max-width:390px}
+#empty .drop-copy h1{margin:0 0 12px;font-size:clamp(28px,3vw,42px);line-height:1.1;letter-spacing:-.045em;color:#faf9f6}
+#empty .drop-copy span{display:block;font-size:16px;line-height:1.55;color:#c3c4c7}
+#empty .drop-copy div{display:flex;flex-wrap:wrap;gap:10px;margin:24px 0 8px}
+#empty .drop-copy button{display:inline-flex;align-items:center;gap:9px;font-size:15px;min-height:44px;padding:10px 16px;border-radius:7px;white-space:nowrap}
+#empty #stageOpen::before,#empty [data-source=openYouTube]::before{content:"";width:18px;height:18px;background:currentColor;mask:var(--icon) center/contain no-repeat}
+#empty #stageOpen{--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='2' fill='none'%3E%3Cpath d='M4 14v6h16v-6M12 16V4m-5 5 5-5 5 5'/%3E%3C/svg%3E")}
+#empty [data-source=openYouTube]{color:#fff;--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M5 4h14q4 0 4 4v8q0 4-4 4H5q-4 0-4-4V8q0-4 4-4M10 8v8l7-4Z'/%3E%3C/svg%3E")}
+#videoReview #empty [data-source=videosView]{background:none;border:0;padding:0;color:#ffbf68;font-size:14px}
+#empty [data-source=videosView]:hover{text-decoration:underline}
+@container review (max-width:740px){#empty .drive-sketch{display:none}}
 #empty.drag-ready{outline:3px dashed var(--lime);outline-offset:-8px}
-#empty.drag-ready .drop-copy strong{color:var(--lime)}
-#videoReview:not(.review-expanded,.youtube-active,.live-tab-active):has(#empty:not([hidden]) #stageOpen) :is(.annotation-tools,#play,.track,#time,.volume-control,#openYouTube,#analyzeVideo,#notesSummary,#fullscreenReview,#status,.review-divider){display:none}
-#videoReview:not(.review-expanded,.youtube-active,.live-tab-active):has(#empty:not([hidden]) #stageOpen) .playback-tools{justify-content:center;background:transparent;border:none;padding:0}
-#videoReview:not(.review-expanded,.youtube-active,.live-tab-active):has(#empty:not([hidden]) #stageOpen) .playback-tools button{background:transparent;color:#bdd2e9;border:1px solid #444548}
+#empty.drag-ready .drop-copy h1{color:var(--lime)}
+#videoReview:not(.review-expanded,.youtube-active,.live-tab-active):has(#empty:not([hidden]) #stageOpen) :is(.annotation-tools,#play,.track,#time,.volume-control,#openYouTube,#analyzeVideo,#notesSummary,#fullscreenReview,#status:not(.source-message),.review-divider){display:none}
+#videoReview:not(.review-expanded,.youtube-active,.live-tab-active):has(#empty:not([hidden]) #stageOpen) .playback-tools{justify-content:flex-start;background:transparent;border:none;padding:16px 0}
+#videoReview:not(.review-expanded,.youtube-active,.live-tab-active):has(#empty:not([hidden]) #stageOpen) .playback-tools button{background:transparent;color:#dededf;border:1px solid #444548}
 #videoReview:not(.review-expanded,.youtube-active,.live-tab-active):has(#empty:not([hidden]) #stageOpen) .playback-tools button:hover{background:#303134}
-@media(pointer:coarse){#empty .drop-copy span{display:none}}
 #videoReview:not(.review-expanded) .playback-tools{gap:8px;padding:10px}
 #videoReview:not(.review-expanded) .playback-tools button:not(.marker){min-height:40px}
 @media(max-width:1100px){main>header{flex-wrap:wrap;gap:8px}main>header nav.tools button{padding:8px}main>header nav.tools svg{display:none}}
@@ -56,10 +71,32 @@ main .review:not(#videoReview){max-width:1200px;margin-inline:auto;width:100%;pa
  main>header nav.tools button{padding:7px 1px;font-size:clamp(12px,3.3vw,14px)}
  .review>.rc-head{margin-bottom:16px}
  .review:not(#videoReview) :is(input,textarea,select){font-size:16px}
- #empty .drop-copy{gap:6px}
+ #empty .drive-sketch{display:none}
  #empty .drop-copy span{font-size:13px}
  #empty .drop-copy button{padding:8px 12px;font-size:13px}
- #videoReview:not(.review-expanded) .stage:has(#stageOpen){min-height:215px}
+ #videoReview #empty:has(#stageOpen){padding:22px 16px}
 }
 @media(max-width:560px){.review>.rc-head>div>small{font-size:12px}.review>.rc-head h1{font-size:25px}.review>.rc-head button{font-size:13px;padding:9px}.review .rc-panel{padding:14px}#scoutForm .scout-rating-buttons button{min-height:44px}}
 @media(prefers-reduced-motion:reduce){main *,main *::before,main *::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+/* Keep the library and live tools aligned with the review canvas. */
+#videoReview:not(.review-expanded,.youtube-active,.live-tab-active,.clip-review):has(#empty:not([hidden]) #stageOpen) .stage{container:review / inline-size}
+#videoReview:not(.review-expanded,.youtube-active,.live-tab-active,.clip-review):has(#empty:not([hidden]) #stageOpen) .playback-tools{margin-top:0;gap:10px}
+#videoReview:not(.review-expanded,.youtube-active,.live-tab-active,.clip-review):has(#empty:not([hidden]) #stageOpen) .playback-tools::before{content:"Live tools";font-size:14px;font-weight:600;margin-right:6px}
+.library #saveFolder:empty{display:none}
+main .library{background:#191a1d;border-color:#323336}
+main .library .explorer-title{padding:16px 14px}
+main .library>.tools{margin:0;padding:0 12px 12px}
+main .library #libraryStatus,main .library #saveFolder{font-size:13px;line-height:1.5;margin:8px 14px;color:#bfc0c4}
+main .library #libraryTree{border-top:1px solid #37383c;padding:10px 0}
+@media(max-width:520px){
+ #empty .drop-copy div{gap:6px;margin-top:16px}
+ #empty .drop-copy div button{font-size:14px;padding:10px;gap:6px}
+ #videoReview:not(.review-expanded,.youtube-active,.live-tab-active,.clip-review):has(#empty:not([hidden]) #stageOpen) .playback-tools::before{display:none}
+}
+
+main:has(#videoReview:not([hidden],.review-expanded,.youtube-active,.live-tab-active,.clip-review) #empty:not([hidden]) #stageOpen) .library #importMatchVideo{display:none}
+main .library #libraryTree>.hint{padding-inline:14px}
+main .library #importMatchReview{background:transparent;border-color:#45464a;text-align:center}
+@media(max-width:370px){
+ #videoReview #empty .drop-copy div button{width:100%;justify-content:center}
+}
