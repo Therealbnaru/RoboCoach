@@ -11,6 +11,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   console.log(await p.evaluate(()=>appVersion.textContent));
   await p.click('[data-source=openYouTube]');await p.click('#cancelYouTube');
   await p.click('[data-source=videosView]');await p.waitForSelector('#videos');
+  await p.click('#rulesView');
+  await p.fill('#ruleQuery','<sc8>');
+  assert.equal(await p.locator('#ruleList details[open]').count(),1);
+  assert.match(await p.locator('#ruleList').innerText(),/Autonomous win point/);
+  await p.fill('#ruleQuery','');
   await p.click('#reviewView');
   await p.evaluate(()=>{
    const c=document.createElement('canvas');c.width=640;c.height=360;
@@ -21,12 +26,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   await p.click('#shareLiveTab');await p.waitForSelector('#stageOpen');
   for(const width of [1440,960,768,390,320]){
    await p.setViewportSize({width,height:850});
-   for(const v of ['review','teams','comp','videos','profile','scout','scrim']){
+   for(const v of ['review','rules','teams','comp','videos','profile','scout','scrim']){
     await p.click('#'+v+'View');
     const w=await p.evaluate(()=>document.documentElement.scrollWidth);
     assert(w<=width+1,v+' '+width+' overflow '+w);
    }
-   console.log(width,'all seven views fit');
+   console.log(width,'all eight views fit');
   }
   assert.deepEqual(errors,[]);
  }finally{await b.close()}

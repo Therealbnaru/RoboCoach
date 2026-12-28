@@ -173,3 +173,26 @@ main.scouting-active .review label{font-weight:500}
  main>header nav.tools button{flex:1 0 21%;font-size:clamp(12px,3.4vw,14px);padding-inline:3px}
  main>header nav.tools button:nth-child(n+5){flex-basis:30%}
 }
+#rules .rc-actions{gap:18px}
+#rules a{color:#ffc370;font-size:14px;text-underline-offset:4px}
+#ruleQuery{width:100%;padding:14px 16px;border:1px solid #525358;font-size:16px}
+#ruleGroups [aria-pressed=true]{color:#ffbf68;background:#352c20;box-shadow:inset 3px 0 #ffbb59}
+#ruleCount{color:#c2c3c6;font-size:14px;margin:0 0 12px}
+#ruleList details{border-top:1px solid #39393c}
+#ruleList summary{display:flex;align-items:center;gap:12px;cursor:pointer;padding:15px 10px;font-weight:600}
+#ruleList summary::-webkit-details-marker{display:none}
+#ruleList summary:hover,#ruleList details[open]{background:#1e1f22}
+#ruleList b{font:600 14px monospace;color:#ffc370;min-width:52px}
+#ruleList summary::after{content:'+';margin-left:auto;color:#cacbce;font-size:20px}
+#ruleList details[open] summary::after{content:'−'}
+#ruleList p{max-width:68ch;margin:0 18px 10px 74px;color:#dbdcdf;line-height:1.6}
+#ruleList a{display:inline-block;margin:0 0 20px 74px}
+@media(max-width:600px){
+ main>header nav.tools button:nth-child(n+5){flex-basis:21%}
+ #ruleList p,#ruleList a{margin-left:10px}
+ #ruleGroups button{font-size:13px}
+}
+@media(min-width:901px) and (max-width:1250px){
+ main>header nav.tools button{padding-inline:8px}
+ main>header nav.tools svg{display:none}
+}
