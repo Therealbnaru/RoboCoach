@@ -90,3 +90,21 @@
  #competition #eventSearch input{width:100%}
  #competition #eventSearch input[name=teams]{grid-row:2;grid-column:1/-1;border-left:0;border-top:1px solid #39393c}
 }
+
+/* Give discovery a full search row until a result is opened. */
+#teams:has(#discover:not([hidden])) #leaders{display:none}
+#teams:has(#discover:not([hidden])) #profileSearch,
+#competition:has(#eventDirectory:not([hidden])) #eventSearch{
+ flex:1 0 100%;width:100%;padding:6px;border-radius:13px;background:#202124;
+}
+#teams:has(#discover:not([hidden])) #profileSearch input,
+#competition:has(#eventDirectory:not([hidden])) #eventSearch input{font-size:17px;height:44px}
+@media(min-width:600px){
+ :is(#teams:has(#discover:not([hidden])),#competition:has(#eventDirectory:not([hidden]))) .quick-find button[type=submit]{
+  display:flex;justify-content:center;gap:8px;width:auto;height:42px;padding:0 18px
+ }
+ :is(#teams:has(#discover:not([hidden])),#competition:has(#eventDirectory:not([hidden]))) .quick-find button[type=submit]::after{content:attr(title)}
+}
+#topSkills{max-height:clamp(245px,51dvh,620px);overflow-y:auto;scrollbar-gutter:stable;scrollbar-color:#77787b #202124;padding:0 10px 0 4px}
+#topSkills:focus-visible{outline:2px solid #ffbb59;outline-offset:2px}
+#topSkills .rc-leader{content-visibility:auto;contain-intrinsic-height:auto 64px}

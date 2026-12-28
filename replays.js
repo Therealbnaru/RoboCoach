@@ -252,7 +252,7 @@ function dailyClip(g){
   const top=el(box,'div',null,'replay-head');el(top,'h3','Match videos');
   const select=el(top,'select');select.setAttribute('aria-label','Replay competition for '+n);
   const order=el(top,'select');order.setAttribute('aria-label','Sort match videos for '+n);
-  for(const label of ['Videos first','Newest first','Oldest first'])el(order,'option',label);
+  for(const label of ['Verified first','Newest first','Oldest first'])el(order,'option',label);
   const games=rows.slice().sort(matchOrder),events=new Map();
   for(const g of games)events.set(g.code||g.event,g.event);
   el(select,'option','All events').value='';
@@ -288,8 +288,9 @@ function dailyClip(g){
    const visible=games.filter(g=>!select.value||(g.code||g.event)===select.value);
    const sorted=visible.map(g=>{
     const v=source(g),candidates=v.id?[]:previews(g);
-    return {g,v,candidates,available:!!(v.id||candidates.length)};
-   }).sort((a,b)=>(order.selectedIndex===0&&Number(b.available)-Number(a.available))||
+    const priority=['Verified replay','Match video'].includes(v.kind)?3:v.id?2:candidates.length?1:0;
+    return {g,v,candidates,priority,available:priority>0};
+   }).sort((a,b)=>(order.selectedIndex===0&&b.priority-a.priority)||
      matchOrder(a.g,b.g,order.selectedIndex===2));
    if(reset){
     pick.replaceChildren();

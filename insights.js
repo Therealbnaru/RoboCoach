@@ -495,29 +495,37 @@ function star(parent,n){
  favorites();
 }
 favorites();
-let count=8,leaderRun=0;
+let leaderRun=0;
 async function leaders(){
  const id=++leaderRun,box=$('topSkills'),grade=$('grade').value;
+ box.onscroll=null;box.scrollTop=0;
  box.textContent='Loading World Skills…';
  try{
  const s=await api.skills();if(id!==leaderRun)return;
  const list=[...s.values()].filter(t=>!grade||t.grade===grade).sort((a,b)=>b.score-a.score);
  box.replaceChildren();
  if(!list.length||s.partial)add(box,'p','Some standings are unavailable. Try again shortly.');
- for(const t of list.slice(0,count)){
+ let offset=0;
+ function appendRows(){
+ const batch=list.slice(offset,offset+40);
+ offset+=batch.length;
+ for(const t of batch){
  const row=add(box,'div',null,'rc-leader');
  const b=add(row,'button',t.number);b.onclick=()=>{openTeams([t.number]);form.scrollIntoView?.({block:'nearest'})};
  const label=add(row,'div');add(label,'strong',t.name||t.number);add(label,'small',(t.grade||'Skills')+' · #'+t.rank);
  add(row,'strong',t.score+' pts');const plus=add(row,'button','+ Compare');plus.setAttribute('aria-label','Add '+t.number+' to comparison');plus.dataset.compare=t.number;plus.onclick=()=>includeTeam(t.number);
  }
  refreshSelected();
- if(count<list.length)add(box,'button','Show more teams').onclick=()=>{count+=20;leaders()};
+ if(offset>=list.length)box.onscroll=null;
+ }
+ box.onscroll=()=>{if(box.scrollHeight-box.scrollTop-box.clientHeight<480)appendRows()};
+ appendRows();
  }catch{box.textContent='Standings unavailable. You can still look up a team by number.'}
 }
-$('grade').onchange=()=>{count=8;leaders()};
+$('grade').onchange=leaders;
 $('teamsView').addEventListener('click',()=>{if(!discovery.hidden)leaders()});
 form.onreset=()=>{closeMenu();query.value='';refreshSelected();run++;out.replaceChildren();discovery.hidden=false;status.textContent='Choose a suggestion or enter up to eight team numbers.';leaders()};
-$('leaders').onclick=()=>{form.reset();count=30;leaders()};
+$('leaders').onclick=()=>form.reset();
 const simplify=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const results=add(document.body,'div',null,'rc-suggest');
 results.hidden=true;results.id='rc-options';results.setAttribute('role','listbox');
