@@ -261,7 +261,7 @@ function matchDetails(g,games,division,names){
  for(const t of model.teams){
   const row=add(dlg,'div',null,'match-team '+(g.red.includes(t.n)?'red-side':'blue-side'));
   const team=add(row,'div');
-  add(team,'button',t.n,'rc-link').onclick=()=>{dlg.close();teamLink(t.n)};
+  profileLink(team,t.n,'rc-link',()=>{dlg.close();teamLink(t.n)});
   if(names.get(t.n))add(team,'small',names.get(t.n));
   for(const [key,value] of [['W–L–T',t.record],['Avg for',fmt(t.avg)],['Against',fmt(t.against)],['Margin',fmt(t.margin)]]){
    const cell=add(row,'div');add(cell,'small',key);add(cell,'strong',value);
@@ -331,7 +331,7 @@ function eventSkills(panel,teams,id){
     table(list,['Team','Grade','Total','Driver','Autonomous',local?'Event rank':'World rank'],shown.map(t=>[t.n,t.grade,t.score,t.driving,t.programming,t.rank]));
     list.querySelectorAll('tbody tr').forEach((row,i)=>{
      const t=shown[i],cell=row.cells[0];cell.replaceChildren();
-     add(cell,'button',t.n,'rc-link').onclick=()=>teamLink(t.n);
+     profileLink(cell,t.n);
      if(t.name)add(cell,'small',t.name);
      if(local)[t.drivingRuns,t.programmingRuns].forEach((v,j)=>{
       if(v!=null)add(row.cells[j+3],'small',v+(v===1?' run':' runs'));
@@ -466,7 +466,7 @@ function rosterPanel(teams,numbers,board){
   for(const t of shown.slice(page*15,page*15+15)){
    const row=add(body,'div',null,'rank-line');
    const identity=add(row,'div',null,'rank-identity');
-   add(identity,'button',t.number,'rc-link').onclick=()=>teamLink(t.number);
+   profileLink(identity,t.number);
    const name=add(identity,'div');add(name,'strong',t.team_name||t.organization||'—');
    add(name,'small',[t.team_name&&t.organization,t.location].filter(Boolean).join(' · '));
    const score=add(row,'div',null,'rank-score');
@@ -657,7 +657,7 @@ function favorites(){
  add(box,'strong','Favorites');
  if(!pins.length)add(box,'span','Star a team to keep it here on this device.');
  for(const n of pins){
- const b=add(box,'button',n);b.onclick=()=>openTeams([n]);
+ profileLink(box,n,'profile-number');
  }
  if(pins.length>=2&&pins.length<=8)add(box,'button','Compare favorites').onclick=()=>openTeams(pins);
  for(const b of document.querySelectorAll('[data-fav]')){
@@ -692,7 +692,7 @@ async function leaders(){
  offset+=batch.length;
  for(const t of batch){
  const row=add(box,'div',null,'rc-leader');
- const b=add(row,'button',t.number);b.onclick=()=>{openTeams([t.number]);form.scrollIntoView?.({block:'nearest'})};
+ profileLink(row,t.number,'profile-number',()=>{openTeams([t.number]);form.scrollIntoView?.({block:'nearest'})});
  const label=add(row,'div');add(label,'strong',t.name||t.number);add(label,'small',(t.grade||'Skills')+' · #'+t.rank);
  add(row,'strong',t.score+' pts');const plus=add(row,'button','+ Compare');plus.setAttribute('aria-label','Add '+t.number+' to comparison');plus.dataset.compare=t.number;plus.onclick=()=>includeTeam(t.number);
  }
@@ -923,6 +923,67 @@ comp.elements.teams.addEventListener('input',()=>{
  board.replaceChildren();directory.hidden=false;listing.textContent='Checking registrations…';
  filterDelay=setTimeout(calendarView,400);
 });
+function schedulePDF(title,subtitle,rows){
+ const canvas=document.createElement('canvas');
+ canvas.width=1224;canvas.height=1584;
+ const ctx=canvas.getContext('2d');
+ ctx.scale(2,2);
+ const pages=Math.ceil(rows.length/30),objects=['','<< /Type /Catalog /Pages 2 0 R >>',''];
+ const kids=[];
+ for(let i=0;i<pages;i++){
+  const rect=(y,h,color)=>{ctx.fillStyle=color;ctx.fillRect(24,y,564,h)};
+  const text=(v,x,y,w,size=10,color='#242830',bold=false)=>{
+   ctx.fillStyle=color;ctx.font=(bold?'bold ':'')+size+'px Arial';ctx.fillText(v,x,y,w);
+  };
+  ctx.fillStyle='white';ctx.fillRect(0,0,612,792);
+  text('ROBOCOACH   /   MATCH SCHEDULE',24,31,420,10,'#925100',true);
+  text((i+1)+' / '+pages,535,31,50);
+  text(title,24,55,564,16,'#16181b',true);
+  text(subtitle,24,74,564);
+  rect(86,22,'#20242a');
+  const cols=[31,135,249,383,455,581];
+  ['Match','Local time','Red alliance','Score','Blue alliance'].forEach((v,j)=>text(v,cols[j],101,110,10,'white',true));
+  rows.slice(i*30,i*30+30).forEach(({g},k)=>{
+   const y=108+21*k;
+   if(k%2===0)rect(y,21,'#f1f3f5');
+   const date=new Date(g.time);
+   const when=g.time&&!isNaN(date)?date.toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'-';
+   [g.name,when,g.red.join(' + '),g.played?g.r+' - '+g.b:'Upcoming',g.blue.join(' + ')].forEach((v,j)=>
+    text(v,cols[j],y+14,cols[j+1]-cols[j]-6,10,j===2?'#a22232':j===4?'#105a99':'#242830',j===2||j===4));
+  });
+  text('Times in '+Intl.DateTimeFormat().resolvedOptions().timeZone+'   /   '+rows.length+' matches   /   Exported '+new Date().toLocaleString(),24,765,564,9);
+  // Each page references a JPEG and a short PDF drawing stream. Offsets count bytes.
+  const image=atob(canvas.toDataURL('image/jpeg',0.94).split(',')[1]);
+  const id=objects.length,draw='q 612 0 0 792 0 0 cm /Sheet Do Q';
+  kids.push(id+' 0 R');
+  objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /Sheet '+(id+1)+' 0 R >> >> /Contents '+(id+2)+' 0 R >>',
+   '<< /Type /XObject /Subtype /Image /Width 1224 /Height 1584 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+image.length+' >>\nstream\n'+image+'\nendstream',
+   '<< /Length '+draw.length+' >>\nstream\n'+draw+'\nendstream');
+ }
+ objects[2]='<< /Type /Pages /Count '+pages+' /Kids ['+kids.join(' ')+'] >>';
+ let pdf='%PDF-1.4\n',xref='xref\n0 '+objects.length+'\n0000000000 65535 f \n';
+ objects.forEach((obj,id)=>{
+  if(!id)return;
+  xref+=String(pdf.length).padStart(10,'0')+' 00000 n \n';
+  pdf+=id+' 0 obj\n'+obj+'\nendobj\n';
+ });
+ pdf+=xref+'trailer\n<< /Size '+objects.length+' /Root 1 0 R >>\nstartxref\n'+pdf.length+'\n%%EOF';
+ return new Blob([Uint8Array.from(pdf,c=>c.charCodeAt(0))],{type:'application/pdf'});
+}
+function profileLink(parent,n,cls='rc-link',action=()=>teamLink(n)){
+ const a=add(parent,'a',n,cls);
+ a.href='?team='+encodeURIComponent(n);
+ a.onclick=e=>{
+  e.stopPropagation();
+  if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button)return;
+  e.preventDefault();action();
+ };
+ return a;
+}
+const linkedTeam=new URLSearchParams(location.search).get('team');
+if(linkedTeam&&/^[a-z0-9]{1,16}$/i.test(linkedTeam)){
+ window.addEventListener('load',()=>teamLink(linkedTeam.toUpperCase()),{once:true});
+}
 function teamLink(n){$('teamsView').click();openTeams([n])}
 for(const [btn,formId] of [['scoutLookup','scoutForm'],['profileLookup','profileForm']]){
  const field=$(formId).elements.team;
@@ -1014,7 +1075,7 @@ comp.onsubmit=async e=>{
     return [r.n,official?.rank,official?[official.wins,official.losses,official.ties].join('–'):api.stats(previous,r.n).record,official?.wp,official?.ap,official?.sp,fmt(r.opr),fmt(r.dpr),fmt(r.ccwm)];
   }));
   for(const td of standings.querySelectorAll('tbody td:first-child')){
-   const n=td.textContent;td.replaceChildren();add(td,'button',n,'rc-link').onclick=()=>teamLink(n);
+   const n=td.textContent;td.replaceChildren();profileLink(td,n);
   }
   };
   sort.onchange=showRanks;showRanks();detail.insertBefore(sort,standings);
@@ -1037,6 +1098,7 @@ comp.onsubmit=async e=>{
  }
  const area=add(tabs.schedule,'section',null,'rc-panel');
  const line=add(area,'div',null,'rc-head');add(line,'h3','Match schedule');
+ const pdf=add(line,'button','Download PDF');pdf.type='button';
  const stage=add(line,'select');stage.setAttribute('aria-label','Match status');
  for(const label of ['All matches','Completed','Upcoming'])add(stage,'option',label);
  const controls=add(area,'div',null,'rc-head schedule-filter');
@@ -1059,6 +1121,14 @@ comp.onsubmit=async e=>{
    if(stage.selectedIndex&&g.played!==(stage.selectedIndex===1))return false;
    return !wanted.size||(mode.value==='all'?[...wanted].every(n=>players.includes(n)):players.some(n=>wanted.has(n)));
   });
+  pdf.disabled=!shown.length;
+  pdf.onclick=()=>{
+   const filters=[code,name,stage.value,wanted.size?mode.selectedOptions[0].text+' '+[...wanted].join(', '):''].filter(Boolean);
+   const file=schedulePDF(ev.name||code,filters.join('   /   '),shown);
+   const link=document.createElement('a');
+   link.href=URL.createObjectURL(file);link.download=code+'-'+name+'-schedule.pdf';
+   link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  };
   count.textContent=shown.length+' of '+rows.length+' matches';
   matches.replaceChildren();
   if(!shown.length){add(matches,'p','No matches fit these filters. Try another team or match status.');return}
@@ -1073,12 +1143,12 @@ comp.onsubmit=async e=>{
    button.onclick=()=>matchDetails(g,games,name,names);
    tr.onclick=e=>{if(!button.contains(e.target))button.click()};
   });
-  if(wanted.size)matches.querySelectorAll('tbody tr').forEach((tr,i)=>{
+  matches.querySelectorAll('tbody tr').forEach((tr,i)=>{
    for(const [column,side] of [[1,'red'],[3,'blue']]){
     const cell=tr.cells[column];cell.replaceChildren();
     shown[i].g[side].forEach((n,j)=>{
      if(j)cell.append(' + ');
-     if(wanted.has(n))add(cell,'mark',n,'schedule-team');else cell.append(n);
+     profileLink(wanted.has(n)?add(cell,'mark',null,'schedule-team'):cell,n,'schedule-profile');
     });
    }
   });

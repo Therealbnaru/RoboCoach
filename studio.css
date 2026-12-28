@@ -100,3 +100,14 @@ main .library #importMatchReview{background:transparent;border-color:#45464a;tex
 @media(max-width:370px){
  #videoReview #empty .drop-copy div button{width:100%;justify-content:center}
 }
+
+main>header:has(#liveSharing:not([hidden])){flex-wrap:wrap}
+#liveSharing:not([hidden]){display:flex;flex-wrap:wrap;gap:6px;order:5;flex-basis:100%;grid-column:1/-1}
+#backLive,#addLiveNote{color:#ffbf59}
+#liveNoteText{box-sizing:border-box;width:100%;display:block;margin:6px 0;resize:vertical;background:#151619;color:white;padding:10px;border:1px solid #555;border-radius:6px}
+#savedLiveText{white-space:pre-wrap;overflow-wrap:anywhere}
+#savedLiveDialog,#nameLiveAnnotation{max-height:88dvh;overflow:auto}
+
+a.schedule-profile,a.profile-number{color:inherit;text-decoration:none;font-weight:600}
+a.profile-number{display:inline-block;text-align:center;border:1px solid var(--line);border-radius:7px;padding:8px;color:#ffbf59}
+a.schedule-profile:hover,a.profile-number:hover{text-decoration:underline}

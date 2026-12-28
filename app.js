@@ -472,6 +472,7 @@ function renderLibrary() {
       row.innerHTML = '<span class="video-icon" aria-hidden="true">▷</span><span></span>';
       row.lastElementChild.textContent = match.name;
       row.title = match.name;
+      if (match.liveNote) row.firstElementChild.textContent = '\u270e';
       const replay = match.kind === 'replay';
       const selectable = !replay && match.kind !== 'live-frame';
       if (replay) {
@@ -1250,8 +1251,8 @@ function showView(view) {
   if (view !== 'review') {
     video.pause();
     stopYouTube();
-    stopLiveTab();
-  }
+  } else if (liveTabStream) requestAnimationFrame(layout);
+  syncSharing();
   if (view === 'scout') {
     renderAutoChoices();
     refreshScouting().catch(reportScoutError);
@@ -1873,11 +1874,42 @@ const nameLiveAnnotation = byId('nameLiveAnnotation');
 const liveAnnotationName = byId('liveAnnotationName');
 const confirmLiveAnnotation = byId('confirmLiveAnnotation');
 const liveAnnotationError = byId('liveAnnotationError');
-saveLiveAnnotation.onclick = () => {
+function syncSharing() {
+  byId('liveSharing').hidden = !liveTabStream || !byId('videoReview').hidden;
+  byId('addLiveNote').hidden = !liveTabStream;
+}
+byId('backLive').onclick = () => byId('reviewView').click();
+byId('endShare').onclick = () => stopLiveTab();
+document.body.append(nameLiveAnnotation);
+const noteText = byId('liveNoteText');
+let liveDraft;
+nameLiveAnnotation.onclose = () => { liveDraft = undefined; };
+saveLiveAnnotation.onclick = () => captureNote(false);
+byId('quickNote').onclick = byId('addLiveNote').onclick = () => captureNote(true);
+function captureNote(isNote) {
+  const frozen = !frozenLiveFrame.hidden;
+  if (!frozen && (!liveTabVideo.videoWidth || liveTabVideo.readyState < 2)) {
+    alert('Waiting for the first frame. Try again in a moment.');
+    return;
+  }
+  const snapshot = document.createElement('canvas');
+  snapshot.width = frozen ? frozenLiveFrame.width : liveTabVideo.videoWidth;
+  snapshot.height = frozen ? frozenLiveFrame.height : liveTabVideo.videoHeight;
+  const surface = snapshot.getContext('2d');
+  surface.drawImage(frozen ? frozenLiveFrame : liveTabVideo, 0, 0);
+  if ((frozen || drawingLive) && ink.width && ink.height)
+    surface.drawImage(ink, 0, 0, snapshot.width, snapshot.height);
+  liveDraft = {snapshot, folder:selectedFolder, source:sourceVideoUrl(liveSourceLink.value), capturedAt:Date.now()};
+  liveAnnotationName.required = !isNote;
+  liveAnnotationName.labels[0].textContent = isNote ? 'Title (optional)' : 'Annotation name';
+  confirmLiveAnnotation.textContent = isNote ? 'Save note' : 'Save annotation';
+  noteText.value = '';
+  noteText.required = isNote;
   liveAnnotationName.value = '';
   liveAnnotationError.textContent = '';
   byId('liveAnnotationFolder').textContent = 'Save to ' + folderLabel(selectedFolder);
   nameLiveAnnotation.showModal();
+  if (isNote) noteText.focus();
 };
 byId('cancelLiveAnnotation').onclick = () => nameLiveAnnotation.close();
 nameLiveAnnotation.addEventListener('cancel', event => {
@@ -1885,16 +1917,18 @@ nameLiveAnnotation.addEventListener('cancel', event => {
 });
 byId('saveLiveForm').onsubmit = async event => {
   event.preventDefault();
-  const name = liveAnnotationName.value.trim();
+  const liveNote = noteText.value.trim();
+  if (noteText.required && !liveNote) return noteText.focus();
+  const name = liveAnnotationName.value.trim() || liveNote.split('\n')[0].slice(0,80);
   if (!name) {
     liveAnnotationError.textContent = 'Enter a name for this annotation.';
     return;
   }
-  if (frozenLiveFrame.hidden) return;
+  if (!liveDraft) return;
   confirmLiveAnnotation.disabled = byId('cancelLiveAnnotation').disabled = true;
   liveAnnotationError.textContent = '';
   try {
-    await saveLiveFrame(name, selectedFolder);
+    await saveLiveFrame(name, liveNote, liveDraft);
     nameLiveAnnotation.close();
   } catch {
     liveAnnotationError.textContent = 'Could not save the annotation. Try again.';
@@ -1909,16 +1943,9 @@ function sourceVideoUrl(value) {
     return ['http:', 'https:'].includes(url.protocol) ? url.href : '';
   } catch { return ''; }
 }
-async function saveLiveFrame(name, folder) {
+async function saveLiveFrame(name, liveNote, {snapshot, folder, source, capturedAt}) {
   const id = crypto.randomUUID();
-  const match = {id, kind: 'live-frame', source: sourceVideoUrl(liveSourceLink.value), folder, name};
-  const width = frozenLiveFrame.width, height = frozenLiveFrame.height;
-  const snapshot = document.createElement('canvas');
-  snapshot.width = width;
-  snapshot.height = height;
-  const surface = snapshot.getContext('2d');
-  surface.drawImage(frozenLiveFrame, 0, 0);
-  if (ink.width && ink.height) surface.drawImage(ink, 0, 0, width, height);
+  const match = {id, kind:'live-frame', source, folder, name, liveNote, capturedAt};
   const blob = await new Promise(resolve => snapshot.toBlob(resolve, 'image/png'));
   if (!blob) throw new Error('Could not save the annotated frame.');
   await write([['matches', match], ['videos', blob, id]]);
@@ -1939,6 +1966,13 @@ function openLiveFrame(match, blob) {
   byId('savedLiveTitle').textContent = match.name;
   const link = byId('savedLiveSource');
   const source = sourceVideoUrl(match.source ?? '');
+  const time = match.capturedAt ? new Date(match.capturedAt).toLocaleString() : '';
+  byId('savedLiveTime').textContent = time;
+  byId('savedLiveText').textContent = match.liveNote || '';
+  byId('savedLiveText').hidden = byId('downloadLiveNote').hidden = !match.liveNote;
+  byId('downloadLiveNote').onclick = () => downloadMatchBlob(
+    new Blob([[match.name,time,source,'',match.liveNote].join('\r\n')], {type:'text/plain;charset=utf-8'}),
+    match.name.replace(/[^\w -]/g,'_') + '.txt');
   link.hidden = !source;
   if (source) link.href = source;
   else link.removeAttribute('href');
@@ -1954,7 +1988,7 @@ function returnToLive() {
   if (frozenLiveFrame.hidden) return;
   frozenLiveFrame.hidden = true;
   saveLiveAnnotation.hidden = true;
-  if (nameLiveAnnotation.open) nameLiveAnnotation.close();
+
   liveTabVideo.hidden = false;
   frozenDrawings.clear();
   active = undefined;
@@ -2003,6 +2037,7 @@ function stopLiveTab(message = reviewHint) {
   liveRequest++;
   const stream = liveTabStream;
   liveTabStream = undefined;
+  syncSharing();
   stream?.getTracks().forEach(track => track.stop());
   startLivePreview.hidden = true;
   liveTabVideo.srcObject = null;
@@ -2203,6 +2238,7 @@ shareLiveTab.onclick = async () => {
     }
     stopYouTube();
     liveTabStream = stream;
+    syncSharing();
     stream.getVideoTracks()[0].addEventListener('ended', () => {
       if (liveTabStream === stream) stopLiveTab('The browser ended tab sharing. Select the source tab again.');
     }, {once: true});
