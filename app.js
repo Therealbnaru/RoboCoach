@@ -110,7 +110,7 @@ function updateMarks() {
     const dot = document.createElement('button');
     dot.type = 'button';
     dot.className = 'marker';
-    dot.style.left = (100 * t / (reviewClock().duration || 1)) + '%';
+    dot.style.left = (100 * t / (reviewDuration() || 1)) + '%';
     dot.title = format(t) + (notes.has(t) ? ' — ' + notes.get(t) : ' — Drawing');
     dot.setAttribute('aria-label', dot.title);
     dot.onclick = () => {
@@ -818,7 +818,7 @@ function openSavedMatch(match) {
 video.onloadedmetadata = () => {
   empty.hidden = true;
   byId("note").disabled = play.disabled = seek.disabled = pen.disabled = eraser.disabled = false;
-  seek.max = video.duration;
+  seek.max = reviewDuration();
   updateMarks();
   layout();
   sync();
@@ -829,21 +829,29 @@ video.onerror = () => {
 };
 document.addEventListener('keydown', event => {
   if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  if(session && !byId('videoReview').hidden && !document.querySelector('dialog[open]') &&
+     !event.target.closest('input,textarea,select,[contenteditable]') && !event.ctrlKey && !event.metaKey && !event.altKey){
+    event.preventDefault();
+    const next=dvrControls.position()+(event.key==='ArrowLeft'?-5:5);
+    if(next>=Number(byId('dvrSeek').max))byId('goLive').click();
+    else dvrControls.showAt(Math.max(0,next));
+    return;
+  }
   if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
-      byId('videoReview').hidden || !Number.isFinite(reviewClock().duration) || reviewClock().readyState < 1 ||
+      byId('videoReview').hidden || !Number.isFinite(reviewDuration()) || reviewClock().readyState < 1 ||
       !liveTabVideo.hidden || (!youtubeVideo.hidden && !clipClock) || !frozenLiveFrame.hidden ||
       !noteDialog.hidden || document.querySelector('dialog[open]')) return;
   const target = event.target;
   if (target !== seek && target?.closest?.('input, textarea, select, [contenteditable], [role="slider"]')) return;
   event.preventDefault();
   const delta = event.key === 'ArrowRight' ? 5 : -5;
-  reviewClock().currentTime = Math.max(0, Math.min(reviewClock().duration, reviewClock().currentTime + delta));
+  reviewClock().currentTime = Math.max(0, Math.min(reviewDuration(), reviewClock().currentTime + delta));
 });
 
 function sync() {
   byId('videoScoreBadge').hidden = reviewClock().readyState < 1 || !!video.error;
   seek.value = reviewClock().currentTime;
-  time.value = format(reviewClock().currentTime) + ' / ' + format(reviewClock().duration || 0);
+  time.value = format(reviewClock().currentTime) + ' / ' + format(reviewDuration() || 0);
   play.textContent = reviewClock().paused ? 'Play' : 'Pause';
   redraw();
 }
@@ -1020,11 +1028,12 @@ function deleteMatchNote(timestamp) {
 
 function renderNotesSummary() {
   notesSummaryList.replaceChildren();
-  if (!notes.size) {
+  const entries = session ? session.items.map(item=>[item.t,item.text,item]) : [...notes].sort(([a],[b])=>a-b);
+  if (!entries.length) {
     notesSummaryList.textContent = 'No notes for this match.';
     return;
   }
-  for (const [timestamp, note] of [...notes].sort(([a], [b]) => a - b)) {
+  for (const [timestamp, note, item] of entries) {
     const entry = document.createElement('article');
     const actions = document.createElement('div');
     actions.className = 'tools';
@@ -1034,6 +1043,7 @@ function renderNotesSummary() {
     jump.setAttribute('aria-label', 'Jump to ' + format(timestamp));
     jump.onclick = () => {
       notesSummaryDialog.close();
+      if(item)return dvrControls.showAt(timestamp,item);
       reviewClock().pause();
       reviewClock().currentTime = timestamp;
       openNote(timestamp);
@@ -1051,7 +1061,8 @@ function renderNotesSummary() {
     text.style.whiteSpace = 'pre-wrap';
     text.style.overflowWrap = 'anywhere';
     text.textContent = note;
-    actions.append(jump, remove);
+    actions.append(jump);
+    if(!item)actions.append(remove);
     entry.append(actions, text);
     notesSummaryList.append(entry);
   }
@@ -1233,7 +1244,7 @@ function syncScoutRatings() {
 }
 
 function showView(view) {
-  if (view !== 'review') closeNote();
+  if (view !== 'review') {closeNote();byId('liveReplay').pause()}
   if (view === 'scout' || view === 'profile') mountRoutePlanner(view);
   byId('videoReview').hidden = view !== 'review';
   byId('scouting').hidden = view !== 'scout';
@@ -1271,8 +1282,8 @@ try {
 } catch {}
 volume.value = Math.round(video.volume * 100);
 volume.oninput = () => {
-  liveTabVideo.volume = Number(volume.value) / 100;
-  if (liveTabStream?.getAudioTracks().length) liveTabVideo.muted = false;
+  liveTabVideo.volume = byId("liveReplay").volume = Number(volume.value) / 100;
+  if (liveTabStream?.getAudioTracks().length) liveTabVideo.muted = !byId("liveReplay").hidden;
   video.volume = Number(volume.value) / 100;
   try { localStorage.setItem('robocoach.volume', volume.value); } catch {}
 };
@@ -1874,7 +1885,184 @@ const nameLiveAnnotation = byId('nameLiveAnnotation');
 const liveAnnotationName = byId('liveAnnotationName');
 const confirmLiveAnnotation = byId('confirmLiveAnnotation');
 const liveAnnotationError = byId('liveAnnotationError');
+let session, saving=false;
+function installRecorder(){
+ const replay=byId('liveReplay'), slider=byId('dvrSeek'), dots=byId('dvrMarks'), caption=byId('dvrText');
+ const record=byId('recordTab'), playButton=byId('dvrPlay');
+ const overlay=document.createElement('canvas');
+ overlay.id='replayInk';
+ overlay.hidden=true;
+ replay.after(overlay);
+ let replayUrl, timer, frozenAt, pendingSeek, selected, bufferedUntil;
+ function showStrokes(){
+  overlay.hidden=true;
+  if(!selected?.strokes.length||!replay.videoWidth||!replay.paused)return;
+  overlay.width=replay.videoWidth;
+  overlay.height=replay.videoHeight;
+  paintReviewStrokes(overlay.getContext('2d'),overlay,selected.strokes);
+  overlay.hidden=false;
+ }
+ const elapsed=()=>Math.max(0,(performance.now()-session.start)/1000);
+ const position=()=>frozenAt ?? pendingSeek ?? (replay.hidden?elapsed():replay.currentTime);
+ function update(){
+  if(!session)return;
+  const end=elapsed(), t=position(), live=replay.hidden&&frozenAt==null;
+  slider.max=end;
+  if(!slider.matches(':active'))slider.value=t;
+  const clock=v=>format(Math.floor(v)).split('.')[0];
+  byId('dvrTime').textContent=(live?'LIVE ':'')+clock(t)+' / '+clock(end);
+  byId('goLive').disabled=live;
+  playButton.textContent=!replay.hidden&&replay.paused?'Play':'Pause';
+  byId('prevLive').disabled=!session.items.some(i=>i.t<t-.02);
+  byId('nextLive').disabled=!session.items.some(i=>i.t>t+.02);
+  for(const dot of dots.children)dot.style.left=Math.min(100,100*Number(dot.dataset.at)/(end||1))+'%';
+ }
+ function clearReplay(){
+  replay.pause();
+  selected=undefined;
+  overlay.hidden=true;
+  replay.hidden=true;
+  replay.onloadedmetadata=null;
+  replay.removeAttribute('src');
+  replay.load();
+  if(replayUrl)URL.revokeObjectURL(replayUrl);
+  replayUrl=undefined;
+  pendingSeek=undefined;
+  caption.hidden=true;
+  liveTabVideo.muted=!liveTabStream?.getAudioTracks().length;
+ }
+ function goLive(){
+  returnToLive();
+  clearReplay();
+  update();
+ }
+ function showAt(t,item,autoplay=false){
+  if(!session)return;
+  if(!session.chunks.length){reviewStatus.textContent='Buffering the first second of video.';return}
+  if(drawingLive)setLiveDrawing(false);
+  returnToLive();
+  clearReplay();
+  liveTabVideo.muted=true;
+  replay.hidden=false;
+  replay.volume=liveTabVideo.volume;
+  selected=item;
+  pendingSeek=t;
+  bufferedUntil=elapsed();
+  const data=new Blob(session.chunks,{type:session.recorder.mimeType});
+  replayUrl=URL.createObjectURL(data);
+  replay.onloadedmetadata=()=>{
+   replay.currentTime=t;
+   showStrokes();
+   if(autoplay)replay.play().catch(()=>{});
+  };
+  replay.src=replayUrl;
+  caption.textContent=item?.text||'';
+  caption.hidden=!item;
+  update();
+ }
+ replay.onseeked=()=>{pendingSeek=undefined;update()};
+ replay.onplay=()=>{caption.hidden=true;overlay.hidden=true;selected=undefined};
+ replay.onended=()=>{
+  if(!session||replay.hidden)return;
+  if(elapsed()-bufferedUntil<1.2||elapsed()-replay.currentTime<1.2)goLive();
+  else showAt(replay.currentTime,null,true);
+ };
+ replay.onerror=()=>{if(!replay.hidden)reviewStatus.textContent='Playback unavailable. Return to live or stop recording to review.'};
+ slider.oninput=()=>{byId('dvrTime').textContent=format(+slider.value)};
+ slider.onchange=()=>showAt(+slider.value);
+ byId('goLive').onclick=goLive;
+ byId('prevLive').onclick=byId('nextLive').onclick=e=>{
+  const t=position();
+  const item=e.currentTarget.id==='prevLive'?session.items.filter(i=>i.t<t-.02).pop():session.items.find(i=>i.t>t+.02);
+  if(item)showAt(item.t,item);
+ };
+ playButton.onclick=()=>{
+  if(replay.hidden)showAt(Math.max(0,position()-.65));
+  else if(replay.paused)replay.play().catch(()=>{});
+  else replay.pause();
+ };
+ function mark(draft,name,text){
+  const item={t:draft.at,text:text&&name!==text?name+'\n'+text:name,strokes:draft.strokes};
+  session.items.push(item);
+  session.items.sort((a,b)=>a.t-b.t);
+  const dot=document.createElement('button');
+  dot.className='marker';
+  dot.dataset.at=item.t;
+  dot.title=format(item.t)+' '+item.text;
+  dot.setAttribute('aria-label',dot.title);
+  dot.onclick=()=>showAt(item.t,item);
+  dots.append(dot);
+  update();
+  libraryStatus.textContent='Marked '+format(item.t)+' in recording. Stop to save.';
+ }
+ async function finish(run){
+  const blob=new Blob(run.chunks,{type:run.recorder.mimeType});
+  const texts=new Map(),lines=new Map();
+  for(const item of run.items){
+   const t=Math.min(item.t,Math.max(0,run.match.duration-.05));
+   texts.set(t,[texts.get(t),item.text].filter(Boolean).join('\n'));
+   if(item.strokes.length)lines.set(t,[...(lines.get(t)||[]),...item.strokes]);
+  }
+  try{
+   if(!blob.size)throw Error('Empty recording');
+   const {id,folder}=run.match;
+   await write([['matches',run.match],['videos',blob,id],['annotations',{notes:[...texts],drawings:[...lines]},id]]);
+   expanded.add(folder);
+   await refreshLibrary();
+   libraryStatus.textContent='Saved '+run.match.name+'. Open it to review.';
+  }catch{
+   libraryStatus.textContent='Recording could not be saved locally. Check browser storage.';
+   if(blob.size)downloadMatchBlob(blob,'RoboCoach.webm');
+   downloadMatchBlob(new Blob([JSON.stringify(run.items)]),'RoboCoach-notes.json');
+  }finally{saving=false;record.disabled=false}
+ }
+ function endRecording(){
+  if(!session)return;
+  returnToLive();
+  const run=session;
+  run.match.duration=elapsed();
+  session=undefined;
+  saving=true;
+  clearInterval(timer);
+  clearReplay();
+  frozenAt=undefined;
+  dots.replaceChildren();
+  record.textContent='Record & rewind';
+  byId('backLive').textContent='Sharing - Return to video';
+  record.setAttribute('aria-pressed','false');
+  record.disabled=true;
+  byId('dvr').hidden=true;
+  libraryStatus.textContent='Saving recording...';
+  if(run.recorder.state!=='inactive')run.recorder.stop();
+ }
+ record.onclick=()=>{
+  if(session){endRecording();return}
+  if(!liveTabStream||saving)return;
+  returnToLive();
+  try{
+   const recorder=new MediaRecorder(liveTabStream,{mimeType:'video/webm',videoBitsPerSecond:2500000});
+   const match={id:crypto.randomUUID(),folder:selectedFolder,name:'Live '+new Date().toLocaleString(),source:sourceVideoUrl(liveSourceLink.value)};
+   const run={recorder,match,chunks:[],items:[],start:performance.now()};
+   recorder.ondataavailable=e=>{if(e.data.size)run.chunks.push(e.data)};
+   recorder.onstop=()=>{if(session===run)endRecording();finish(run)};
+   recorder.start(500);
+   session=run;
+   record.textContent='Stop recording';
+   byId('backLive').textContent='Recording - Return to video';
+   record.setAttribute('aria-pressed','true');
+   byId('dvr').hidden=false;
+   timer=setInterval(update,200);
+   update();
+   reviewStatus.textContent='Recording locally. Stop to save video and markers in the Match library.';
+  }catch{reviewStatus.textContent='Recording requires a browser with WebM capture such as Chrome or Edge.'}
+ };
+ window.addEventListener('beforeunload',e=>{if(session||saving){e.preventDefault();e.returnValue=''}});
+ return {endRecording,mark,position,showAt,freeze:()=>{if(session)frozenAt=elapsed()},resume:()=>{frozenAt=undefined}};
+}
+const dvrControls=installRecorder();
 function syncSharing() {
+  byId('recordTab').hidden=!liveTabStream;
+  if(!liveTabStream)dvrControls.endRecording();
   byId('liveSharing').hidden = !liveTabStream || !byId('videoReview').hidden;
   byId('addLiveNote').hidden = !liveTabStream;
 }
@@ -1899,7 +2087,8 @@ function captureNote(isNote) {
   surface.drawImage(frozen ? frozenLiveFrame : liveTabVideo, 0, 0);
   if ((frozen || drawingLive) && ink.width && ink.height)
     surface.drawImage(ink, 0, 0, snapshot.width, snapshot.height);
-  liveDraft = {snapshot, folder:selectedFolder, source:sourceVideoUrl(liveSourceLink.value), capturedAt:Date.now()};
+  liveDraft = {snapshot, session, at:session?dvrControls.position():0,
+    strokes:structuredClone((frozen||drawingLive)?visibleDrawings().get(0)||[]:[]), folder:selectedFolder, source:sourceVideoUrl(liveSourceLink.value), capturedAt:Date.now()};
   liveAnnotationName.required = !isNote;
   liveAnnotationName.labels[0].textContent = isNote ? 'Title (optional)' : 'Annotation name';
   confirmLiveAnnotation.textContent = isNote ? 'Save note' : 'Save annotation';
@@ -1908,6 +2097,7 @@ function captureNote(isNote) {
   liveAnnotationName.value = '';
   liveAnnotationError.textContent = '';
   byId('liveAnnotationFolder').textContent = 'Save to ' + folderLabel(selectedFolder);
+  if(session)byId('liveAnnotationFolder').textContent='Recording at '+format(liveDraft.at)+' - '+folderLabel(session.match.folder);
   nameLiveAnnotation.showModal();
   if (isNote) noteText.focus();
 };
@@ -1928,7 +2118,8 @@ byId('saveLiveForm').onsubmit = async event => {
   confirmLiveAnnotation.disabled = byId('cancelLiveAnnotation').disabled = true;
   liveAnnotationError.textContent = '';
   try {
-    await saveLiveFrame(name, liveNote, liveDraft);
+    if(session && liveDraft.session===session)dvrControls.mark(liveDraft,name,liveNote);
+    else await saveLiveFrame(name, liveNote, liveDraft);
     nameLiveAnnotation.close();
   } catch {
     liveAnnotationError.textContent = 'Could not save the annotation. Try again.';
@@ -1986,6 +2177,7 @@ savedLiveDialog.onclose = () => {
 
 function returnToLive() {
   if (frozenLiveFrame.hidden) return;
+  dvrControls.resume();
   frozenLiveFrame.hidden = true;
   saveLiveAnnotation.hidden = true;
 
@@ -2011,6 +2203,7 @@ freezeLiveTab.onclick = () => {
   }
   if (drawingLive) setLiveDrawing(false);
   drawLiveTab.hidden = true;
+  dvrControls.freeze();
   frozenLiveFrame.width = liveTabVideo.videoWidth;
   frozenLiveFrame.height = liveTabVideo.videoHeight;
   frozenLiveFrame.getContext('2d').drawImage(liveTabVideo, 0, 0);
@@ -2084,6 +2277,10 @@ function youtubeVideoId(value) {
 }
 reviewResize.observe(youtubeVideo);
 var clipClock;
+function reviewDuration(){
+  const d=reviewClock().duration;
+  return !clipClock&&!Number.isFinite(d)&&currentMatch?.duration?currentMatch.duration:d;
+}
 function reviewClock(){return clipClock || video}
 window.openMatchReplay=async function(id,match,title,start,end){
  if(!/^[\w-]{11}$/.test(id))return;
