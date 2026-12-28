@@ -17,6 +17,26 @@ w.eval(fs.readFileSync('scrim.js','utf8'));
  assert.equal($('insights-history').hidden,false);
  $('insights-overview-tab').click();
  $('eventSearch').elements.event.value='RE-V5RC-26-4498';await submit('eventSearch');assert.match($('compBoard').textContent,/CCWM/);
+ w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
+ w.HTMLDialogElement.prototype.close=function(){this.onclose()};
+ const preview=i=>{
+  $('compBoard-schedule').querySelectorAll('.match-entry')[i].cells[2].click();
+  const d=w.document.querySelector('.match-detail');
+  assert.equal(d.querySelectorAll('.match-team').length,4);
+  const score=d.querySelector('.match-prediction').textContent;
+  assert.equal(!!d.querySelector('.match-final'),i!==2);
+  d.close();return score;
+ };
+ assert.match(preview(0),/—/);
+ const first=preview(1),next=preview(2);
+ assert.match(first,/^113Projected score108$/);
+ const pages=w.stats.pages;
+ w.stats.pages=path=>path.endsWith('/matches')?Promise.resolve(games):pages(path);
+ games[1].alliances[0].score=300;
+ await submit('eventSearch');
+ assert.equal(preview(1),first);
+ assert.notEqual(preview(2),next);
+ games[1].alliances[0].score=90;w.stats.pages=pages;await submit('eventSearch');
  const f=$('scrimForm');f.elements.teams.value=nums.join(',');f.elements.matches.value=3;
  for(const metric of ['skills','margin','avg','win']){
  f.elements.metric.value=metric;await submit('scrimForm');assert.equal($('scrimMatches').rows.length,3,$('scrimStatus').textContent);assert.equal(+$('scrimRatings').querySelector('input').value,({skills:130,margin:5,avg:105,win:50})[metric]);}

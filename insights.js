@@ -208,6 +208,111 @@ async function upcoming(panel,p){
   if(more)box.append(more);
  }catch{message.textContent='Could not load registrations. Try the team lookup again.'}
 }
+// Reconstruct from this division only. Never use final rankings or the target score.
+function matchup(g,games){
+ const start=Date.parse(g.actual||g.time);
+ const prior=games.filter(m=>{
+  if(m===g||m.round!==2||!m.played)return false;
+  const time=Date.parse(m.actual||m.time);
+  if(Number.isFinite(start)&&Number.isFinite(time))return time<start;
+  return g.round>2||m.order<g.order;
+ });
+ const baseline=prior.reduce((total,m)=>total+m.r+m.b,0)/(2*prior.length||1);
+ const teams=[...g.red,...g.blue].map(n=>({n,...api.stats(prior,n)}));
+ const usable=teams.length===4&&new Set(teams.map(t=>t.n)).size===4&&teams.every(t=>t.n)&&g.red.length===2;
+ const estimate=(side)=>{
+  const values=teams.map(t=>{
+   const value=g[side].includes(t.n)?t.avg:t.against;
+   return (value*t.count+3*baseline)/(t.count+3);
+  });
+  return Math.round(values.reduce((a,b)=>a+b,0)/4);
+ };
+ return {teams,count:prior.length,baseline,projection:usable&&prior.length?[estimate('red'),estimate('blue')]:null};
+}
+function matchDetails(g,games,division,names){
+ const model=matchup(g,games),pred=model.projection;
+ const dlg=add(document.body,'dialog',null,'match-detail');
+ dlg.setAttribute('aria-label',g.name+' match details');
+ dlg.onclose=()=>dlg.remove();
+ const head=add(dlg,'div',null,'rc-head');
+ const title=add(head,'div');
+ add(title,'small',division+' · '+(g.played?'Final':g.actual?'Started':'Upcoming'));
+ add(title,'h2',g.name);
+ const close=add(head,'button','×');close.setAttribute('aria-label','Close match details');close.onclick=()=>dlg.close();
+ if(Number.isFinite(Date.parse(g.time)))add(dlg,'small',(g.actual?'Started ':'Scheduled ')+new Date(g.time).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}));
+ const grid=add(dlg,'div',null,'match-score');
+ function line(left,label,right,cls){
+  const row=add(grid,'div',null,cls);add(row,'strong',left);add(row,'span',label);add(row,'strong',right);
+ }
+ line(g.red.join(' + ')||'TBD','vs',g.blue.join(' + ')||'TBD','match-sides');
+ if(g.played)line(g.r,'Final score',g.b,'match-final');
+ line(pred?.[0]??'—','Projected score',pred?.[1]??'—','match-prediction');
+ const margin=(a,b)=>a===b?'Even':(a>b?'Red':'Blue')+' by '+Math.abs(a-b);
+ if(pred){
+  const rail=add(grid,'div',null,'match-rail');
+  add(rail,'i').style.width=(100*pred[0]/(pred[0]+pred[1]||1))+'%';
+  add(grid,'p','Projection · '+margin(...pred)+(g.played?'   /   Result · '+margin(g.r,g.b):''));
+ }
+ add(dlg,'h3','Before this match');
+ const coverage=model.teams.filter(t=>t.count).length;
+ if(g.played&&pred)add(dlg,'small','Projection reconstructed from earlier results');
+ add(dlg,'p',model.count?model.count+(model.count===1?' earlier qualifier · ':' earlier qualifiers · ')+fmt(model.baseline)+' pts per alliance · '+coverage+' of '+model.teams.length+' teams with results':'No earlier qualification results. Neither alliance has an established edge.');
+ for(const t of model.teams){
+  const row=add(dlg,'div',null,'match-team '+(g.red.includes(t.n)?'red-side':'blue-side'));
+  const team=add(row,'div');
+  add(team,'button',t.n,'rc-link').onclick=()=>{dlg.close();teamLink(t.n)};
+  if(names.get(t.n))add(team,'small',names.get(t.n));
+  for(const [key,value] of [['W–L–T',t.record],['Avg for',fmt(t.avg)],['Against',fmt(t.against)],['Margin',fmt(t.margin)]]){
+   const cell=add(row,'div');add(cell,'small',key);add(cell,'strong',value);
+  }
+ }
+ const note=add(dlg,'details');note.open=!pred||coverage<4;
+ add(note,'summary',g.played?'How this projection was reconstructed':'How the projection works');
+ add(note,'p','RoboCoach averages the two teams’ alliance scoring averages and their opponents’ points allowed. Each average includes three games at the division mean to temper small samples. Only earlier qualifiers count, using match times or schedule order when times are missing. Scores are alliance totals. Estimates need a full lineup and at least one earlier result.');
+ if(g.played)add(note,'p','Recalculated from available records. Corrections to earlier matches can change this estimate.');
+ dlg.showModal();
+}
+function eventSnapshot(parent,teams,groups,played,names){
+ const grid=add(parent,'div',null,'event-snapshot');
+ const summary=add(grid,'section',null,'rc-panel');
+ add(summary,'h3','Scoring trends');
+ if(played.length){
+  const red=played.filter(g=>g.r>g.b).length,blue=played.filter(g=>g.b>g.r).length;
+  const avg=fn=>fmt(played.reduce((s,g)=>s+fn(g),0)/played.length);
+  add(summary,'p',avg(g=>(g.r+g.b)/2)+' pts per alliance · '+avg(g=>Math.abs(g.r-g.b))+' average margin');
+  const rail=add(summary,'div',null,'match-rail');
+  for(const num of [red,played.length-red-blue,blue])add(rail,'i').style.width=100*num/played.length+'%';
+  add(summary,'p',red+' red wins · '+(played.length-red-blue)+' ties · '+blue+' blue wins');
+ }else add(summary,'p','Scoring trends appear after the first result.');
+ const rows=groups.flatMap(([division,games])=>games.map(g=>({division,games,g})));
+ const gap=x=>Math.abs(x.g.r-x.g.b);
+ const next=rows.filter(x=>!x.g.played).sort((a,b)=>Date.parse(a.g.time)-Date.parse(b.g.time))[0];
+ const closest=rows.filter(x=>x.g.played).sort((a,b)=>gap(a)-gap(b))[0];
+ for(const item of [next,closest]){
+  if(!item)continue;
+  const {g,games,division}=item;
+  const button=add(summary,'button',null,'match-feature');
+  add(button,'span',(item===next?'Next unscored':'Closest finish')+' · '+g.name);
+  add(button,'strong',g.played?g.r+' – '+g.b+' ›':'Preview ›');
+  button.onclick=()=>matchDetails(g,games,division,names);
+ }
+ const field=add(grid,'section',null,'rc-panel');
+ add(field,'h3','Where teams are from');
+ const areas=new Map();
+ for(const t of teams||[]){
+  const region=[t.location?.region,t.location?.country].filter(Boolean).join(', ');
+  if(region)areas.set(region,(areas.get(region)||0)+1);
+ }
+ const sorted=[...areas].sort((a,b)=>b[1]-a[1]);
+ const total=sorted.reduce((sum,x)=>sum+x[1],0);
+ add(field,'p',total?areas.size+(areas.size===1?' reported area · ':' reported areas · ')+total+' of '+teams.length+' teams with location data':'No team locations reported yet.');
+ for(const [label,n] of sorted.slice(0,5)){
+  const row=add(field,'div',null,'region-row');
+  add(row,'span',label);add(row,'strong',n);
+  add(add(row,'div'),'i').style.width=100*n/total+'%';
+ }
+}
+
 function eventInfo(ev,code,board){
  const info=add(board,'div',null,'event-info');
  const where=add(info,'div');
@@ -789,6 +894,8 @@ comp.onsubmit=async e=>{
  ]);
  eventInfo(ev,code,tabs.overview);
  cards(tabs.overview,{'Divisions':groups.length,'Registered':teams?.length??'—','Matches played':all.length?played.length+' / '+all.length:'—','High score':played.length?Math.max(...played.flatMap(g=>[g.r,g.b])):'—'});
+ const names=new Map((teams||[]).map(t=>[t.number?.toUpperCase(),t.team_name]));
+ eventSnapshot(tabs.overview,teams,groups,played,names);
  rosterPanel(teams,numbers,tabs.teams);
  if(!all.length){
   add(tabs.schedule,'p','No schedule available yet.');
@@ -799,7 +906,7 @@ comp.onsubmit=async e=>{
  if(!all.length){if(!incomplete)add(board,'p','The match schedule has not been posted yet.');return}
  if(numbers.length)tabs.select('schedule');
  const schedules=[],selectedTeams=new Set(numbers);
- const names=new Map((teams||[]).map(t=>[t.number?.toUpperCase(),t.team_name]));
+
  const scheduled=[...new Set(all.flatMap(g=>[...g.red,...g.blue]))].filter(Boolean)
   .sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))
   .map(number=>({number,name:names.get(number)}));
@@ -866,7 +973,7 @@ comp.onsubmit=async e=>{
  add(mode,'option','Any team').value='any';add(mode,'option','All together').value='all';
  const clear=add(controls,'button','Clear teams');clear.type='button';
  const count=add(area,'small');count.setAttribute('role','status');
- add(area,'p','Prior W–L–T counts earlier qualifications in this division.','hint');
+ add(area,'p','Select a match for projections and team stats. Prior W–L–T counts earlier qualifications in this division.','hint');
  const matches=add(area,'div');
  function draw(){
   const wanted=selectedTeams;
@@ -882,6 +989,13 @@ comp.onsubmit=async e=>{
    g.name,g.red.join(' + '),g.played?g.r+' – '+g.b:'Upcoming',g.blue.join(' + '),
    records.filter((_,i)=>!wanted.size||wanted.has(players[i])).join(' · ')
   ]));
+  matches.querySelectorAll('tbody tr').forEach((tr,i)=>{
+   const {g}=shown[i],cell=tr.cells[0];
+   tr.classList.add('match-entry');cell.replaceChildren();
+   const button=add(cell,'button',g.name+' ›','rc-link');
+   button.onclick=()=>matchDetails(g,games,name,names);
+   tr.onclick=e=>{if(!button.contains(e.target))button.click()};
+  });
   if(wanted.size)matches.querySelectorAll('tbody tr').forEach((tr,i)=>{
    for(const [column,side] of [[1,'red'],[3,'blue']]){
     const cell=tr.cells[column];cell.replaceChildren();

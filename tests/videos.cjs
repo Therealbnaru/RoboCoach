@@ -36,6 +36,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   for(let i=0;i<2;i++){await p.reload();await wait('1 recording')}
   await p.evaluate(()=>document.querySelector('#videos .vbuttons').lastChild.click());
   await wait('My saved clip');
+  assert.equal(await p.evaluate(()=>document.querySelector('.video-results h3').textContent),'Verified clips');
+  assert.equal(await p.evaluate(()=>document.querySelector('.video-search details').open),false);
   await p.evaluate(()=>[...document.querySelectorAll('#videos article summary')].find(e=>e.innerText.includes('need review')).click());
   await wait('Q121');await wait('Q120');
   await wait('Unverified previews (1)');

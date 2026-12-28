@@ -13,12 +13,13 @@ window.RCVideos=(()=>{
  const header=add(root,'div',null,'vbar');
  add(header,'h1','Videos').id='videosTitle';
  const tabs=add(header,'div',null,'vbuttons');
- const filters=add(root,'details'),mobile=matchMedia('(max-width:680px)');
- filters.open=!mobile.matches;
- add(filters,'summary','Filters');
- const form=add(filters,'form'),fields={};
+ const form=add(root,'form',null,'video-search'),fields={};
+ const search=add(form,'div',null,'video-query');
+ const filters=add(form,'details');
+ const toggle=add(filters,'summary','More filters');
+ const advanced=add(filters,'div',null,'video-extra');
  function field(key,label,options,hint){
-  const l=add(form,'label',label),input=fields[key]=add(l,options?'select':'input');
+  const l=add(['team','event'].includes(key)?search:advanced,'label',label),input=fields[key]=add(l,options?'select':'input');
   if(options)for(const item of options)input.add(new Option(item,item.startsWith('All ')?'':item));
   else {input.type=key==='date'?'date':'search';input.placeholder=hint||''}
  }
@@ -31,10 +32,10 @@ window.RCVideos=(()=>{
  field('timing','Timing',['All statuses','Verified only','Calibrated','Match found','Estimated','Unverified','Needs review']);
  const summary=add(root,'div',null,'vbar'),count=add(summary,'b');
  count.setAttribute('role','status');
- button(summary,'Clear all',()=>{form.reset();type='All videos';change()});
+ const clear=button(summary,'Clear all',()=>{form.reset();filters.open=false;type='All videos';change()});
  const selected=add(root,'small'),notice=add(root,'div',null,'vnotice');
  const player=add(root,'div');add(player,'div',null,'replay-list');
- const results=add(root,'div');
+ const results=add(root,'div',null,'video-results');
  let type='All videos',active=false,restoring=false,serial=0,delay,cache;
  const modes=['All videos','Full streams','Match clips'];
  for(const name of modes)button(tabs,name,()=>{type=name;change()});
@@ -124,7 +125,7 @@ window.RCVideos=(()=>{
   add(left,'b',g.name+' · '+m.status);add(left,'small',api.matchDate(g));
   const teams=add(left,'div');
   add(teams,'span',g.red.join(' + '),'vred');add(teams,'span',' vs ');add(teams,'span',g.blue.join(' + '),'vblue');
-  if(m.reason)add(left,'small',m.reason);
+  if(m.reason){const why=add(left,'details');add(why,'summary','Timing notes');add(why,'small',m.reason)}
   if(!m.clip){
    if(m.previews?.length){
     const actions=add(line,'div',null,'vbuttons');
@@ -145,13 +146,14 @@ window.RCVideos=(()=>{
  function stream(p,e,b,i,rows,possible){
   const line=add(p,'div',null,'vrow'),left=add(line,'div');
   const name=e.streams.size>1?'Part '+(i+1):'Full broadcast';
-  add(left,'b',name);add(left,'small',e.channel||b.evidence||b.id);
+  add(left,'b',name);if(e.channel)add(left,'small',e.channel);
   const actions=add(line,'div',null,'vbuttons');
   button(actions,'Watch stream',()=>watch({name,event:e.name},{id:b.id,at:null,kind:'Full stream'}));
   const link=add(actions,'a','YouTube ↗');link.href='https://www.youtube.com/watch?v='+b.id;link.target='_blank';link.rel='noopener';
   if(possible)return;
   const d=add(p,'details'),key=e.sku+b.id;
-  add(d,'summary','Match details');
+  const verified=rows.filter(r=>r.m.clip?.id===b.id&&r.m.status==='Verified').length;
+  add(d,'summary',verified?'Match details · '+verified+' verified':'Match details');
   const show=()=>{
    const mapped=rows.filter(r=>r.m.clip?.id===b.id);
    if(!mapped.length)add(d,'small','No approved match timestamps for this recording.');
@@ -171,7 +173,10 @@ window.RCVideos=(()=>{
   for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.textContent===type));
   const f=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value.trim()]));
   const teams=[...new Set(f.team.toUpperCase().split(/[,\s]+/).filter(Boolean))];
-  selected.textContent=[type,f.event,teams.length?f.join+' of '+teams.join(', '):'',f.season,f.date,f.round,f.timing].filter(Boolean).join(' · ');
+  const extra=[f.join==='All'?'All teams':'',f.season,f.date,f.round,f.timing].filter(Boolean);
+ toggle.textContent='More filters'+(extra.length?' ('+extra.length+')':'');
+ selected.textContent=extra.join(' · ');
+ clear.hidden=!extra.length&&!f.team&&!f.event&&type===modes[0];
   const lib=await (cache ||= library());
   if(token!==serial)return;
   const errors=new Set(lib.errors.filter(x=>!x.startsWith("Conflicting")));
@@ -203,7 +208,9 @@ window.RCVideos=(()=>{
   if(errors.size)button(notice,'Retry',()=>{cache=null;render()});
   let streams=0,matches=0,pending=0,possibleCount=0;
   const filtered=teams.length||f.round||f.timing;
-  const withoutVideo=document.createDocumentFragment();
+  const cards=[];
+ const priority=({m})=>({'Verified':8,'Match video':7,'Calibrated':6,'Match found':5,'Estimated':4}[m.status]||
+  (m.previews?.some(v=>v.at!=null)?2:m.previews?.length?1:0));
   for(const e of events.sort((a,b)=>(b.date||'').localeCompare(a.date||''))){
    if(f.date&&f.date!==e.date||f.season&&!(e.date>='2026-05-01'&&e.date<'2027-06-01'))continue;
    const rows=[];
@@ -216,54 +223,76 @@ window.RCVideos=(()=>{
     if(f.timing==='Unverified'?!m.previews?.length:f.timing&&!f.timing.startsWith(m.status))continue;
     rows.push({g,m});
    }
-   rows.sort((a,b)=>api.matchOrder(a.g,b.g));
-   const clips=rows.filter(r=>r.m.clip),held=rows.filter(r=>!r.m.clip&&!r.m.previews?.length);
-   const previews=rows.filter(r=>r.m.previews?.length);
-   const feeds=new Map();
-   for(const r of previews)for(const v of r.m.previews)feeds.set(v.id,v);
-   const parts=[...e.streams.values()].sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));
-   const direct=parts.filter(b=>!filtered||clips.some(r=>r.m.clip.id===b.id));
-   const possible=filtered&&held.length&&type!=='Match clips'?parts.filter(b=>!direct.includes(b)):[];
-   const showPending=f.timing==='Needs review'||teams.length||f.round||e.streams.size;
-   if(!previews.length&&type==='Full streams'&&!direct.length&&!possible.length)continue;
-   if(!previews.length&&type==='Match clips'&&!clips.length&&f.timing!=='Needs review')continue;
-   if(!previews.length&&!direct.length&&!possible.length&&!clips.length&&!(showPending&&held.length&&type!=='Full streams'))continue;
-   const playable=direct.length||possible.length||clips.length||previews.length;
-   const card=add(playable?results:withoutVideo,'article');
-   add(card,'small',[e.date,e.sku].filter(Boolean).join(' · '));add(card,'h2',e.name);
-   streams+=direct.length;matches+=clips.length;
-   if(type!=='Match clips')direct.forEach(b=>stream(card,e,b,parts.indexOf(b),rows,false));
-   if(type!=='Full streams')clips.filter(r=>type==='Match clips'||r.m.status==='Match video').forEach(r=>row(card,r));
-   if(possible.length){
-    possibleCount+=possible.length;
-    add(card,'p','Possible event streams · no confirmed match timestamp or team appearance');
-    possible.forEach(b=>stream(card,e,b,parts.indexOf(b),rows,true));
-   }
-   if(previews.length){
-    const section=add(card,'div');
-    add(section,'b','Unverified · Match, teams and timing may be wrong.');
-    const actions=add(section,'div',null,'vbuttons');
-    if(type!=='Match clips')for(const [id] of feeds){
-     if(direct.some(b=>b.id===id)||possible.some(b=>b.id===id))continue;
-     possibleCount++;
-     button(actions,'Unverified stream · '+id,()=>watch({name:e.name},{id,at:null,kind:'Unverified stream'}));
+   rows.sort((a,b)=>priority(b)-priority(a)||api.matchOrder(a.g,b.g));
+   // In clip view, group across events by evidence before breaking ties by date.
+   const tiers=type==='Match clips'?[...new Set(rows.map(priority))].map(rank=>rows.filter(r=>priority(r)===rank)):[rows];
+   for(const tier of tiers){
+    const clips=tier.filter(r=>r.m.clip),held=tier.filter(r=>!r.m.clip&&!r.m.previews?.length);
+    const previews=tier.filter(r=>r.m.previews?.length);
+    const feeds=new Map();
+    for(const r of previews)for(const v of r.m.previews)feeds.set(v.id,v);
+    const parts=[...e.streams.values()].sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));
+    const direct=parts.filter(b=>!filtered||rows.some(r=>r.m.clip?.id===b.id));
+    const possible=filtered&&held.length&&type!=='Match clips'?parts.filter(b=>!direct.includes(b)):[];
+    const showPending=f.timing==='Needs review'||teams.length||f.round||e.streams.size;
+    if(!previews.length&&type==='Full streams'&&!direct.length&&!possible.length)continue;
+    if(!previews.length&&!clips.length&&(!direct.length||type==='Match clips')&&!possible.length&&!(showPending&&held.length&&type!=='Full streams'))continue;
+    const playable=(type!=='Match clips'&&direct.length)||possible.length||clips.length||previews.length;
+    const card=document.createElement('article');
+    const verified=clips.filter(r=>r.m.status==='Verified').length;
+    const rank=Math.max(tier.length?priority(tier[0]):0,direct.length&&type!=='Match clips'?3:0,possible.length?1:0);
+    cards.push({card,rank,verified});
+    const badge=add(card,'span',verified?verified+' verified':rank===7?'Match video':rank>=4?tier[0].m.status:rank===3?'Broadcast':playable?'Unverified':'Needs review','video-badge');
+    if(verified)badge.classList.add('verified');
+    add(card,'small',[e.date,e.sku].filter(Boolean).join(' · '));add(card,'h2',e.name);
+    if(tier===tiers[0])streams+=direct.length;
+    matches+=clips.length;
+    if(type!=='Match clips'){
+     const best=b=>priority(rows.find(r=>r.m.clip?.id===b.id)||{m:{}});
+     direct.sort((a,b)=>best(b)-best(a));
+     direct.forEach(b=>stream(card,e,b,parts.indexOf(b),rows,false));
     }
-    if(type!=='Full streams'){
-     pending+=previews.length;
-     const group=add(section,'details');
-     add(group,'summary','Unverified previews ('+previews.length+')');
-     const show=()=>{if(group.open&&group.childElementCount===1)previews.forEach(r=>row(group,r))};
-     group.ontoggle=show;
-     if(previews.length<=5||f.timing==='Unverified'){group.open=true;show()}
+    if(type!=='Full streams')clips.filter(r=>type==='Match clips'||r.m.status==='Match video').forEach(r=>row(card,r));
+    if(possible.length){
+     possibleCount+=possible.length;
+     add(card,'p','Possible event streams · no confirmed match timestamp or team appearance');
+     possible.forEach(b=>stream(card,e,b,parts.indexOf(b),rows,true));
     }
-   }
-   if(showPending&&held.length&&type!=='Full streams'){
-    pending+=held.length;
-    const d=add(card,'details');add(d,'summary',held.length+' matches need review · no approved clip');
-    d.ontoggle=()=>{if(d.open&&d.childElementCount===1)held.forEach(r=>row(d,r))};
+    if(previews.length){
+     const section=add(card,'div');
+     add(section,'small','Unverified · Check the teams and timing before reviewing.');
+     const actions=add(section,'div',null,'vbuttons');
+     if(type!=='Match clips')for(const [id] of feeds){
+      if(direct.some(b=>b.id===id)||possible.some(b=>b.id===id))continue;
+      possibleCount++;
+      button(actions,'Unverified stream '+(actions.childElementCount+1),()=>watch({name:e.name},{id,at:null,kind:'Unverified stream'}));
+     }
+     if(type!=='Full streams'){
+      pending+=previews.length;
+      const group=add(section,'details');
+      add(group,'summary','Unverified previews ('+previews.length+')');
+      const show=()=>{if(group.open&&group.childElementCount===1)previews.forEach(r=>row(group,r))};
+      group.ontoggle=show;
+      if(type==='Match clips'&&previews.length<=5||f.timing==='Unverified'){group.open=true;show()}
+     }
+    }
+    if(showPending&&held.length&&type!=='Full streams'){
+     pending+=held.length;
+     const d=add(card,'details');add(d,'summary',held.length+' matches need review · no approved clip');
+     d.ontoggle=()=>{if(d.open&&d.childElementCount===1)held.forEach(r=>row(d,r))};
+    }
    }
   }
-  results.append(withoutVideo);
+  // Stable sort preserves newest event first for equal evidence.
+  cards.sort((a,b)=>b.rank-a.rank||b.verified-a.verified);
+  let previous=-1;
+  for(const {card,rank} of cards){
+   if(type==='Match clips'&&rank!==previous){
+    add(results,'h3',['Needs review','Unverified streams','Unverified previews','Broadcasts','Estimated timing','Match found','Calibrated timing','Direct match videos','Verified clips'][rank]);
+    previous=rank;
+   }
+   results.append(card);
+  }
   count.textContent=streams+(streams===1?' recording':' recordings')+' · '+matches+(matches===1?' match clip':' match clips')+(possibleCount?' · '+possibleCount+' possible streams':'')+(pending?' · '+pending+' need review':'');
   if(!results.children.length)add(results,'p','No videos match these filters. Try another team or clear all filters.');
   if(y!=null)requestAnimationFrame(()=>{if(token===serial&&active)scrollTo(0,y)});

@@ -25,3 +25,33 @@
  #videos .vbuttons{gap:6px}
  #videos .vbuttons button{padding:9px;font-size:13px}
 }
+#videos .video-search{display:flex;align-items:flex-start;flex-wrap:wrap;gap:12px;margin:18px 0;padding:16px;background:#1d1e21;border:1px solid #37383c;border-radius:14px}
+#videos .video-query,#videos .video-extra{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr));min-width:0}
+#videos .video-query{flex:1 1 420px}
+#videos .video-extra{grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr));margin-top:12px}
+#videos .video-search details[open]{flex-basis:100%}
+#videos .video-search summary{margin-top:25px;padding:0 12px;border-radius:8px;border:1px solid #494a4e}
+#videos .video-search details[open] summary{margin:0;width:fit-content}
+#videos .vbar:first-child .vbuttons{padding:4px;border-radius:11px;background:#202124;gap:4px}
+#videos .vbar:first-child button{border:1px solid transparent;background:transparent;color:#ccc;padding:8px 14px}
+#videos .vbar:first-child button[aria-pressed=true]{background:#ffbd62;color:#211500}
+#videos .vbar b{font-size:14px;color:#cacacb;font-weight:500}
+#videos .video-results article{padding:18px 22px;content-visibility:auto;contain-intrinsic-size:auto 250px}
+#videos .video-results h2{font-size:19px;text-wrap:pretty}
+#videos .video-badge{float:right;background:#303136;color:#dedfe3;font-size:12px;border-radius:20px;padding:5px 11px;margin-left:8px}
+#videos .video-badge.verified{background:#19392e;color:#8ae2ba}
+#videos .video-results .vrow{gap:8px;line-height:1.4;padding:12px 0}
+#videos .vrow .vbuttons button:first-child{color:#ffcc82;background:#382d20;border-color:#6d5230}
+#videos .video-results summary{font-size:13px;min-height:26px;line-height:26px}
+#videos .vrow details summary{color:#bbb}
+#videos .video-results article>div:not(.vrow) small{margin:8px 0}
+#videos .video-results article>div>.vbuttons:empty{display:none}
+@media(max-width:680px){
+ #videos .video-results article{padding:14px}
+ #videos .video-search summary{margin:0}
+ #videos .vbar:first-child button{padding:6px 9px}
+ #videos .video-search{padding:12px;gap:9px}
+ #videos .video-query{gap:8px}
+ #videos .video-query label{min-width:0}
+ #videos .video-results h2{font-size:17px;clear:both}
+}
