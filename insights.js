@@ -273,52 +273,79 @@ function matchDetails(g,games,division,names){
  if(g.played)add(note,'p','Recalculated from available records. Corrections to earlier matches can change this estimate.');
  dlg.showModal();
 }
-function eventSkills(panel,teams){
+async function localStandings(id){
+ const scores=new Map();
+ for(const r of await api.pages('events/'+id+'/skills')){
+  const n=r.team?.name?.toUpperCase();
+  if(!n||!['driver','programming'].includes(r.type)||!Number.isFinite(r.score)||r.score<0)continue;
+  const s=scores.get(n)||{rank:r.rank,grade:({HS:'High School',MS:'Middle School'})[r.team.code]};
+  const key=r.type==='driver'?'driving':'programming';
+  if(r.attempts!==0)s[key]=Math.max(s[key]??0,r.score);
+  s[key+'Runs']=r.attempts;
+  if(s.driving!=null||s.programming!=null)s.score=(s.driving??0)+(s.programming??0);
+  scores.set(n,s);
+ }
+ return scores;
+}
+function eventSkills(panel,teams,id){
  const box=add(panel,'section',null,'rc-panel');
- add(box,'h3','World Skills · Registered teams');
- add(box,'p','2026–27 season scores for this roster. World rank is within grade. Scores may come from other events or later dates.');
- if(!teams?.length){add(box,'p','No registrations available.');return}
+ const title=add(box,'h3','Event Skills'),note=add(box,'p');
  const tools=add(box,'div',null,'rc-actions');
- const search=add(tools,'input');search.type='search';search.placeholder='Team number or name';search.setAttribute('aria-label','Search Skills teams');
  function choice(label,options){
   const select=add(tools,'select');select.setAttribute('aria-label',label);
   for(const name of options)add(select,'option',name);
   return select;
  }
+ const source=choice('Skills standings',['Event Skills','World Skills']);
+ const search=add(tools,'input');search.type='search';search.placeholder='Team number or name';search.setAttribute('aria-label','Search Skills teams');
  const sort=choice('Sort Skills by',['Highest total','Highest driver','Highest autonomous']);
  const grade=choice('Skills grade',['All grades','High School','Middle School']);
- const info=add(box,'p','Loading World Skills…');info.setAttribute('role','status');
+ const refresh=add(tools,'button','Refresh');
+ const info=add(box,'p');info.setAttribute('role','status');
  const list=add(box,'div');
+ let run=0;
  async function load(){
+  const token=++run,local=source.selectedIndex===0;
+  title.textContent=source.value;
+  note.textContent=local?'Results posted for this competition. Total combines the best Driver and Autonomous scores. Updates may take a few minutes.':'2026–27 season scores for registered teams. World rank is within grade. Scores may come from other events or later dates.';
+  list.replaceChildren();info.textContent='Loading…';refresh.disabled=true;
+  search.oninput=sort.onchange=grade.onchange=null;
   try{
-   const scores=await api.skills();
-   const roster=teams.map(t=>{
-    const n=t.number?.toUpperCase(),s=scores.get(n);
-    return {n,name:t.team_name||s?.name||'',grade:s?.grade||t.grade,score:s?.score,driving:s?.driving,programming:s?.programming,rank:s?.rank};
-   }).filter(t=>t.n);
+   const scores=local?await localStandings(id):await api.skills();
+   if(token!==run)return;
+   const roster=new Map((teams||[]).filter(t=>t.number).map(t=>[t.number.toUpperCase(),t]));
+   if(local)for(const n of scores.keys())if(!roster.has(n))roster.set(n,{});
+   const rows=Array.from(roster,([n,t])=>{
+    const s=scores.get(n);
+    return {...s,n,name:t.team_name||s?.name||'',grade:s?.grade||t.grade};
+   });
+   if(local&&!scores.size){info.textContent='No Skills results posted for this event yet.';return}
    function draw(){
     const key=['score','driving','programming'][sort.selectedIndex];
     const q=simplify(search.value);
-    const shown=roster.filter(t=>(!grade.selectedIndex||grade.value===t.grade)&&simplify(t.n+' '+t.name).includes(q))
-     .sort((a,b)=>(b[key]??-1)-(a[key]??-1)||(b.score??-1)-(a.score??-1)||a.n.localeCompare(b.n,'en',{numeric:true}));
+    const shown=rows.filter(t=>(!grade.selectedIndex||grade.value===t.grade)&&simplify(t.n+' '+t.name).includes(q))
+     .sort((a,b)=>(b[key]??-1)-(a[key]??-1)||(b.score??-1)-(a.score??-1)||(a.rank??Infinity)-(b.rank??Infinity)||a.n.localeCompare(b.n,'en',{numeric:true}));
     info.textContent=shown.filter(t=>t.score!=null).length+' of '+shown.length+' teams with scores · — means unavailable'+(scores.partial?' · Some grades unavailable':'');
     list.replaceChildren();
     if(!shown.length){add(list,'p','No teams match these filters.');return}
-    table(list,['Team','Grade','Total','Driver','Autonomous','World rank'],shown.map(t=>[t.n,t.grade,t.score,t.driving,t.programming,t.rank]));
+    table(list,['Team','Grade','Total','Driver','Autonomous',local?'Event rank':'World rank'],shown.map(t=>[t.n,t.grade,t.score,t.driving,t.programming,t.rank]));
     list.querySelectorAll('tbody tr').forEach((row,i)=>{
      const t=shown[i],cell=row.cells[0];cell.replaceChildren();
      add(cell,'button',t.n,'rc-link').onclick=()=>teamLink(t.n);
      if(t.name)add(cell,'small',t.name);
+     if(local)[t.drivingRuns,t.programmingRuns].forEach((v,j)=>{
+      if(v!=null)add(row.cells[j+3],'small',v+(v===1?' run':' runs'));
+     });
      row.cells[sort.selectedIndex+2].style.color='#ffbd62';
     });
    }
    search.oninput=sort.onchange=grade.onchange=draw;draw();
   }catch{
-   info.textContent='World Skills unavailable. ';
-   add(info,'button','Retry').onclick=()=>{info.textContent='Loading…';load()};
-  }
+   if(token===run)info.textContent=source.value+' unavailable. Try refreshing in a minute.';
+  }finally{if(token===run)refresh.disabled=false}
  }
- panel.addEventListener('sectionopen',load,{once:true});
+ refresh.onclick=source.onchange=load;
+ panel.addEventListener('sectionopen',load);
 }
 
 function eventSnapshot(parent,teams,groups,played,names){
@@ -945,7 +972,7 @@ comp.onsubmit=async e=>{
  cards(tabs.overview,{'Divisions':groups.length,'Registered':teams?.length??'—','Matches played':all.length?played.length+' / '+all.length:'—','High score':played.length?Math.max(...played.flatMap(g=>[g.r,g.b])):'—'});
  const names=new Map((teams||[]).map(t=>[t.number?.toUpperCase(),t.team_name]));
  eventSnapshot(tabs.overview,teams,groups,played,names);
- eventSkills(tabs.skills,teams);
+ eventSkills(tabs.skills,teams,ev.id);
  rosterPanel(teams,numbers,tabs.teams);
  if(!all.length){
   add(tabs.schedule,'p','No schedule available yet.');

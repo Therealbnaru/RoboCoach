@@ -49,7 +49,7 @@ function upstreamFor(url) {
   } else if (/^\/api\/teams\/\d{1,8}\/matches$/.test(url.pathname)) {
     path = url.pathname.replace("/api/","/api/v2/");
     params = {"season[]":numeric(p.get("season"),"204"),"page":numeric(p.get("page"),"1"),"per_page":"100"};
-  } else if (/^\/api\/events\/\d{1,8}\/divisions\/\d{1,8}\/(matches|rankings)$/.test(url.pathname)) {
+  } else if (/^\/api\/events\/\d{1,8}\/(?:skills|divisions\/\d{1,8}\/(matches|rankings))$/.test(url.pathname)) {
     path = url.pathname.replace("/api/","/api/v2/");
     params = {"page":numeric(p.get("page"),"1"),"per_page":"100"};
     ttl=60;
