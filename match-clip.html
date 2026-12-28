@@ -9,13 +9,13 @@
 <script>
 const params=new URLSearchParams(location.search)
 const video=params.get('video')
-const start=Number(params.get('start')),end=Number(params.get('end'))
-if(video && /^[a-zA-Z0-9_-]{11}$/.test(video) && params.has('start') && Number.isSafeInteger(start) && Number.isSafeInteger(end) && start>=0 && end>start && end-start<=30){
+const start=Number(params.get('start'))
+if(video && /^[a-zA-Z0-9_-]{11}$/.test(video) && params.has('start') && Number.isSafeInteger(start) && start>=0){
  const player=document.createElement('iframe')
  player.title='RoboCoach match replay'
  player.allow='autoplay; encrypted-media; fullscreen; picture-in-picture'
  player.referrerPolicy='strict-origin-when-cross-origin'
- player.src='https://www.youtube.com/embed/'+video+'?start='+start+'&end='+end+'&autoplay=1&mute=1&playsinline=1&rel=0'
+ player.src='https://www.youtube.com/embed/'+video+'?start='+start+'&autoplay=1&mute=1&playsinline=1&rel=0'
  document.body.append(player)
 }else document.body.textContent='Invalid replay. Select a match in RoboCoach.'
 </script>
