@@ -27,9 +27,6 @@
 @media(min-width:960px){
  main.scouting-active :is(#teams,#competition,#scrim,#profile,#scouting,#videos){max-width:1440px;width:100%;margin-inline:auto}
  #competition:has(#compBoard .section-deck)>.hint{display:none}
- #competition:has(#compBoard .section-deck) #eventSearch{display:flex;align-items:end;flex-wrap:wrap;padding:12px 16px;gap:14px}
- #competition #eventSearch label{flex:1 1 200px}
- #competition #eventSearch .tools{flex-wrap:nowrap}
  #scouting:not([hidden]){display:grid;grid-template-columns:206px minmax(0,1fr);gap:18px}
  #scouting>.rc-head{grid-column:1/-1}
  #scoutModes{position:sticky;top:78px;width:100%;flex-direction:column;align-self:start}
@@ -48,13 +45,8 @@
  .section-tabs button{padding:8px;line-height:1.25}
 }
 
-.change-search{display:none}
 #competition:has(#compBoard .section-deck)>.hint{display:none}
 @media(max-width:740px){
- #teams:has(#insights .section-deck) #profileSearch:not(.search-open),
- #teams:has(#insights .section-deck) #profileSearch:not(.search-open)~#shortlist,
- #competition:has(#compBoard .section-deck) #eventSearch:not(.search-open){display:none}
- #compBoard .change-search,#insights .change-search{display:inline-block;font-size:13px;padding:7px 12px;color:#ffbf68}
  #compBoard>.rc-head{align-items:flex-start;margin-bottom:8px}
  #teams:has(.section-deck) #lookupMessage{font-size:12px;margin-bottom:8px}
  #teams>.rc-head,#competition>.rc-head{margin-bottom:8px}
@@ -67,4 +59,34 @@
  #videos>.vbar:first-child .vbuttons{margin-top:20px;display:grid;gap:5px}
  #videos>.vbar:first-child button{text-align:left;padding:12px}
  #videos>details{margin-top:0}
+}
+
+:is(#teams,#competition)>.rc-head>div:first-child{margin-right:auto}
+:is(#teams,#competition)>.rc-head:has(.quick-find){justify-content:flex-start}
+#teams #profileSearch,#competition #eventSearch{
+ display:flex;align-items:center;gap:2px;margin:0;min-width:0;padding:3px;
+ border:1px solid #505055;border-radius:10px;background:#1c1d20;box-sizing:border-box;
+}
+#profileSearch{width:min(340px,42vw)}
+#eventSearch{width:min(475px,54vw)}
+#teams .quick-find:focus-within,#competition #eventSearch:focus-within{border-color:#ffbb59;box-shadow:0 0 0 2px #ffbb5926}
+#teams #profileSearch input,#competition #eventSearch input{
+ background:transparent;border:0;border-radius:0;box-shadow:none;outline:none;
+ padding:6px 10px;min-width:0;width:0;flex:1 1 0;height:34px;color:#faf8f3;font-size:14px;
+}
+#competition #eventSearch input[name=teams]{border-left:1px solid #505055;flex:.72}
+#teams .quick-find button,#competition #eventSearch button{
+ display:grid;place-items:center;flex:none;width:34px;height:34px;min-height:0;padding:0;border-radius:7px
+}
+#teams .quick-find button[type=submit],#competition #eventSearch button[type=submit]{background:#ffbb59;color:#291900;border:0}
+#teams .quick-find button[type=reset],#competition #eventSearch button[type=reset]{background:transparent;color:#c9c9ce;font:20px system-ui;border:0}
+.quick-find:not(:has(input:not(:placeholder-shown))) button[type=reset]{visibility:hidden}
+@media(max-width:760px){
+ #teams #profileSearch,#competition #eventSearch{width:100%}
+ #teams #profileSearch input,#competition #eventSearch input{font-size:16px;padding-inline:6px}
+}
+@media(max-width:480px){
+ #competition #eventSearch{display:grid;grid-template-columns:minmax(0,1fr) 34px 34px}
+ #competition #eventSearch input{width:100%}
+ #competition #eventSearch input[name=teams]{grid-row:2;grid-column:1/-1;border-left:0;border-top:1px solid #39393c}
 }

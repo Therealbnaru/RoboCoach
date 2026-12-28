@@ -117,18 +117,6 @@ function cards(parent,values){
 }
 // Keep panels mounted so filters, edits and media state survive tab changes.
 function sections(parent,label,items){
- const search=parent.id==='compBoard'?$('eventSearch'):parent.id==='insights'?$('profileSearch'):null;
- if(search){
-  const toggle=add(parent,'button',parent.id==='compBoard'?'Change event':'Change teams','change-search');
-  toggle.type='button';toggle.setAttribute('aria-controls',search.id);
-  search.classList.remove('search-open');
-  toggle.setAttribute('aria-expanded','false');
-  toggle.onclick=()=>{
-   const open=search.classList.toggle('search-open');
-   toggle.setAttribute('aria-expanded',String(open));
-   if(open)search.querySelector('input').focus();
-  };
- }
  const deck=add(parent,'div',null,'section-deck');
  const rail=add(deck,'div',null,'section-tabs');
  rail.setAttribute('role','tablist');rail.setAttribute('aria-label',label);
