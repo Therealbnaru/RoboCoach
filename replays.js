@@ -301,9 +301,22 @@ function dailyClip(g){
   }
   return extra;
  }
+ // Q26 and Q34 put stream zero at 08:31:46 and 08:31:52 Eastern.
+ // Use their midpoint only for actual Day 2 starts with a matching roster.
+ function sunshineEstimate(g,q){
+  const slot=sunshineSchedule[q],start=Date.parse(g.actual);
+  if(!slot||Number(g.division)!==1||!Number.isFinite(start)||start>Date.now()||
+     start<Date.parse('2026-12-28T09:00:00-05:00')||
+     start>=Date.parse('2026-12-28T21:00:00-05:00'))return;
+  if(!Array.isArray(g.red)||!Array.isArray(g.blue)||g.red.length!==2||g.blue.length!==2||
+     [...g.red,...g.blue].sort().join(',')!==slot[2])return;
+  const at=Math.round((start-Date.parse('2026-12-28T08:31:49-05:00'))/1000);
+  return {id:sunshineVideo,at,kind:'Estimated'};
+ }
  function sunshineClip(g){
   if(g.code!==sunshineEvent||window.RCReplayTiming?.[g.id])return;
   const n=/^Qualifier #(\d+)$/.exec(g.name)?.[1],p=sunshinePoints[n];
+  if(n&&!p)return sunshineEstimate(g,n);
   if(!n||!Number.isSafeInteger(p?.at)||p.at<0||p.at>86400)return;
   for(const side of ['red','blue']){
    if(!Array.isArray(g[side])||!Array.isArray(p[side])||p[side].length!==2||
