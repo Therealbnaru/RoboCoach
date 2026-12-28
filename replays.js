@@ -136,13 +136,36 @@ function dailyClip(g){
  if(!Number.isInteger(at)||!Number.isFinite(duration)||at<0||Math.max(0,at-5)!==c.at||at+135!==c.end||c.end>duration)return hold;
  return {id:c.id,at,duration,kind:'Estimated'};
 }
+ const sunshineEvent='RE-V5RC-26-4952',sunshineVideo='o2bHFNjSfkM';
+ let sunshinePoints={},sunshinePending,sunshineChecked=0;
+ function refreshSunshine(){
+  if(sunshinePending)return sunshinePending;
+  if(Date.now()-sunshineChecked<20000)return Promise.resolve();
+  sunshineChecked=Date.now();
+  const url='https://raw.githubusercontent.com/Therealbnaru/RoboCoach-Videos/main/replay-daily/sunshine-2026.json?rev='+Math.floor(Date.now()/30000);
+  sunshinePending=fetch(url,{cache:'no-store',signal:AbortSignal.timeout(9000)})
+   .then(r=>r.ok?r.json():null).then(feed=>{
+    if(feed?.event===sunshineEvent&&feed.video===sunshineVideo&&feed.matches)sunshinePoints=feed.matches;
+   }).catch(()=>{}).finally(()=>{sunshinePending=null});
+  return sunshinePending;
+ }
+ function sunshineClip(g){
+  if(g.code!==sunshineEvent||window.RCReplayTiming?.[g.id])return;
+  const n=/^Qualifier #(\d+)$/.exec(g.name)?.[1],p=sunshinePoints[n];
+  if(!n||!Number.isSafeInteger(p?.at)||p.at<0||p.at>86400)return;
+  for(const side of ['red','blue']){
+   if(!Array.isArray(g[side])||!Array.isArray(p[side])||p[side].length!==2||
+      [...g[side]].sort().join('|')!==[...p[side]].sort().join('|'))return;
+  }
+  return {id:sunshineVideo,at:p.at,kind:'Match found · '+stamp(p.at)};
+ }
  function source(g){
   const db=window.RCReplayIndex||{},event=db.events?.[g.code]||{};
   let clip=db.matches?.[g.id],custom;
   try{custom=JSON.parse(localStorage.getItem('rc.clip.'+g.id));
-   const sync=JSON.parse(localStorage.getItem(key(g)));
    if(custom)clip=custom;
    if(clip?.id&&/^[\w-]{11}$/.test(clip.id))return {...clip,kind:custom?'Saved clip':'Match video'};
+   const sync=JSON.parse(localStorage.getItem(key(g)));
    if(sync&&/^[\w-]{11}$/.test(sync.id)&&g.actual){
     const at=sync.at+Math.round((Date.parse(g.actual)-sync.time)/1000);
     if(at>=0&&Number.isFinite(at))return {id:sync.id,at,kind:sync.match===g.id?'Synced':'Estimated'};
@@ -166,7 +189,7 @@ function dailyClip(g){
    const verified=same&&timing.id===run.id&&timing.at===start&&timing.end===end;
    return {id:run.id,at,duration,kind:verified?'Verified replay':'Estimated'};
   }
-  return {kind:'Unavailable'};
+  return sunshineClip(g)||{kind:'Unavailable'};
  }
  let active;
  document.addEventListener('keydown',e=>{if(e.key==='Escape')active?.close()});
@@ -345,6 +368,22 @@ function dailyClip(g){
    render(false)
   };
   if(typeof fetch==='function'&&typeof AbortSignal!=='undefined'){
+   if(games.some(g=>g.code===sunshineEvent)){
+    let shown='';
+    const update=async()=>{
+     await refreshSunshine();
+     if(!box.isConnected||editor.open||box.querySelector('.rc-watch'))return;
+     const next=JSON.stringify(sunshinePoints);
+     if(next!==shown){shown=next;render(true)}
+    };
+    update();
+    if(Date.now()<Date.parse('2026-12-29T02:00:00Z')){
+     const poll=setInterval(()=>{
+      if(!box.isConnected||Date.now()>=Date.parse('2026-12-29T02:00:00Z'))clearInterval(poll);
+      else if(!document.hidden)update();
+     },30000);
+    }
+   }
    Promise.all([loadDaily(games),loadVideoIndex()]).then(([ok,loaded])=>{
     if(!box.isConnected||editor.open||box.querySelector('.rc-watch'))return;
     render(true);
