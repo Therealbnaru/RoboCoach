@@ -139,3 +139,4 @@ dialog.match-detail{box-sizing:border-box;width:min(680px,96vw);max-height:92dvh
  .match-score{padding:10px}
 }
 .event-snapshot{margin-top:14px}
+#compBoard-skills .rc-actions>*{min-width:0;max-width:100%}#compBoard-skills td small{display:block;max-width:240px;white-space:normal}#compBoard-skills td{font-variant-numeric:tabular-nums}
