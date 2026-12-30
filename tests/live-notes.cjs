@@ -32,6 +32,7 @@ async function test(){
  await p.click('#compView');await p.click('#endShare');
  assert(!await p.evaluate(()=>window.trackStream.active));
  await p.reload({waitUntil:'domcontentloaded'});
+ await p.click('#reviewView');
  await p.getByText('Test snapshot',{exact:true}).first().click();
  await p.waitForSelector('#savedLiveText');
  const download=async locator=>{

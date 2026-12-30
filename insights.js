@@ -56,7 +56,7 @@ function game(m){
  const nums=a=>a?.teams?.filter(t=>!t.sitting).map(t=>String(t.team?.name??'').toUpperCase())??[];
  const r=side('red'),b=side('blue');
  const played=Number.isFinite(r?.score)&&Number.isFinite(b?.score)&&r.score>=0&&b.score>=0&&!!(r.score||b.score||m.scored);
- return {id:m.id,instance:m.instance,actual:m.started||'',division:m.division?.id??'',order:m.matchnum,name:m.name,code:m.event?.code,event:m.event?.name,round:m.round,time:m.started||m.scheduled||'',red:nums(r),blue:nums(b),r:r?.score,b:b?.score,played};
+ return {id:m.id,instance:m.instance,field:m.field?.name||String(m.field||''),scheduled:m.scheduled||'',actual:m.started||'',division:m.division?.id??'',order:m.matchnum,name:m.name,code:m.event?.code,event:m.event?.name,round:m.round,time:m.started||m.scheduled||'',red:nums(r),blue:nums(b),r:r?.score,b:b?.score,played};
 }
 function stats(games,n){
  const rows=[];
@@ -358,16 +358,28 @@ function eventSkills(panel,teams,id){
  panel.addEventListener('sectionopen',load);
 }
 
-let deskTimer,refreshDesk;
-$('compView').addEventListener('click',()=>refreshDesk?.());
+function homeNumber(){
+ try{return JSON.parse(localStorage.getItem('robocoach.profile')||'{}').team?.trim().toUpperCase()||''}catch{return ''}
+}
+const roundOrder=[2,7,6,3,4,5];
+function scheduleOrder(a,b){
+ return roundOrder.indexOf(a.round)-roundOrder.indexOf(b.round)||
+  Date.parse(a.scheduled||a.time)-Date.parse(b.scheduled||b.time)||
+  a.order-b.order||a.instance-b.instance||a.id-b.id;
+}
+function fieldTime(g){
+ const date=new Date(g.scheduled||g.time);
+ return [g.field,isNaN(date)?'':date.toLocaleString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit'})].filter(Boolean).join(' / ');
+}
+let deskTimer,refreshDesk,refreshSchedules;
+$('compView').addEventListener('click',()=>{refreshDesk?.();refreshSchedules?.()});
 function teamDashboard(parent,ev,groups,names){
  const box=add(parent,'section',null,'match-desk');
  box.setAttribute('aria-label','Competition dashboard');
  function render(){
   clearInterval(deskTimer);
   box.replaceChildren();
-  let team='';
-  try{team=JSON.parse(localStorage.getItem('robocoach.profile')||'{}').team?.trim().toUpperCase()||''}catch{}
+  const team=homeNumber();
   const head=add(box,'div',null,'desk-head');
   add(head,'strong',team?team+'   /   My matches':'My matches');
   const edit=add(head,'button',team?'Edit team':'Set home team','rc-link');
@@ -390,7 +402,7 @@ function teamDashboard(parent,ev,groups,names){
     'Waiting for a schedule that includes '+team+'.');
    return;
   }
-  list.sort((a,b)=>Date.parse(a.g.time)-Date.parse(b.g.time)||a.g.round-b.g.round||a.g.order-b.g.order||a.g.id-b.g.id);
+  list.sort((a,b)=>scheduleOrder(a.g,b.g));
   const results=list.filter(m=>m.g.played);
   const next=list.find(m=>!m.g.played);
   const current=next||results.at(-1);
@@ -405,6 +417,7 @@ function teamDashboard(parent,ev,groups,names){
    add(when,'small',g.actual?'RESULT PENDING':'UP NEXT');
    const link=add(when,'button',g.name,'desk-match');
    link.onclick=()=>open(next);
+   if(g.field)add(when,'strong',g.field);
    const start=Date.parse(g.time);
    const line=add(when,'span');
    const tick=()=>{
@@ -1188,15 +1201,15 @@ function schedulePDF(title,subtitle,rows){
   text(title,24,55,564,16,'#16181b',true);
   text(subtitle,24,74,564);
   rect(86,22,'#20242a');
-  const cols=[31,135,249,383,455,581];
-  ['Match','Local time','Red alliance','Score','Blue alliance'].forEach((v,j)=>text(v,cols[j],101,110,10,'white',true));
+  const cols=[31,121,202,275,391,462,581];
+  ['Match','Local time','Field','Red alliance','Score','Blue alliance'].forEach((v,j)=>text(v,cols[j],101,110,10,'white',true));
   rows.slice(i*30,i*30+30).forEach(({g},k)=>{
    const y=108+21*k;
    if(k%2===0)rect(y,21,'#f1f3f5');
-   const date=new Date(g.time);
+   const date=new Date(g.scheduled||g.time);
    const when=g.time&&!isNaN(date)?date.toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'-';
-   [g.name,when,g.red.join(' + '),g.played?g.r+' - '+g.b:'Upcoming',g.blue.join(' + ')].forEach((v,j)=>
-    text(v,cols[j],y+14,cols[j+1]-cols[j]-6,10,j===2?'#a22232':j===4?'#105a99':'#242830',j===2||j===4));
+   [g.name,when,g.field||'-',g.red.join(' + '),g.played?g.r+' - '+g.b:'Upcoming',g.blue.join(' + ')].forEach((v,j)=>
+    text(v,cols[j],y+14,cols[j+1]-cols[j]-6,10,j===3?'#a22232':j===5?'#105a99':'#242830',j===3||j===5));
   });
   text('Times in '+Intl.DateTimeFormat().resolvedOptions().timeZone+'   /   '+rows.length+' matches   /   Exported '+new Date().toLocaleString(),24,765,564,9);
   // Each page references a JPEG and a short PDF drawing stream. Offsets count bytes.
@@ -1316,17 +1329,25 @@ comp.onsubmit=async e=>{
  if(!all.length){if(!incomplete)add(board,'p','The match schedule has not been posted yet.');return}
  if(numbers.length&&!restoredEvent?.section)tabs.select('schedule');
  const schedules=[],selectedTeams=new Set(numbers);
+ let home=homeNumber(),personal=false;
+ refreshSchedules=()=>{
+  if(!tabs.schedule.isConnected||home===homeNumber())return;
+  home=homeNumber();personal=false;
+  for(const s of schedules)s.draw();
+ };
 
  const scheduled=[...new Set(all.flatMap(g=>[...g.red,...g.blue]))].filter(Boolean)
   .sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))
   .map(number=>({number,name:names.get(number)}));
  for(const [name,games,ranking] of groups){
- games.sort((a,b)=>a.round-b.round||a.order-b.order||a.id-b.id);
+ games.sort(scheduleOrder);
  const priorRecords=new Map(),rows=[];
+ let waiting=0;
  const record=n=>(priorRecords.get(n)||[0,0,0]).join('\u2013');
  for(const g of games){
  const players=[...g.red,...g.blue];
- rows.push({g,players,records:players.map(n=>n+' '+record(n))});
+ rows.push({g,players,ahead:waiting,records:players.map(n=>n+' '+record(n))});
+ if(!g.played&&!g.actual)waiting++;
  if(g.round===2&&g.played){
   for(const n of new Set(players)){
    const counts=priorRecords.get(n)||[0,0,0];
@@ -1378,6 +1399,12 @@ comp.onsubmit=async e=>{
  }
  const area=add(tabs.schedule,'section',null,'rc-panel');
  const line=add(area,'div',null,'rc-head');add(line,'h3','Match schedule');
+ const mine=add(line,'button','My matches','my-matches');
+ mine.type='button';
+ mine.onclick=()=>{
+  if(!home){$('profileView').click();$('profileForm').elements.team.focus();return}
+  personal=!personal;update();
+ };
  const pdf=add(line,'button','Download PDF');pdf.type='button';
  const stage=add(line,'select');stage.setAttribute('aria-label','Match status');
  for(const label of ['All matches','Completed','Upcoming'])add(stage,'option',label);
@@ -1396,14 +1423,17 @@ comp.onsubmit=async e=>{
  const matches=add(area,'div');
  function draw(){
   const wanted=selectedTeams;
+  mine.textContent=home?'My matches / '+home:'Choose team in Profile';
+  mine.setAttribute('aria-pressed',String(personal));
   clear.disabled=!wanted.size&&!input.value;
   const shown=rows.filter(({g,players})=>{
+   if(personal&&!players.includes(home))return false;
    if(stage.selectedIndex&&g.played!==(stage.selectedIndex===1))return false;
    return !wanted.size||(mode.value==='all'?[...wanted].every(n=>players.includes(n)):players.some(n=>wanted.has(n)));
   });
   pdf.disabled=!shown.length;
   pdf.onclick=()=>{
-   const filters=[code,name,stage.value,wanted.size?mode.selectedOptions[0].text+' '+[...wanted].join(', '):''].filter(Boolean);
+   const filters=[code,name,stage.value,personal?home:null,wanted.size?mode.selectedOptions[0].text+' '+[...wanted].join(', '):''].filter(Boolean);
    const file=schedulePDF(ev.name||code,filters.join('   /   '),shown);
    const link=document.createElement('a');
    link.href=URL.createObjectURL(file);link.download=code+'-'+name+'-schedule.pdf';
@@ -1417,9 +1447,20 @@ comp.onsubmit=async e=>{
    records.filter((_,i)=>!wanted.size||wanted.has(players[i])).join(' · ')
   ]));
   matches.querySelectorAll('tbody tr').forEach((tr,i)=>{
-   const {g}=shown[i],cell=tr.cells[0];
+   const {g,players,ahead}=shown[i],cell=tr.cells[0];
+   const ours=home&&players.includes(home);
    tr.classList.add('match-entry');cell.replaceChildren();
    const button=add(cell,'button',g.name+' ›','rc-link');
+   if(fieldTime(g))add(cell,'small',fieldTime(g),'where-play');
+   if(ours){
+    tr.classList.add('home-game');
+    const red=g.red.includes(home);
+    for(const index of [1,3])tr.cells[index].dataset.role=(index===1)===red?'Your alliance':'Opponents';
+    if(!g.played){
+     const note=add(cell,'small',g.actual?'Started':ahead?ahead+' match'+(ahead===1?'':'es')+' ahead':'Up next','queue-position');
+     note.title='Earlier unstarted matches across all fields in this division, including filtered rows.';
+    }
+   }
    button.onclick=()=>matchDetails(g,games,name,names);
    tr.onclick=e=>{if(!button.contains(e.target))button.click()};
   });
@@ -1428,7 +1469,11 @@ comp.onsubmit=async e=>{
     const cell=tr.cells[column];cell.replaceChildren();
     shown[i].g[side].forEach((n,j)=>{
      if(j)cell.append(' + ');
-     profileLink(wanted.has(n)?add(cell,'mark',null,'schedule-team'):cell,n,'schedule-profile');
+     const link=profileLink(wanted.has(n)||n===home?add(cell,'mark',null,'schedule-team'):cell,n,'schedule-profile');
+     if(cell.dataset.role){
+      const role=n===home?'You':cell.dataset.role==='Opponents'?'Opponent':'Partner';
+      link.title=role;link.setAttribute('aria-label',n+' - '+role);
+     }
     });
    }
   });

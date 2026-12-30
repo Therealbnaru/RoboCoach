@@ -192,3 +192,26 @@ input[role=combobox]:focus,textarea[role=combobox]:focus,.rc-leader button:focus
 .bracket-side.red{color:#ff9994}.bracket-side.blue{color:#87c9ff}
 .bracket-side b{margin-left:auto;color:white}
 .bracket-win,.bracket-leader{color:#ffbb59}
+
+.my-matches[aria-pressed=true]{background:#ffbb59;color:#181818;border-color:#ffbb59}
+.match-entry .where-play,.match-entry .queue-position,.home-game td[data-role]::before{display:block;font-size:12px;line-height:1.45;margin:3px 4px;color:#c8c9ce}
+.match-entry .queue-position{font-weight:700;color:#ffbf60}
+.home-game td{background:rgba(255,187,89,.055)}
+.home-game td:first-child{box-shadow:inset 3px 0 #ffbb59}
+.home-game td[data-role]::before{content:attr(data-role);margin-left:0;font-size:11px}
+
+@media(max-width:680px){
+ #compBoard-schedule .rc-scroll :is(table,tbody){display:block;width:100%;min-width:0}
+ #compBoard-schedule .rc-scroll thead{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+ #compBoard-schedule .match-entry{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid #515156}
+ #compBoard-schedule .match-entry.home-game{box-shadow:inset 3px 0 #ffbb59}
+ #compBoard-schedule .match-entry td{padding:7px 10px;border:0;white-space:normal;min-width:0;overflow-wrap:anywhere;box-shadow:none}
+ #compBoard-schedule .match-entry td:nth-child(3){grid-area:1/2;text-align:right}
+ #compBoard-schedule .match-entry td:last-child{grid-column:1/-1;font-size:12px;color:#bcbec2}
+ #compBoard-schedule .match-entry td:last-child:before{content:"Prior W-L-T  "}
+ #compBoard-schedule td:nth-child(2):before,#compBoard-schedule td:nth-child(4):before{display:block;font-size:11px;margin-bottom:4px}
+ #compBoard-schedule td:nth-child(2):before{content:"Red"}
+ #compBoard-schedule td:nth-child(4):before{content:"Blue"}
+ #compBoard-schedule .home-game td:nth-child(2):before{content:"Red \00b7  " attr(data-role)}
+ #compBoard-schedule .home-game td:nth-child(4):before{content:"Blue \00b7  " attr(data-role)}
+}
