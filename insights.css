@@ -221,3 +221,10 @@ input[role=combobox]:focus,textarea[role=combobox]:focus,.rc-leader button:focus
 .event-watch label{color:#ffbd59;cursor:pointer}
 .event-watch input{width:16px;height:16px;accent-color:#ffbd59}
 .match-alert{position:fixed;z-index:2000;bottom:16px;right:16px;max-width:min(420px,85vw);padding:14px;background:#202123;border:1px solid #ffbd59;border-radius:10px;color:white;box-shadow:0 6px 30px #0007}
+
+.score-details{margin-block:12px;border-block:1px solid #414246;padding:10px 0;font-variant-numeric:tabular-nums}
+.score-details summary{cursor:pointer;color:#ffbd59;font-weight:650}
+.score-details>div{display:grid;grid-template-columns:7em minmax(40px,1fr) 6em 7em;align-items:center;gap:8px;margin-top:10px;font-size:14px}
+.score-details meter{width:100%;accent-color:#ffbd59}
+.score-details meter::-webkit-meter-optimum-value{background:#ffbd59}
+@media(max-width:620px){.score-details>div{grid-template-columns:7em 1fr 6em}.score-details small{grid-column:2/-1}}

@@ -47,6 +47,21 @@ async function skills(){
   list.set(n,{number:n,name:t.teamName,rank:row.rank,grade:t.gradeLevel,score:+s.score,driving:s.driver,programming:s.programming});
  }
  if(!list.size)throw Error('World Skills unavailable.');
+ // Compute once per Skills response. Equal scores share their midpoint rank.
+ const gradesByName=new Map();
+ for(const team of list.values()){
+  if(!gradesByName.has(team.grade))gradesByName.set(team.grade,[]);
+  gradesByName.get(team.grade).push(team);
+ }
+ for(const group of gradesByName.values()){
+  group.sort((a,b)=>a.score-b.score);
+  for(let i=0;i<group.length;){
+   let end=i+1;
+   while(end<group.length&&group[end].score===group[i].score)end++;
+   const percentile=group.length>1?50*(i+end-1)/(group.length-1):null;
+   while(i<end)group[i++].percentile=percentile;
+  }
+ }
  list.partial=grades.some(g=>g.status==='rejected');
  if(!list.partial)skillsIndex={sources:grades.map(g=>g.value),list};
  return list;
@@ -671,12 +686,34 @@ function eventInfo(ev,code,board){
 // Five neutral matches temper short records. Missing data never counts as a loss.
 function roboScore(p,percentile){
  if(!p?.count)return null;
- const points=p.avg+p.against;
- const share=points?p.avg/points:0.5;
- const results=p.rows.reduce((s,r)=>s+(r.diff>0?1:r.diff===0?0.5:0),0);
- const match=(35*(results+2.5)+25*(share*p.count+2.5))/(p.count+5);
- return Math.round(percentile==null?match/0.6:match+0.4*percentile);
+ let wins=0,shares=0;
+ for(const {own,opp} of p.rows){
+  wins+=own>opp?1:own===opp?0.5:0;
+  shares+=own+opp?own/(own+opp):0.5;
+ }
+ const smooth=sum=>100*(sum+2.5)/(p.count+5);
+ const results=smooth(wins),points=smooth(shares);
+ const total=Math.round((35*results+25*points+40*(percentile??0))/(percentile==null?60:100));
+ return {total,results,points,percentile,provisional:p.count<5||percentile==null||!!p.historyMissing};
 }
+function scoreDetails(panel,p,s){
+ const rating=roboScore(p,s?.percentile);
+ if(!rating)return;
+ const box=add(panel,'details',null,'score-details');
+ add(box,'summary','RoboScore '+rating.total+' / 100'+(rating.provisional?' | Provisional':'')+' | '+p.count+(p.count===1?' match':' matches'));
+ const skills=rating.percentile!=null;
+ for(const [label,value,weight] of [['World Skills',rating.percentile,40],['Results',rating.results,skills?35:58.3],['Point share',rating.points,skills?25:41.7]]){
+  const row=add(box,'div');
+  add(row,'span',label);
+  const meter=add(row,'meter');meter.max=100;meter.value=value??0;meter.setAttribute('aria-label',label);
+  add(row,'span',value==null?'Unavailable':fmt(value)+' / 100');
+  add(row,'small',value==null?'Excluded':weight+'% weight');
+ }
+ add(box,'p',scoreMethod,'hint');
+ if(!skills)add(box,'p','No comparable Skills rank. Match results and point share use the full weight.','hint');
+ if(p.historyMissing)add(box,'p','Some match history is missing.','hint');
+}
+const scoreMethod='Unofficial season rating. World Skills compares teams in the same grade. Each played non-practice match counts equally. Ties count as half a win. Point share is your alliance score divided by both scores combined. Five neutral matches pull both match measures toward 50. Partners and opponents affect the rating.';
 function rosterPanel(teams,numbers,board){
  const wrap=add(board,'section',null,'rc-panel event-roster');
  const head=add(wrap,'div',null,'rc-head');
@@ -695,8 +732,8 @@ function rosterPanel(teams,numbers,board){
  let desc=true,page=0;
  const report=add(tools,'div',null,'roster-report');report.setAttribute('role','status');
  const info=add(wrap,'details');add(info,'summary','How RoboScore works');
- add(info,'p','RoboScore is an unofficial season rating out of 100. It combines 40% World Skills percentile within the team’s grade, 35% match results (ties count half) and 25% share of combined alliance points. Five neutral matches pull short records toward 50. Alliance partners and opponents affect these numbers.');
- add(info,'p','Provisional means fewer than five matches or missing Skills. Without Skills, the two match measures share the full weight in the same ratio. Teams without match results stay unranked. W–L–T and points use played season matches excluding practice.');
+ add(info,'p','RoboScore 2.0 uses 40% World Skills percentile, 35% results and 25% point share. '+scoreMethod);
+ add(info,'p','Provisional means fewer than five matches, incomplete history or no comparable Skills rank. Without Skills the remaining weights scale proportionally. Teams without results stay unranked. Open a team to see its breakdown.');
  const status=add(wrap,'small',null,'rank-status');
  const body=add(wrap,'div',null,'rank-body');
  const foot=add(wrap,'div',null,'rank-pages');
@@ -736,7 +773,7 @@ function rosterPanel(teams,numbers,board){
    add(score,'b',t.score??'—');
    if(t.score!=null){
     const meter=add(score,'div');add(meter,'i').style.width=t.score+'%';
-    if(t.count<5||t.percentile==null)add(score,'small','Provisional');
+    if(t.provisional)add(score,'small','Provisional');
    }
    for(const [key,value] of [['W–L–T',t.record],['Win rate',t.win==null?null:fmt(t.win)+'%'],[options[extra],fmt(t[extra])]]){
     const cell=add(row,'div',value??'—','rank-stat');cell.dataset.label=key;
@@ -755,16 +792,9 @@ function rosterPanel(teams,numbers,board){
   const progress=()=>{status.textContent='Loading season records · '+done+' / '+queue.length};
   progress();
   const skills=api.skills().then(map=>{
-   const groups=new Map();
-   for(const s of map.values()){
-    if(!groups.has(s.grade))groups.set(s.grade,[]);
-    groups.get(s.grade).push(s.score);
-   }
    for(const t of list){
     const s=map.get(t.number);if(!s)continue;
-    const group=groups.get(s.grade);
-    const below=group.filter(v=>v<s.score).length,ties=group.filter(v=>v===s.score).length;
-    t.percentile=group.length>1?100*(below+(ties-1)/2)/(group.length-1):50;
+    t.percentile=s.percentile;
     t.skills=s.score;
     for(const key of ['driving','programming'])if(s[key]!=null&&Number.isFinite(+s[key]))t[key]=+s[key];
    }
@@ -787,7 +817,8 @@ function rosterPanel(teams,numbers,board){
    const p=t.stats;
    if(!p?.count)continue;
    for(const key of ['win','margin','avg','count','record'])t[key]=p[key];
-   t.score=roboScore(p,t.percentile);
+   const rating=roboScore(p,t.percentile);
+   t.score=rating.total;t.provisional=rating.provisional;
   }
   show();
   status.textContent='2026–27 season · '+list.filter(t=>t.score!=null).length+' rated · — means no results available';
@@ -855,6 +886,7 @@ function profile(parent,n,s,p,compact=false,views){
  add(panel,'small',[p?.team.organization,p?.team.location?.region,s?.grade,'Override 2026–27'].filter(Boolean).join('  ·  '));
  if(!p&&!s){add(panel,'p','No data returned. Check the team number and connection.');return}
  cards(panel,{'Skills':s?.score,'Grade rank':s?'#'+s.rank:null,'W–L–T':p?.historyMissing?'—':p?.record,'Win rate':p?.count?fmt(p.win)+'%':null,'Avg scored':fmt(p?.avg),'Avg allowed':fmt(p?.against),'Avg margin':fmt(p?.margin),'High score':p?.best});
+ if(!compact)scoreDetails(panel,p,s);
  if(s){bar(panel,'Driving',s.driving,s.score,'#ffbb59');bar(panel,'Autonomous',s.programming,s.score,'#77bcff')}
  function teamPanel(key){
   const section=add(views[key],'article',null,'rc-panel');
@@ -1090,7 +1122,7 @@ form.onsubmit=async e=>{
  const tabs=sections(out,'Team sections',[
   ['overview','Overview'],...(nums.length>1?[['ratings','Comparison']]:[]),['videos','Match videos'],['photos','Robot photos'],['schedule','Events'],['history','Match history']
  ]);
- if(nums.length>1)table(tabs.ratings,['Team','Skills','Played','W–L–T','Win %','Avg scored','Avg allowed','Margin'],nums.map(n=>{const p=ps.get(n);return [n,s.get(n)?.score,p?.count,p?.record,fmt(p?.win),fmt(p?.avg),fmt(p?.against),fmt(p?.margin)]}));
+ if(nums.length>1)table(tabs.ratings,['Team','RoboScore','Skills','Played','W–L–T','Win %','Avg scored','Avg allowed','Margin'],nums.map(n=>{const p=ps.get(n);return [n,roboScore(p,s.get(n)?.percentile)?.total,s.get(n)?.score,p?.count,p?.record,fmt(p?.win),fmt(p?.avg),fmt(p?.against),fmt(p?.margin)]}));
  if(nums.length>1){
   const chart=add(tabs.ratings,'div',null,'rc-panel');
   add(chart,'h3','Average alliance score');
