@@ -35,8 +35,11 @@ function calendar(){
  })().catch(err=>{calendarLoad=null;throw err});
  return calendarLoad;
 }
+let skillsIndex;
 async function skills(){
  const grades=await Promise.allSettled(['High School','Middle School'].map(g=>get('skills?grade='+encodeURIComponent(g))));
+ // Reuse the parsed index only while both source responses are unchanged.
+ if(skillsIndex&&grades.every((g,i)=>g.status==='fulfilled'&&skillsIndex.sources[i]===g.value))return skillsIndex.list;
  const list=new Map();
  for(const g of grades)if(g.status==='fulfilled')for(const row of g.value.data??g.value){
   const t=row.team,s=row.scores??row,n=String(t.team??t.number??'').toUpperCase();
@@ -44,7 +47,9 @@ async function skills(){
   list.set(n,{number:n,name:t.teamName,rank:row.rank,grade:t.gradeLevel,score:+s.score,driving:s.driver,programming:s.programming});
  }
  if(!list.size)throw Error('World Skills unavailable.');
- list.partial=grades.some(g=>g.status==='rejected');return list;
+ list.partial=grades.some(g=>g.status==='rejected');
+ if(!list.partial)skillsIndex={sources:grades.map(g=>g.value),list};
+ return list;
 }
 function game(m){
  const side=c=>m.alliances?.find(x=>x.color===c);
@@ -598,12 +603,13 @@ function profile(parent,n,s,p,compact=false,views){
   return section;
  }
  const eventsPanel=compact?null:teamPanel('schedule');
- if(!compact&&p)upcoming(eventsPanel,p);
+ if(!compact&&p)views.schedule.parentElement.addEventListener('sectionopen',()=>upcoming(eventsPanel,p),{once:true});
  if(!compact&&!p)add(eventsPanel,'p','Registration history unavailable.');
  if(!compact&&!p?.count)for(const key of ['videos','history'])add(teamPanel(key),'p','No completed matches available.');
  if(!p?.count){add(panel,'p',p&&!p.historyMissing?'No completed matches found.':'Match history unavailable.');return}
  if(compact)return;
- window.RCReplays?.mount(teamPanel('videos'),n,p.rows);
+ const videoPanel=teamPanel('videos');
+ views.videos.parentElement.addEventListener('sectionopen',()=>window.RCReplays?.mount(videoPanel,n,p.rows),{once:true});
  const recent=p.rows.slice(-12);
  add(panel,'h4','Last '+recent.length+' matches · oldest first');
  const chart=add(panel,'div',null,'rc-chart');
@@ -808,9 +814,9 @@ form.onsubmit=async e=>{
   history.replaceState(history.state,'',address);
  }
  status.textContent='Looking up teams…';
+ if(!q||!/^\d[0-9A-Z]*(?:[\s,;]+\d[0-9A-Z]*)*$/.test(q)){
  const s=await api.skills().catch(()=>new Map());
  if(run!==id)return;
- if(!q||!/^\d[0-9A-Z]*(?:[\s,;]+\d[0-9A-Z]*)*$/.test(q)){
  const found=[...s.values()].filter(t=>!q||t.name?.toUpperCase().includes(q)).sort((a,b)=>b.score-a.score).slice(0,30);
  status.textContent=found.length?'World Skills · select a team to open its profile.':'No Skills results. Try a team number.';
  for(const t of found){
@@ -819,7 +825,8 @@ form.onsubmit=async e=>{
  }
  const nums=[...new Set(q.split(/[\s,;]+/))];
  if(nums.length>8){status.textContent='Compare up to eight teams.';return}
- const ps=await api.batch(nums);if(run!==id)return;
+ const [s,ps]=await Promise.all([api.skills().catch(()=>new Map()),api.batch(nums)]);
+ if(run!==id)return;
  status.textContent='VEX Events · Alliance scores and margins exclude practice. Skills rank is within grade.'+(!s.size||s.partial?' Some Skills results are unavailable.':'');
  const tabs=sections(out,'Team sections',[
   ['overview','Overview'],...(nums.length>1?[['ratings','Comparison']]:[]),['videos','Match videos'],['photos','Robot photos'],['schedule','Events'],['history','Match history']
@@ -1065,13 +1072,14 @@ comp.onsubmit=async e=>{
  const tabs=sections(board,'Event sections',[
   ['overview','Overview'],['teams','Registered teams'],['schedule','Match schedule'],['ratings','Ratings'],['skills','Skills']
  ]);
- if(restoredEvent?.section&&tabs[restoredEvent.section])tabs.select(restoredEvent.section);
+
  eventInfo(ev,code,tabs.overview);
  cards(tabs.overview,{'Divisions':groups.length,'Registered':teams?.length??'—','Matches played':all.length?played.length+' / '+all.length:'—','High score':played.length?Math.max(...played.flatMap(g=>[g.r,g.b])):'—'});
  const names=new Map((teams||[]).map(t=>[t.number?.toUpperCase(),t.team_name]));
  eventSnapshot(tabs.overview,teams,groups,played,names);
  eventSkills(tabs.skills,teams,ev.id);
  rosterPanel(teams,numbers,tabs.teams);
+ if(restoredEvent?.section&&tabs[restoredEvent.section])tabs.select(restoredEvent.section);
  if(!all.length){
   add(tabs.schedule,'p','No schedule available yet.');
   add(tabs.ratings,'p','Ratings appear after qualification results are available.');
@@ -1087,11 +1095,19 @@ comp.onsubmit=async e=>{
   .map(number=>({number,name:names.get(number)}));
  for(const [name,games,ranking] of groups){
  games.sort((a,b)=>a.round-b.round||a.order-b.order||a.id-b.id);
- const previous=[],rows=[];
+ const priorRecords=new Map(),rows=[];
+ const record=n=>(priorRecords.get(n)||[0,0,0]).join('\u2013');
  for(const g of games){
  const players=[...g.red,...g.blue];
- rows.push({g,players,records:players.map(n=>n+' '+api.stats(previous,n).record)});
- if(g.round===2&&g.played)previous.push(g);
+ rows.push({g,players,records:players.map(n=>n+' '+record(n))});
+ if(g.round===2&&g.played){
+  for(const n of new Set(players)){
+   const counts=priorRecords.get(n)||[0,0,0];
+   const margin=g.red.includes(n)?g.r-g.b:g.b-g.r;
+   counts[margin>0?0:margin<0?1:2]++;
+   priorRecords.set(n,counts);
+  }
+ }
  }
  if(!rows.length)continue;
  add(tabs.schedule,'h3',name+' · '+rows.length+' matches');
@@ -1109,7 +1125,7 @@ comp.onsubmit=async e=>{
   const ordered=ranks.slice().sort((a,b)=>(['Rank','DPR'].includes(sort.value)?1:-1)*(value(a)-value(b)));
   table(standings,['Team','Rank','W–L–T','WP','AP','SP','OPR','DPR','CCWM'],ordered.map(r=>{
     const official=ranking.get(r.n);
-    return [r.n,official?.rank,official?[official.wins,official.losses,official.ties].join('–'):api.stats(previous,r.n).record,official?.wp,official?.ap,official?.sp,fmt(r.opr),fmt(r.dpr),fmt(r.ccwm)];
+    return [r.n,official?.rank,official?[official.wins,official.losses,official.ties].join('–'):record(r.n),official?.wp,official?.ap,official?.sp,fmt(r.opr),fmt(r.dpr),fmt(r.ccwm)];
   }));
   for(const td of standings.querySelectorAll('tbody td:first-child')){
    const n=td.textContent;td.replaceChildren();profileLink(td,n);
