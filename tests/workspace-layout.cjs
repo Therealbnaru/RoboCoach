@@ -24,11 +24,16 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   await p.click('#shareLiveTab');await p.waitForSelector('#liveTabVideo');
   assert(!await p.isVisible('#stageOpen'));
   await p.click('#shareLiveTab');await p.waitForSelector('#stageOpen');
-  for(const width of [1440,960,768,390,320]){
+  for(const width of [1920,1440,1280,1024,960,768,390,320]){
    await p.setViewportSize({width,height:850});
    for(const v of ['review','rules','teams','comp','videos','profile','scout','scrim']){
     await p.click('#'+v+'View');
     const w=await p.evaluate(()=>document.documentElement.scrollWidth);
+    if(width>=1280){
+     const layout=await p.evaluate(()=>({header:document.querySelector('main header').offsetHeight,workspace:document.querySelector('main .review:not([hidden])').offsetWidth}));
+     assert(layout.header<=60,JSON.stringify(layout));
+     if(['teams','comp','profile','scout','scrim','videos'].includes(v))assert(layout.workspace>=Math.min(width-50,1700),v+' '+JSON.stringify(layout));
+    }
     assert(w<=width+1,v+' '+width+' overflow '+w);
    }
    console.log(width,'all eight views fit');

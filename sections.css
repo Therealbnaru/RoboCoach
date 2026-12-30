@@ -196,3 +196,38 @@ main.scouting-active .review label{font-weight:500}
  main>header nav.tools button{padding-inline:8px}
  main>header nav.tools svg{display:none}
 }
+
+/* Desktop workspace spacing. Keep touch layouts and fullscreen review independent. */
+@media (min-width: 960px) {
+ main>header{padding:7px clamp(16px,1.6vw,30px);gap:16px}
+ main>header nav.tools{gap:2px}
+ main>header nav.tools button{min-height:36px;padding:7px 10px;gap:6px}
+ main.scouting-active :is(#teams,#competition,#scrim,#profile,#scouting,#videos,#rules){
+  width:100%;max-width:1740px;box-sizing:border-box;margin-inline:auto;
+  padding:20px clamp(20px,2.25vw,40px)
+ }
+ main.scouting-active #rules{max-width:1440px}
+ main.scouting-active .review>.rc-head{margin-bottom:12px;gap:10px}
+ main.scouting-active .review h1,main.scouting-active #videos h1{font-size:28px;line-height:1.15}
+ main.scouting-active .review h2{font-size:21px;line-height:1.25}
+ main.scouting-active .review .rc-panel{padding:16px 18px;margin-block:10px}
+ main.scouting-active .section-deck,#scouting:not([hidden]){grid-template-columns:178px minmax(0,1fr);gap:16px}
+ main.scouting-active .section-deck{margin-block:12px}
+ .section-tabs{gap:3px;top:64px;padding-right:10px}
+ main .section-tabs button,#scoutModes button,main #videos .vbuttons button{font-size:14px;min-height:36px;gap:8px;padding:7px 9px}
+ main .review:not(#videoReview) :is(select,input:is([type=text],[type=search],[type=date],:not([type]))){font-size:15px;min-height:36px;padding-block:6px}
+ main .review:not(#videoReview) :is(.rc-head,.rc-actions,.rank-tools) button:not(.rc-link,.marker,.quick-find button){min-height:36px;padding-block:6px;font-size:14px}
+ main.scouting-active :is(#teams,#competition) form.quick-find input{min-height:36px;height:36px;font-size:15px}
+ main .review:not(#videoReview) :is(td,th){padding-block:8px}
+ main #compBoard-overview{padding:14px 16px}
+ main .match-desk{padding-block:10px;margin-bottom:14px;gap:10px}
+ main .bracket-game{padding:6px 9px;gap:2px;line-height:1.35}
+ main .bracket-round h3{padding-block:8px}
+ main .bracket-rail{max-height:calc(100dvh - 110px)}
+ main .library .explorer-title{padding:10px 12px}
+ main .library :is(#importMatchVideo,#importMatchReview){min-height:34px}
+ main #videoReview:not(.review-expanded){padding:16px}
+ main #videoReview:not(.review-expanded,.youtube-active,.live-tab-active,.clip-review):has(#empty:not([hidden]) #stageOpen){padding:24px}
+ main #videoReview #empty:has(#stageOpen) h1{font-size:34px}
+ main #videoReview:not(.review-expanded) .playback-tools button:not(.marker){min-height:34px;padding-block:6px}
+}

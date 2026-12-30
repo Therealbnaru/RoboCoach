@@ -491,7 +491,9 @@ function eliminationPanel(panel,ev,groups,names){
   const rail=add(body,'div',null,'bracket-rail');
   rail.tabIndex=0;
   rail.setAttribute('role','region');rail.setAttribute('aria-label',name+' elimination bracket');
-  const height=Math.max(108,...tree.flatMap(s=>[...s.slots.values()].map(series=>series.length*95+14)));
+  // A later-round slot already spans twice as many rows as its feeders.
+  const height=Math.max(92,...tree.flatMap((s,col)=>[...s.slots.values()].map(series=>
+   Math.ceil((series.length*90+8)/2**col))));
   const winning=new Map();
   tree.forEach(({size,slots},col)=>{
    const stage=add(rail,'section',null,'bracket-round');
