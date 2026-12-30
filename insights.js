@@ -236,24 +236,55 @@ async function upcoming(panel,p){
 }
 // Reconstruct from this division only. Never use final rankings or the target score.
 function matchup(g,games){
- const start=Date.parse(g.actual||g.time);
+ const start=Date.parse(g.actual||g.time||g.scheduled);
+ const complete=m=>m.red.length===2&&m.blue.length===2&&
+  new Set([...m.red,...m.blue].filter(Boolean)).size===4;
  const prior=games.filter(m=>{
-  if(m===g||m.round!==2||!m.played)return false;
-  const time=Date.parse(m.actual||m.time);
+  if(m===g||(g.id!=null&&m.id===g.id)||m.round!==2||!m.played||!complete(m))return false;
+  if(g.division&&m.division&&g.division!==m.division)return false;
+  const time=Date.parse(m.actual||m.time||m.scheduled);
   if(Number.isFinite(start)&&Number.isFinite(time))return time<start;
-  return g.round>2||m.order<g.order;
+  return g.round>2||(g.round===2&&m.order<g.order);
  });
  const baseline=prior.reduce((total,m)=>total+m.r+m.b,0)/(2*prior.length||1);
  const teams=[...g.red,...g.blue].map(n=>({n,...api.stats(prior,n)}));
- const usable=teams.length===4&&new Set(teams.map(t=>t.n)).size===4&&teams.every(t=>t.n)&&g.red.length===2;
- const estimate=(side)=>{
-  const values=teams.map(t=>{
-   const value=g[side].includes(t.n)?t.avg:t.against;
-   return (value*t.count+3*baseline)/(t.count+3);
-  });
-  return Math.round(values.reduce((a,b)=>a+b,0)/4);
- };
- return {teams,count:prior.length,baseline,projection:usable&&prior.length?[estimate('red'),estimate('blue')]:null};
+ const model={teams,count:prior.length,baseline,projection:null};
+ if(!complete(g)||!prior.length)return model;
+
+ // Ridge regression on alliance scores centered at the division mean.
+ // Each observation has two scoring terms and two opponent terms.
+ const terms=new Map(),observations=[];
+ function term(key){
+  if(!terms.has(key))terms.set(key,{value:0,rows:[]});
+  return terms.get(key);
+ }
+ function observe(side,opponents,score){
+  const row={target:score-baseline,terms:[...side.map(n=>term('for/'+n)),...opponents.map(n=>term('vs/'+n))]};
+  observations.push(row);
+  for(const t of row.terms)t.rows.push(row);
+ }
+ for(const m of prior){
+  observe(m.red,m.blue,m.r);
+  observe(m.blue,m.red,m.b);
+ }
+ // Simultaneous updates keep the result independent of alliance ordering.
+ const penalty=3;
+ for(let i=0;i<80;i++){
+  for(const row of observations)row.error=row.target-row.terms.reduce((sum,t)=>sum+t.value,0);
+  let change=0;
+  for(const t of terms.values()){
+   const gradient=t.rows.reduce((sum,row)=>sum+row.error,0)-penalty*t.value;
+   const step=gradient/(penalty+4*t.rows.length);
+   t.value+=step;
+   change=Math.max(change,Math.abs(step));
+  }
+  if(change<0.0001)break;
+ }
+ const sum=(side,key)=>side.reduce((a,n)=>a+(terms.get(key+n)?.value??0),0);
+ model.attack=[sum(g.red,'for/'),sum(g.blue,'for/')];
+ model.opposition=[sum(g.blue,'vs/'),sum(g.red,'vs/')];
+ model.projection=model.attack.map((value,i)=>Math.max(0,Math.round(baseline+value+model.opposition[i])));
+ return model;
 }
 function briefingTeam(parent,t,g,names,scouting,profile,home){
  const n=t.n,red=g.red.includes(n);
@@ -324,8 +355,14 @@ function matchDetails(g,games,division,names){
  line(pred?.[0]??'—','Projected score',pred?.[1]??'—','match-prediction');
  const margin=(a,b)=>a===b?'Even':(a>b?'Red':'Blue')+' by '+Math.abs(a-b);
  if(pred){
+  const signed=v=>(v>=0.05?'+':'')+fmt(Math.abs(v)<0.05?0:v);
+  const adjustment=(values,label)=>line(signed(values[0]),label,signed(values[1]),'match-adjustment');
+  adjustment(model.attack,'Scoring effect');
+  adjustment(model.opposition,'Opponent effect');
   const rail=add(grid,'div',null,'match-rail');
   add(rail,'i').style.width=(100*pred[0]/(pred[0]+pred[1]||1))+'%';
+  rail.title='Projected share of total points';
+  if(model.teams.some(t=>t.count<3))add(grid,'small','Limited data | At least one team has fewer than three earlier matches.');
   add(grid,'p','Projection · '+margin(...pred)+(g.played?'   /   Result · '+margin(g.r,g.b):''));
  }
  add(dlg,'h3','Pre-match briefing');
@@ -345,7 +382,8 @@ function matchDetails(g,games,division,names){
  }
  const note=add(dlg,'details');note.open=!pred||coverage<4;
  add(note,'summary',g.played?'How this projection was reconstructed':'How the projection works');
- add(note,'p','RoboCoach averages the two teams’ alliance scoring averages and their opponents’ points allowed. Each average includes three games at the division mean to temper small samples. Only earlier qualifiers count, using match times or schedule order when times are missing. Scores are alliance totals. Estimates need a full lineup and at least one earlier result.');
+ add(note,'p','Start with the division average per alliance. Add the scoring effect of the two teammates and the opponent effect of the two teams facing them. A negative opponent effect lowers the forecast. Scores are rounded and cannot fall below zero.');
+ add(note,'p','RoboCoach fits all four contributions together using earlier completed qualifiers with full lineups in this division. It uses start times, then scheduled times or match order when needed. Regularization pulls uncertain contributions toward zero. Unseen teams start at zero adjustment. These estimates do not measure individual robot points.');
  if(g.played)add(note,'p','Recalculated from available records. Corrections to earlier matches can change this estimate.');
  dlg.showModal();
 }

@@ -228,3 +228,6 @@ input[role=combobox]:focus,textarea[role=combobox]:focus,.rc-leader button:focus
 .score-details meter{width:100%;accent-color:#ffbd59}
 .score-details meter::-webkit-meter-optimum-value{background:#ffbd59}
 @media(max-width:620px){.score-details>div{grid-template-columns:7em 1fr 6em}.score-details small{grid-column:2/-1}}
+
+.match-score .match-adjustment{font-size:13px;color:#c5c7cb;font-variant-numeric:tabular-nums;margin-top:4px}
+.match-score>small{display:block;color:#ffbd59;margin-block:8px}

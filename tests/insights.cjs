@@ -29,7 +29,7 @@ w.eval(fs.readFileSync('scrim.js','utf8'));
  };
  assert.match(preview(0),/—/);
  const first=preview(1),next=preview(2);
- assert.match(first,/^113Projected score108$/);
+ assert.match(first,/^116Projected score104$/);
  const pages=w.stats.pages;
  w.stats.pages=path=>path.endsWith('/matches')?Promise.resolve(games):pages(path);
  games[1].alliances[0].score=300;
