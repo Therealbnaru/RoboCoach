@@ -2560,6 +2560,46 @@ byId('resetScout').onclick = resetScoutForm;
 function reportScoutError(error) {
   scoutStatus.textContent = error.message || 'Could not update scouting entries.';
 }
+function appendScoutRoutes(details,entry) {
+  for (const [id, title] of Object.entries(autoFields)) {
+    const picked = cleanAutos(entry[id]);
+    if (!picked.length) continue;
+    const line = document.createElement('p');
+    line.textContent = title + ': ' + picked.join(', ');
+    details.append(line);
+  }
+  if (entry.route?.length) {
+    const preview = document.createElement('canvas');
+    preview.width = preview.height = 720;
+    preview.className = 'route-preview';
+    preview.setAttribute('aria-label', 'Saved field route');
+    drawField(preview, entry.route);
+    details.append(preview);
+  }
+  for (const savedRoute of entry.autonRoutes ?? []) {
+    if (!savedRoute.name && !savedRoute.color && !savedRoute.file && !savedRoute.strokes?.length) continue;
+    const item = document.createElement('p');
+    item.textContent = routeTitle(savedRoute);
+    if (savedRoute.file) {
+      const download = document.createElement('button');
+      download.textContent = 'Download route';
+      download.onclick = () => downloadRouteFile(savedRoute.file);
+      item.append(' ', download);
+    }
+    details.append(item);
+    if (savedRoute.strokes?.length) {
+      const preview = document.createElement('div');
+      preview.className = 'scout-field route-preview';
+      const field = document.querySelector('.scout-field img').cloneNode();
+      const overlay = document.createElement('canvas');
+      overlay.width = overlay.height = 400;
+      overlay.style.pointerEvents = 'none';
+      preview.append(field, overlay);
+      drawField(overlay, savedRoute.strokes, true);
+      details.append(preview);
+    }
+  }
+}
 async function refreshScouting() {
   scoutingEntries = await read('scouting', 'getAll');
   const event = scoutEvent.value;
@@ -2765,44 +2805,7 @@ function renderScoutRows() {
         scoutForm.elements.team.focus();
       };
       details.append(info);
-      for (const [id, title] of Object.entries(autoFields)) {
-        const picked = cleanAutos(entry[id]);
-        if (!picked.length) continue;
-        const line = document.createElement('p');
-        line.textContent = title + ': ' + picked.join(', ');
-        details.append(line);
-      }
-      if (entry.route?.length) {
-        const preview = document.createElement('canvas');
-        preview.width = preview.height = 720;
-        preview.className = 'route-preview';
-        preview.setAttribute('aria-label', 'Saved field route');
-        drawField(preview, entry.route);
-        details.append(preview);
-      }
-      for (const savedRoute of entry.autonRoutes ?? []) {
-        if (!savedRoute.name && !savedRoute.color && !savedRoute.file && !savedRoute.strokes?.length) continue;
-        const item = document.createElement('p');
-        item.textContent = routeTitle(savedRoute);
-        if (savedRoute.file) {
-          const download = document.createElement('button');
-          download.textContent = 'Download route';
-          download.onclick = () => downloadRouteFile(savedRoute.file);
-          item.append(' ', download);
-        }
-        details.append(item);
-        if (savedRoute.strokes?.length) {
-          const preview = document.createElement('div');
-          preview.className = 'scout-field route-preview';
-          const field = document.querySelector('.scout-field img').cloneNode();
-          const overlay = document.createElement('canvas');
-          overlay.width = overlay.height = 400;
-          overlay.style.pointerEvents = 'none';
-          preview.append(field, overlay);
-          drawField(overlay, savedRoute.strokes, true);
-          details.append(preview);
-        }
-      }
+      appendScoutRoutes(details,entry);
       const remove = document.createElement('button');
       remove.textContent = 'Delete entry';
       remove.onclick = async () => {

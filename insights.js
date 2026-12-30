@@ -240,6 +240,55 @@ function matchup(g,games){
  };
  return {teams,count:prior.length,baseline,projection:usable&&prior.length?[estimate('red'),estimate('blue')]:null};
 }
+function briefingTeam(parent,t,g,names,scouting,profile,home){
+ const n=t.n,red=g.red.includes(n);
+ const ours=home&&(red?g.red:g.blue).includes(home);
+ const role=home===n?'Your team':ours?'Partner':home&&[...g.red,...g.blue].includes(home)?'Opponent':'';
+ const row=add(parent,'article',null,'match-team '+(red?'red-side':'blue-side'));
+ const photo=add(row,'div',null,'brief-photo');
+ photo.textContent='No photo';
+ robotPhoto(photo,n,true);
+ const info=add(row,'div',null,'brief-info');
+ const identity=add(info,'div',null,'brief-identity');
+ profileLink(identity,n,'rc-link',()=>{parent.closest('dialog').close();teamLink(n)});
+ if(role)add(identity,'span',role);
+ const film=add(identity,'a','Match videos');
+ film.href='?view=videos&team='+encodeURIComponent(n);
+ film.target='_blank';film.rel='noopener';
+ film.setAttribute('aria-label','Match videos for '+n+' in new tab');
+ if(names.get(n))add(info,'small',names.get(n));
+ const stats=add(info,'div',null,'brief-stats');
+ for(const [key,value] of [['W-L-T',t.count?t.record:'\u2014'],['Avg for',fmt(t.avg)],['Against',fmt(t.against)],['Margin',fmt(t.margin)]]){
+  const cell=add(stats,'div');add(cell,'small',key);add(cell,'strong',value);
+ }
+ const details=add(row,'details');
+ const summary=add(details,'summary','Checking scouting notes...');
+ scouting.then(entries=>{
+  if(!row.isConnected)return;
+  const saved=(entries||[]).filter(e=>String(e.team).trim().toUpperCase()===n);
+  const hasProfile=profile&&(profile.notes||profile.robotType||profile.strengths||profile.autonomous||
+   profile.autonRoutes?.some(r=>r.name||r.strokes?.length||r.file));
+  const records=home===n&&hasProfile?[{...profile,homeProfile:true},...saved]:saved;
+  if(!records.length){
+   details.replaceWith(Object.assign(document.createElement('small'),{className:'brief-empty',textContent:entries?'No scouting notes on this device':'Scouting unavailable'}));
+   return;
+  }
+  summary.textContent='Scouting & routes ('+records.length+')';
+  details.ontoggle=()=>{
+   if(!details.open||details.childElementCount>1)return;
+   for(const e of records){
+    const block=add(details,'section');
+    add(block,'strong',e.homeProfile?'My profile':[e.event,e.match,e.scout].filter(Boolean).join(' / ')||'Saved observation');
+    const fields=[['Robot',e.robotType],['Strengths',e.strengths],['Autonomous',e.homeProfile?e.autonomous:null],['Notes',e.notes]];
+    for(const [label,value] of fields)if(value){
+     const p=add(block,'p');add(p,'b',label+'  ');p.append(String(value));
+    }
+    if(typeof appendScoutRoutes==='function')appendScoutRoutes(block,e);
+   }
+   if(!entries)add(details,'small','Could not load scouting entries.');
+  };
+ });
+}
 function matchDetails(g,games,division,names){
  const model=matchup(g,games),pred=model.projection;
  const dlg=add(document.body,'dialog',null,'match-detail');
@@ -248,7 +297,7 @@ function matchDetails(g,games,division,names){
  const head=add(dlg,'div',null,'rc-head');
  const title=add(head,'div');
  add(title,'small',division+' · '+(g.played?'Final':g.actual?'Started':'Upcoming'));
- add(title,'h2',g.name);
+ add(title,'h2',[g.name,g.field].filter(Boolean).join(' / '));
  const close=add(head,'button','×');close.setAttribute('aria-label','Close match details');close.onclick=()=>dlg.close();
  if(Number.isFinite(Date.parse(g.time)))add(dlg,'small',(g.actual?'Started ':'Scheduled ')+new Date(g.time).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}));
  const grid=add(dlg,'div',null,'match-score');
@@ -264,18 +313,20 @@ function matchDetails(g,games,division,names){
   add(rail,'i').style.width=(100*pred[0]/(pred[0]+pred[1]||1))+'%';
   add(grid,'p','Projection · '+margin(...pred)+(g.played?'   /   Result · '+margin(g.r,g.b):''));
  }
- add(dlg,'h3','Before this match');
+ add(dlg,'h3','Pre-match briefing');
  const coverage=model.teams.filter(t=>t.count).length;
  if(g.played&&pred)add(dlg,'small','Projection reconstructed from earlier results');
  add(dlg,'p',model.count?model.count+(model.count===1?' earlier qualifier · ':' earlier qualifiers · ')+fmt(model.baseline)+' pts per alliance · '+coverage+' of '+model.teams.length+' teams with results':'No earlier qualification results. Neither alliance has an established edge.');
- for(const t of model.teams){
-  const row=add(dlg,'div',null,'match-team '+(g.red.includes(t.n)?'red-side':'blue-side'));
-  const team=add(row,'div');
-  profileLink(team,t.n,'rc-link',()=>{dlg.close();teamLink(t.n)});
-  if(names.get(t.n))add(team,'small',names.get(t.n));
-  for(const [key,value] of [['W–L–T',t.record],['Avg for',fmt(t.avg)],['Against',fmt(t.against)],['Margin',fmt(t.margin)]]){
-   const cell=add(row,'div');add(cell,'small',key);add(cell,'strong',value);
-  }
+ const scouting=typeof read==='function'?read('scouting','getAll').catch(()=>null):Promise.resolve([]);
+ let profile;
+ try{profile=JSON.parse(localStorage.getItem('robocoach.profile'))}catch{}
+ const home=homeNumber();
+ const lineup=add(dlg,'div',null,'brief-lineup');
+ for(const color of ['red','blue']){
+  const group=add(lineup,'section',null,'brief-'+color);
+  add(group,'h3',color==='red'?'Red alliance':'Blue alliance');
+  for(const t of model.teams.filter(t=>g[color].includes(t.n)))briefingTeam(group,t,g,names,scouting,profile,home);
+  if(!g[color].length)add(group,'p','Lineup pending');
  }
  const note=add(dlg,'details');note.open=!pred||coverage<4;
  add(note,'summary',g.played?'How this projection was reconstructed':'How the projection works');
@@ -776,7 +827,7 @@ function tooClose(a,b){
  const [y,m,d]=a.split('-').map(Number)
  return Date.parse(b)<Date.UTC(y,m,Math.min(d,new Date(Date.UTC(y,m+1,0)).getUTCDate()))
 }
-async function robotPhoto(parent,n){
+async function robotPhoto(parent,n,brief=false){
  if(!/^\d+[A-Z]$/.test(n))return;
  try{
   const response=await fetch('https://raw.githubusercontent.com/Therealbnaru/RoboCoach-Videos/main/robot-photos/'+n+'.json');
@@ -795,6 +846,11 @@ async function robotPhoto(parent,n){
    if(day(p))shown.push(p.date);
    img.alt='Team '+n+' robot · '+date;img.style.cssText='display:block;width:auto;height:min(52vh,440px);max-width:100%;object-fit:contain;border-radius:10px;margin:16px auto';
    const link=document.createElement('a');link.href='https://www.youtube.com/watch?v='+video+'&t='+time+'s';link.target='_blank';link.rel='noopener noreferrer';
+   if(brief){
+    img.removeAttribute('style');
+    link.title='Watch source match for '+n+' / '+date;
+    link.append(img);parent.replaceChildren(link);return;
+   }
    link.style.cssText='display:block;text-align:center;margin-bottom:16px';link.append(img,date+' · Watch source match ↗');parent.append(link);
   }
  }catch{}
