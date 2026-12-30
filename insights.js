@@ -145,6 +145,7 @@ function sections(parent,label,items){
  rail.setAttribute('role','tablist');rail.setAttribute('aria-label',label);
  const views={},tabs=[];
  const paths={
+  predictions:'M3 17l6-7 4 4 8-10 M15 4h6v6 M3 21h18',
   bracket:'M2 4h5v6H2 M2 14h5v6H2 M7 7h5v10H7 M12 12h9',
   overview:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
   teams:'M14 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M3 21a7 7 0 0 1 14 0 M17 5q6 3 0 6 M19 15q3 1 3 6',
@@ -335,6 +336,106 @@ function briefingTeam(parent,t,g,names,scouting,profile,home){
   };
  });
 }
+const savedPredictions=new WeakMap();
+function predictionTracker(panel,ev,names){
+ const box=add(panel,'section',null,'rc-panel prediction-log');
+ const header=add(box,'div',null,'rc-head');
+ add(header,'h3','Prediction accuracy');
+ const source=add(header,'select');
+ source.setAttribute('aria-label','Forecast source');
+ add(source,'option','Saved before play').value='saved';
+ add(source,'option','Reconstructed').value='history';
+ const note=add(box,'p',null,'hint'),body=add(box,'div');
+ const key='robocoach.forecasts.v1.'+ev.id;
+ let rows=[],dirty=true,chosen=false,failed=false;
+ function draw(){
+  if(panel.hidden||!dirty)return;
+  dirty=false;
+  const saved=source.value==='saved';
+  note.textContent=saved?'First forecast saved in this browser for each of the next three scheduled matches per division while the event is open. Only finals count.':'Replayed using earlier qualifiers. Corrections can change these estimates. Choose Saved before play to see forecasts captured in this browser.';
+  const scroll=body.querySelector('.rc-scroll')?.scrollTop||0;
+  body.replaceChildren();
+  if(failed)add(body,'p','Browser storage unavailable. New forecasts could not be saved.');
+  const list=[];
+  for(const row of rows){
+   const {g,games,snapshot}=row;
+   if(!saved&&!g.played)continue;
+   const pair=saved?snapshot?.pair:matchup(g,games).projection;
+   if(!pair)continue;
+   const [r,b]=pair;
+   const hit=g.played?Math.sign(r-b)===Math.sign(g.r-g.b):null;
+   const error=g.played?(Math.abs(r-g.r)+Math.abs(b-g.b))/2:null;
+   list.push({...row,r,b,hit,error});
+  }
+  const finals=list.filter(x=>x.g.played),hits=finals.filter(x=>x.hit).length;
+  const count=finals.length;
+  if(count){
+   cards(body,{'Correct outcomes':hits+' / '+count,'Accuracy':fmt(100*hits/count)+'%','Avg error per alliance':fmt(finals.reduce((sum,x)=>sum+x.error,0)/count)+' pts','Exact scores':finals.filter(x=>!x.error).length});
+   add(body,'p','Outcomes include red wins, blue wins and ties. Error averages the absolute difference for each alliance. Scores show red first.','hint');
+  }else add(body,'p',saved?'No saved forecasts have a final score yet.':'No completed matches with enough earlier results yet.');
+  if(!list.length){
+   if(saved)add(body,'p','Keep the event open before matches begin. A forecast needs a start time, four teams and an earlier qualifier. Choose Reconstructed for past results.');
+   return;
+  }
+  table(body,['Match',saved?'Saved locally':'Division','Forecast','Final','Outcome','Avg error'],list.map(({g,division,snapshot,r,b,hit,error})=>[
+   g.name,saved?new Date(snapshot.at).toLocaleString():division,r+' - '+b,g.played?g.r+' - '+g.b:'Pending',
+   hit==null?'Pending':hit?'Correct':'Miss',error==null?'-':fmt(error)
+  ]));
+  body.querySelectorAll('tbody tr').forEach((tr,i)=>{
+   const {g,games,division}=list[i],cell=tr.cells[0];
+   cell.replaceChildren();
+   add(cell,'button',g.name,'rc-link').onclick=()=>matchDetails(g,games,division,names);
+   if(saved)add(cell,'small',division).style.display='block';
+  });
+  body.querySelector('.rc-scroll').scrollTop=scroll;
+ }
+ source.onchange=()=>{chosen=true;dirty=true;draw()};
+ panel.addEventListener('sectionopen',draw);
+ return groups=>{
+  let records={};
+  failed=false;
+  try{
+   records=JSON.parse(localStorage.getItem(key)||'{}');
+   if(!records||typeof records!=='object'||Array.isArray(records))throw Error();
+  }catch{failed=true;records={}}
+  rows=[];
+  const pending=[];
+  groups.forEach(([division,games,,missing],index)=>{
+   let remaining=3;
+   for(const g of [...games].sort(scheduleOrder)){
+    const row={g,games,division};
+    rows.push(row);
+    if(g.id==null)continue;
+    const id=JSON.stringify([ev.divisions[index].id,g.id,[...g.red].sort(),[...g.blue].sort()]);
+    const prior=records[id],start=Date.parse(g.scheduled),actual=Date.parse(g.actual);
+    savedPredictions.delete(g);
+    if(prior){
+     if(Number.isFinite(prior.at)&&prior.at<start&&(!g.actual||prior.at<actual)&&
+        Array.isArray(prior.pair)&&prior.pair.length===2&&prior.pair.every(Number.isFinite)){
+      row.snapshot=prior;savedPredictions.set(g,prior);
+     }
+    }
+    if(missing||failed||g.played||g.actual||!(start>Date.now())||remaining<=0)continue;
+    remaining--;
+    if(prior)continue;
+    const pair=matchup(g,games).projection,at=Date.now();
+    if(!pair||at>=start)continue;
+    records[id]={at,pair};
+    pending.push([row,records[id]]);
+   }
+  });
+  if(pending.length){
+   try{
+    localStorage.setItem(key,JSON.stringify(records));
+    for(const [row,snapshot] of pending){
+     row.snapshot=snapshot;savedPredictions.set(row.g,snapshot);
+    }
+   }catch{failed=true}
+  }
+  if(!chosen)source.value=rows.some(r=>r.snapshot)||!rows.some(r=>r.g.played)?'saved':'history';
+  dirty=true;draw();
+ };
+}
 function matchDetails(g,games,division,names){
  const model=matchup(g,games),pred=model.projection;
  const dlg=add(document.body,'dialog',null,'match-detail');
@@ -352,7 +453,9 @@ function matchDetails(g,games,division,names){
  }
  line(g.red.join(' + ')||'TBD','vs',g.blue.join(' + ')||'TBD','match-sides');
  if(g.played)line(g.r,'Final score',g.b,'match-final');
- line(pred?.[0]??'—','Projected score',pred?.[1]??'—','match-prediction');
+ const saved=savedPredictions.get(g);
+ if(saved)line(saved.pair[0],'Saved before play',saved.pair[1],'match-saved');
+ line(pred?.[0]??'—',saved?(g.played?'Reconstructed':'Current projection'):'Projected score',pred?.[1]??'—','match-prediction');
  const margin=(a,b)=>a===b?'Even':(a>b?'Red':'Blue')+' by '+Math.abs(a-b);
  if(pred){
   const signed=v=>(v>=0.05?'+':'')+fmt(Math.abs(v)<0.05?0:v);
@@ -1420,11 +1523,12 @@ comp.onsubmit=async e=>{
  const heading=add(board,'div',null,'rc-head');
  const title=add(heading,'div');add(title,'small',code);add(title,'h2',ev.name);bookmark(heading,code);
  const tabs=sections(board,'Event sections',[
-  ['overview','Overview'],['teams','Registered teams'],['schedule','Match schedule'],['bracket','Bracket'],['ratings','Ratings'],['skills','Skills']
+  ['overview','Overview'],['teams','Registered teams'],['schedule','Match schedule'],['bracket','Bracket'],['predictions','Predictions'],['ratings','Ratings'],['skills','Skills']
  ]);
 
  const names=new Map((teams||[]).map(t=>[t.number?.toUpperCase(),t.team_name]));
  rememberCompetition({sku:code,name:ev.name||code});
+ const trackPredictions=predictionTracker(tabs.predictions,ev,names);
  const updateSkills=eventSkills(tabs.skills,teams,ev.id);
  rosterPanel(teams,numbers,tabs.teams);
  const selectedTeams=new Set(numbers);
@@ -1520,6 +1624,7 @@ comp.onsubmit=async e=>{
  checked();alertTeam();
  eventTimer=setInterval(updateEvent,65000);
  function renderGames(groups){
+ trackPredictions(groups);
  const all=groups.flatMap(g=>g[1]);
  const played=all.filter(g=>g.played);
  eventInfo(ev,code,tabs.overview);
