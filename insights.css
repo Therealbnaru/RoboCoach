@@ -171,3 +171,24 @@ input[role=combobox]:focus,textarea[role=combobox]:focus,.rc-leader button:focus
 .desk-past button{padding:6px 9px;font-size:13px}
 .desk-return:not(:empty){margin-bottom:16px}
 @media(max-width:730px){.desk-body{grid-template-columns:1fr 1fr}.desk-body>div:first-child{grid-column:1/-1}.desk-head span{width:100%;margin:0}.desk-team span{display:block;margin:0}}
+
+#compBoard-bracket{min-width:0;max-width:100%}
+.bracket-rail{display:flex;overflow:auto;gap:28px;max-height:72vh;padding-bottom:12px;scroll-snap-type:x proximity}
+.bracket-round{flex:1 0 206px;scroll-snap-align:start;min-width:0;align-self:flex-start}
+.bracket-round h3{position:sticky;top:0;background:#141517;z-index:2;margin:0;padding:12px 0;font-size:15px}
+.bracket-slot{display:flex;align-items:center;position:relative}
+.bracket-round:not(:last-child) .bracket-slot:after,.bracket-round:not(:first-child) .bracket-slot:before{content:"";position:absolute;border:solid #63656a;pointer-events:none;width:14px}
+.bracket-round:not(:last-child) .bracket-slot:after{left:100%;height:50%;top:50%;border-width:1px 1px 0 0}
+.bracket-round:not(:last-child) .bracket-slot:nth-of-type(even):after{top:0;border-width:0 1px 1px 0}
+.bracket-round:not(:first-child) .bracket-slot:before{right:100%;border-width:1px 0 0}
+.bracket-empty,.bracket-series{width:100%;min-width:0}
+.bracket-empty{color:#b0b1b5;font-size:13px;text-align:center;border-bottom:1px dashed #555;padding:7px}
+.bracket-series{display:grid;gap:4px}
+.bracket-game{display:grid;gap:4px;padding:8px 10px;background:#202124;border:1px solid #424348;text-align:left;border-radius:8px;width:100%;min-width:0}
+.bracket-game:hover,.bracket-game:focus-visible{border-color:#ffbb59;background:#292a2e}
+.bracket-label,.bracket-side{display:flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums}
+.bracket-label{justify-content:space-between;color:#bbbdc4;font-size:11px}
+.bracket-side{font-size:14px;font-weight:650}
+.bracket-side.red{color:#ff9994}.bracket-side.blue{color:#87c9ff}
+.bracket-side b{margin-left:auto;color:white}
+.bracket-win,.bracket-leader{color:#ffbb59}

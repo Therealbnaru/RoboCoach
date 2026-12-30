@@ -56,7 +56,7 @@ function game(m){
  const nums=a=>a?.teams?.filter(t=>!t.sitting).map(t=>String(t.team?.name??'').toUpperCase())??[];
  const r=side('red'),b=side('blue');
  const played=Number.isFinite(r?.score)&&Number.isFinite(b?.score)&&r.score>=0&&b.score>=0&&!!(r.score||b.score||m.scored);
- return {id:m.id,actual:m.started||'',division:m.division?.id??'',order:m.matchnum,name:m.name,code:m.event?.code,event:m.event?.name,round:m.round,time:m.started||m.scheduled||'',red:nums(r),blue:nums(b),r:r?.score,b:b?.score,played};
+ return {id:m.id,instance:m.instance,actual:m.started||'',division:m.division?.id??'',order:m.matchnum,name:m.name,code:m.event?.code,event:m.event?.name,round:m.round,time:m.started||m.scheduled||'',red:nums(r),blue:nums(b),r:r?.score,b:b?.score,played};
 }
 function stats(games,n){
  const rows=[];
@@ -130,6 +130,7 @@ function sections(parent,label,items){
  rail.setAttribute('role','tablist');rail.setAttribute('aria-label',label);
  const views={},tabs=[];
  const paths={
+  bracket:'M2 4h5v6H2 M2 14h5v6H2 M7 7h5v10H7 M12 12h9',
   overview:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
   teams:'M14 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M3 21a7 7 0 0 1 14 0 M17 5q6 3 0 6 M19 15q3 1 3 6',
   schedule:'M3 6h18v15H3z M7 3v6 M17 3v6 M3 11h18 M7 15h2 M14 15h2',
@@ -442,6 +443,128 @@ function teamDashboard(parent,ev,groups,names){
  }
  render();
  refreshDesk=()=>{if(box.isConnected)render()};
+}
+function eliminationPanel(panel,ev,groups,names){
+ const rounds=[[7,32],[6,16],[3,8],[4,4],[5,2]];
+ const labels={32:'Round of 32',16:'Round of 16',8:'Quarterfinals',4:'Semifinals',2:'Final'};
+ const top=add(panel,'div',null,'rc-head');
+ const select=add(top,'select');
+ select.setAttribute('aria-label','Bracket division');
+ groups.forEach(([name],i)=>add(select,'option',name).value=i);
+ select.hidden=groups.length<2;
+ const status=add(top,'small');
+ const body=add(panel,'div');
+ let shown,checked,version=0;
+ const alliance=a=>a.slice().sort().join('/');
+ function render(games){
+  const [name]=groups[select.selectedIndex];
+  body.replaceChildren();
+  const stages=rounds.map(([round,size])=>{
+   const slots=new Map();
+   for(const g of games.filter(m=>m.round===round)){
+    const slot=Number(g.instance)||Number(g.name?.match(/#(\d+)/)?.[1])||1;
+    if(!slots.has(slot))slots.set(slot,[]);
+    slots.get(slot).push(g);
+   }
+   return {size,slots};
+  });
+  const first=stages.findIndex(s=>s.slots.size);
+  if(first<0){
+   add(body,'p','The bracket will appear when elimination matches are posted.','hint');
+   return;
+  }
+  const tree=stages.slice(first);
+  add(body,'p','Select a match for stats. Check marks show game wins. Projections use earlier qualifiers.','hint');
+  const rail=add(body,'div',null,'bracket-rail');
+  rail.tabIndex=0;
+  rail.setAttribute('role','region');rail.setAttribute('aria-label',name+' elimination bracket');
+  const height=Math.max(108,...tree.flatMap(s=>[...s.slots.values()].map(series=>series.length*95+14)));
+  const winning=new Map();
+  tree.forEach(({size,slots},col)=>{
+   const stage=add(rail,'section',null,'bracket-round');
+   add(stage,'h3',labels[size]);
+   for(let i=1;i<=size/2;i++){
+    const slot=add(stage,'div',null,'bracket-slot');
+    slot.style.height=height*2**col+'px';
+    const series=slots.get(i);
+    const after=tree[col+1]?.slots.get(Math.ceil(i/2))?.[0];
+    if(!series){
+     const sibling=slots.get(i%2?i+1:i-1);
+     const known=sibling?.flatMap(g=>[alliance(g.red),alliance(g.blue)]);
+     const sides=after?[after.red,after.blue].filter(a=>a.length&&known?.includes(alliance(a))):[];
+     const bye=col===0&&sides.length===1?[after.red,after.blue].find(a=>a.length&&a!==sides[0]):null;
+     add(slot,'span',bye?bye.join(' + ')+'  /  Bye':'Awaiting matchup','bracket-empty');
+     continue;
+    }
+    const card=add(slot,'div',null,'bracket-series');
+    series.sort((a,b)=>a.order-b.order);
+    for(const g of series){
+     const btn=add(card,'button',null,'bracket-game');
+     btn.type='button';
+     btn.onclick=()=>matchDetails(g,games,name,names);
+     const info=add(btn,'span',null,'bracket-label');
+     add(info,'span',g.name);
+     const prediction=g.played?null:matchup(g,games).projection;
+     add(info,'span',g.played?'Final':g.actual?'Started':prediction?'Projected':'Upcoming');
+     for(const [j,color] of ['red','blue'].entries()){
+      const line=add(btn,'span',null,'bracket-side '+color);
+      const score=g.played?[g.r,g.b][j]:prediction?.[j];
+      const win=g.played&&(j?g.b>g.r:g.r>g.b);
+      add(line,'span',g[color].join(' + ')||'TBD');
+      if(win)add(line,'span','\u2713','bracket-win');
+      add(line,'b',score??'\u2014');
+      if(size===2&&win)winning.set(alliance(g[color]),(winning.get(alliance(g[color]))||0)+1);
+     }
+    }
+   }
+  });
+  if(winning.size){
+   const sorted=[...winning].sort((a,b)=>b[1]-a[1]);
+   if(sorted[0][1]>(sorted[1]?.[1]||0)){
+    const lead=add(top,'strong','Final leader  '+sorted[0][0].split('/').join(' + '),'bracket-leader');
+    lead.title='By posted final game wins';
+   }
+  }
+ }
+ function draw(games,message){
+  const left=body.firstElementChild?.nextElementSibling?.scrollLeft||0;
+  top.querySelector('.bracket-leader')?.remove();
+  render(games);
+  const rail=body.querySelector('.bracket-rail');
+  if(rail)rail.scrollLeft=left;
+  status.textContent=message;
+ }
+ function choose(){
+  if(!groups.length){status.textContent='Waiting for divisions.';return}
+  version++;
+  shown=groups[select.selectedIndex][1];
+  checked=Date.now();
+  draw(shown,groups[select.selectedIndex][3]?'Schedule unavailable. Retrying shortly.':'Checks every minute while open');
+ }
+ async function refresh(){
+  if(!panel.isConnected){clearInterval(timer);return}
+  if(panel.hidden||document.hidden||$('competition').hidden||!shown||Date.now()-checked<61000)return;
+  const request=++version;
+  checked=Date.now();
+  const division=ev.divisions[select.selectedIndex];
+  try{
+   const rows=await api.pages('events/'+ev.id+'/divisions/'+division.id+'/matches');
+   if(request!==version||!panel.isConnected)return;
+   const latest=rows.map(api.game).filter(g=>g.round!==1);
+   if(shown.length&&!latest.length)throw Error();
+   const message='Checked '+new Date().toLocaleTimeString();
+   if(JSON.stringify(latest)!==JSON.stringify(shown)){
+    shown=latest;draw(shown,message);
+   }else status.textContent=message;
+  }catch{if(request===version)status.textContent='Update failed. Retrying next minute.'}
+ }
+ select.onchange=choose;
+ let timer;
+ panel.addEventListener('sectionopen',()=>{
+  if(!shown)choose();
+  else refresh();
+  if(!timer)timer=setInterval(refresh,5000);
+ });
 }
 function eventSnapshot(parent,teams,groups,played,names){
  const grid=add(parent,'div',null,'event-snapshot');
@@ -1170,7 +1293,7 @@ comp.onsubmit=async e=>{
  const all=groups.flatMap(g=>g[1]);
  const played=all.filter(g=>g.played);
  const tabs=sections(board,'Event sections',[
-  ['overview','Overview'],['teams','Registered teams'],['schedule','Match schedule'],['ratings','Ratings'],['skills','Skills']
+  ['overview','Overview'],['teams','Registered teams'],['schedule','Match schedule'],['bracket','Bracket'],['ratings','Ratings'],['skills','Skills']
  ]);
 
  eventInfo(ev,code,tabs.overview);
@@ -1180,6 +1303,7 @@ comp.onsubmit=async e=>{
  tabs.overview.prepend(tabs.overview.lastElementChild);
  eventSnapshot(tabs.overview,teams,groups,played,names);
  rememberCompetition({sku:code,name:ev.name||code});
+ eliminationPanel(tabs.bracket,ev,groups,names);
  eventSkills(tabs.skills,teams,ev.id);
  rosterPanel(teams,numbers,tabs.teams);
  if(restoredEvent?.section&&tabs[restoredEvent.section])tabs.select(restoredEvent.section);
