@@ -43,7 +43,7 @@ async function test(){
   await p.getByText('Projected',{exact:true}).waitFor();
   data=[...games,{...games.at(-1),matchnum:2,id:110,name:'Final game two'}];
   await p.clock.fastForward(70000);
-  await p.getByText('Final game two').waitFor();
+  await p.locator('.bracket-rail').getByText('Final game two').waitFor();
   assert.equal(await p.locator('.bracket-series').count(),11);
  }
  assert.deepEqual(errors,[]);

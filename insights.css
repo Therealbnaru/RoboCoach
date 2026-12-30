@@ -215,3 +215,9 @@ input[role=combobox]:focus,textarea[role=combobox]:focus,.rc-leader button:focus
  #compBoard-schedule .home-game td:nth-child(2):before{content:"Red \00b7  " attr(data-role)}
  #compBoard-schedule .home-game td:nth-child(4):before{content:"Blue \00b7  " attr(data-role)}
 }
+
+.event-watch,.event-watch label,.match-alert:not([hidden]){display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.event-watch{margin-top:8px;column-gap:18px;font-size:13px;color:#bfc1c5}
+.event-watch label{color:#ffbd59;cursor:pointer}
+.event-watch input{width:16px;height:16px;accent-color:#ffbd59}
+.match-alert{position:fixed;z-index:2000;bottom:16px;right:16px;max-width:min(420px,85vw);padding:14px;background:#202123;border:1px solid #ffbd59;border-radius:10px;color:white;box-shadow:0 6px 30px #0007}

@@ -365,12 +365,15 @@ function eventSkills(panel,teams,id){
  const info=add(box,'p');info.setAttribute('role','status');
  const list=add(box,'div');
  let run=0;
- async function load(){
+ async function load(background){
   const token=++run,local=source.selectedIndex===0;
   title.textContent=source.value;
   note.textContent=local?'Results posted for this competition. Total combines the best Driver and Autonomous scores. Updates may take a few minutes.':'2026–27 season scores for registered teams. World rank is within grade. Scores may come from other events or later dates.';
-  list.replaceChildren();info.textContent='Loading…';refresh.disabled=true;
+  refresh.disabled=true;
+  if(background!==true){
+  list.replaceChildren();info.textContent='Loading...';
   search.oninput=sort.onchange=grade.onchange=null;
+  }
   try{
    const scores=local?await localStandings(id):await api.skills();
    if(token!==run)return;
@@ -380,7 +383,7 @@ function eventSkills(panel,teams,id){
     const s=scores.get(n);
     return {...s,n,name:t.team_name||s?.name||'',grade:s?.grade||t.grade};
    });
-   if(local&&!scores.size){info.textContent='No Skills results posted for this event yet.';return}
+   if(local&&!scores.size){list.replaceChildren();info.textContent='No Skills results posted for this event yet.';return}
    function draw(){
     const key=['score','driving','programming'][sort.selectedIndex];
     const q=simplify(search.value);
@@ -402,11 +405,12 @@ function eventSkills(panel,teams,id){
    }
    search.oninput=sort.onchange=grade.onchange=draw;draw();
   }catch{
-   if(token===run)info.textContent=source.value+' unavailable. Try refreshing in a minute.';
+   if(token===run)info.textContent=background===true?'Update failed. Showing previous results.':source.value+' unavailable. Try refreshing in a minute.';
   }finally{if(token===run)refresh.disabled=false}
  }
  refresh.onclick=source.onchange=load;
  panel.addEventListener('sectionopen',load);
+ return ()=>{if(!panel.hidden&&!source.selectedIndex&&!refresh.disabled)load(true)};
 }
 
 function homeNumber(){
@@ -518,7 +522,6 @@ function eliminationPanel(panel,ev,groups,names){
  select.hidden=groups.length<2;
  const status=add(top,'small');
  const body=add(panel,'div');
- let shown,checked,version=0;
  const alliance=a=>a.slice().sort().join('/');
  function render(games){
   const [name]=groups[select.selectedIndex];
@@ -602,35 +605,11 @@ function eliminationPanel(panel,ev,groups,names){
  }
  function choose(){
   if(!groups.length){status.textContent='Waiting for divisions.';return}
-  version++;
-  shown=groups[select.selectedIndex][1];
-  checked=Date.now();
-  draw(shown,groups[select.selectedIndex][3]?'Schedule unavailable. Retrying shortly.':'Checks every minute while open');
- }
- async function refresh(){
-  if(!panel.isConnected){clearInterval(timer);return}
-  if(panel.hidden||document.hidden||$('competition').hidden||!shown||Date.now()-checked<61000)return;
-  const request=++version;
-  checked=Date.now();
-  const division=ev.divisions[select.selectedIndex];
-  try{
-   const rows=await api.pages('events/'+ev.id+'/divisions/'+division.id+'/matches');
-   if(request!==version||!panel.isConnected)return;
-   const latest=rows.map(api.game).filter(g=>g.round!==1);
-   if(shown.length&&!latest.length)throw Error();
-   const message='Checked '+new Date().toLocaleTimeString();
-   if(JSON.stringify(latest)!==JSON.stringify(shown)){
-    shown=latest;draw(shown,message);
-   }else status.textContent=message;
-  }catch{if(request===version)status.textContent='Update failed. Retrying next minute.'}
+    const group=groups[select.selectedIndex];
+  draw(group[1],group[3]?'Schedule unavailable. Retrying shortly.':'');
  }
  select.onchange=choose;
- let timer;
- panel.addEventListener('sectionopen',()=>{
-  if(!shown)choose();
-  else refresh();
-  if(!timer)timer=setInterval(refresh,5000);
- });
+ choose();
 }
 function eventSnapshot(parent,teams,groups,played,names){
  const grid=add(parent,'div',null,'event-snapshot');
@@ -1145,7 +1124,15 @@ $('scoutView').addEventListener('click',async()=>{
  preview();try{const s=await api.skills();for(const [n,row] of s)skillsRanks.set(n,row);renderScoutRows()}catch{}
 });
 const comp=$('eventSearch'),cs=$('eventStatus'),board=$('compBoard');
-let lookup=0;
+let lookup=0,eventTimer,refreshAlerts;
+$('compView').addEventListener('click',()=>refreshAlerts?.());
+const notice=add(document.body,'aside',null,'match-alert');
+notice.hidden=true;
+notice.setAttribute('role','alert');
+function stopUpdates(){
+ clearInterval(eventTimer);refreshAlerts=null;
+ notice.hidden=true;
+}
 const directory=$('eventDirectory'),listing=$('eventList'),modes=$('eventModes');
 let savedEvents=[],mode='Upcoming',limit=12,calendarId=0;
 try{const list=JSON.parse(localStorage.getItem('rc.events')||'[]');if(Array.isArray(list))savedEvents=list}catch{}
@@ -1228,7 +1215,7 @@ async function browse(){
 function calendarView(){
  currentCompetition.hidden=false;
  rememberPanel(board.id,null);
- lookup++;cs.textContent='';board.replaceChildren();directory.hidden=false;limit=12;browse();
+ stopUpdates();lookup++;cs.textContent='';board.replaceChildren();directory.hidden=false;limit=12;browse();
 }
 for(const b of modes.children)b.onclick=()=>{mode=b.textContent;limit=12;browse()};
 $('compView').addEventListener('click',()=>{if(directory.hidden===false)browse()});
@@ -1237,7 +1224,7 @@ comp.onreset=()=>{comp.elements.teams.value='';closeMenu();comp.elements.event.v
 comp.elements.event.addEventListener('input',()=>{mode='All';calendarView()});
 let filterDelay;
 comp.elements.teams.addEventListener('input',()=>{
- clearTimeout(filterDelay);lookup++;calendarId++;mode='All';
+ clearTimeout(filterDelay);stopUpdates();lookup++;calendarId++;mode='All';
  board.replaceChildren();directory.hidden=false;listing.textContent='Checking registrations…';
  filterDelay=setTimeout(calendarView,400);
 });
@@ -1332,7 +1319,7 @@ $('useSaved').onclick=()=>{
 };
 
 comp.onsubmit=async e=>{
- e.preventDefault();closeMenu();const id=++lookup;
+ e.preventDefault();closeMenu();stopUpdates();const id=++lookup;
  let code=comp.elements.event.value.trim().toUpperCase();const numbers=comp.elements.teams.value.toUpperCase().split(/[\s,;]+/).filter(Boolean);
  clearTimeout(filterDelay);
  if(!code){mode='All';calendarView();return}
@@ -1352,42 +1339,134 @@ comp.onsubmit=async e=>{
  }
  const ev=(await api.get('events?sku='+encodeURIComponent(code))).data.find(t=>t.sku===code);
  if(!ev)throw Error('Event not found. Check the event code.');
- const [teams,groups]=await Promise.all([api.pages('events/'+ev.id+'/teams').catch(()=>null),Promise.all((ev.divisions||[]).map(async d=>{
+ const loadGroups=()=>Promise.all((ev.divisions||[]).map(async d=>{
  const path='events/'+ev.id+'/divisions/'+d.id;
- const [matches,rankings]=await Promise.all([api.pages(path+'/matches').catch(()=>null),api.pages(path+'/rankings').catch(()=>[])]);
- return [d.name,(matches||[]).map(api.game).filter(g=>g.round!==1),new Map(rankings.filter(r=>r.team?.name).map(r=>[r.team.name.toUpperCase(),r])),matches===null];
- }))]);
+ const [matches,rankings]=await Promise.all([api.pages(path+'/matches').catch(()=>null),api.pages(path+'/rankings').catch(()=>null)]);
+ return [d.name,(matches||[]).map(api.game).filter(g=>g.round!==1),new Map((rankings||[]).filter(r=>r.team?.name).map(r=>[r.team.name.toUpperCase(),r])),matches===null,rankings===null];
+ }));
+ const [teams,initial]=await Promise.all([api.pages('events/'+ev.id+'/teams').catch(()=>null),loadGroups()]);
  if(id!==lookup)return;
  cs.textContent='';
  const heading=add(board,'div',null,'rc-head');
  const title=add(heading,'div');add(title,'small',code);add(title,'h2',ev.name);bookmark(heading,code);
- const all=groups.flatMap(g=>g[1]);
- const played=all.filter(g=>g.played);
  const tabs=sections(board,'Event sections',[
   ['overview','Overview'],['teams','Registered teams'],['schedule','Match schedule'],['bracket','Bracket'],['ratings','Ratings'],['skills','Skills']
  ]);
 
+ const names=new Map((teams||[]).map(t=>[t.number?.toUpperCase(),t.team_name]));
+ rememberCompetition({sku:code,name:ev.name||code});
+ const updateSkills=eventSkills(tabs.skills,teams,ev.id);
+ rosterPanel(teams,numbers,tabs.teams);
+ const selectedTeams=new Set(numbers);
+ let home=homeNumber(),personal=false;
+ const live=add(title,'div',null,'event-watch');
+ const status=add(live,'span');
+ const label=add(live,'label'),alerts=add(label,'input');
+ alerts.type='checkbox';
+ const caption=add(label,'span');
+ const hint=add(live,'span');
+ hint.textContent='Checks every 65s while visible';
+ let current=initial,busy=false,dismissed='';
+ const signature=data=>JSON.stringify(data,(_,value)=>value instanceof Map?[...value]:value);
+ let previous=signature(initial);
+ function alertTeam(){
+  const n=homeNumber();
+  if(!n||alerts.dataset.team!==n)alerts.checked=false;
+  alerts.dataset.team=n;
+  alerts.disabled=!n;
+  caption.textContent=n?'Match alerts for '+n:'Set a team in Profile for alerts';
+  hint.textContent=alerts.checked?'In-app only, with two matches or fewer ahead':'Checks every 65s while visible';
+  notice.hidden=true;
+  if(!alerts.checked)return;
+  for(const [division,games,,failed] of current){
+   if(failed)continue;
+   const queue=games.filter(g=>!g.played&&!g.actual).sort(scheduleOrder);
+   const ahead=queue.findIndex(g=>[...g.red,...g.blue].includes(n));
+   if(ahead<0||ahead>2)continue;
+   const g=queue[ahead],key=[division,g.id,g.name,n].join('/');
+   if(key===dismissed)return;
+   notice.replaceChildren();
+   add(notice,'strong',[n,g.name,division,fieldTime(g),ahead?ahead+' ahead':'Up next'].filter(Boolean).join(' / '));
+   add(notice,'button','Dismiss').onclick=()=>{dismissed=key;notice.hidden=true};
+   notice.hidden=false;
+   return;
+  }
+ }
+ refreshAlerts=alertTeam;
+ alerts.onchange=()=>{dismissed='';alertTeam()};
+ function checked(){
+  status.textContent=current.some(g=>g[3]||g[4])?'Partial update. Retrying soon.':'Checked '+new Date().toLocaleTimeString();
+ }
+ function redraw(groups){
+  const panels=[tabs.overview,tabs.schedule,tabs.ratings,tabs.bracket];
+  const scrollAreas='.rc-scroll,.bracket-rail';
+  const offsets=panels.map(p=>Array.from(p.querySelectorAll(scrollAreas),e=>[e.scrollLeft,e.scrollTop]));
+  const expanded=panels.map(p=>Array.from(p.querySelectorAll('details'),e=>e.open));
+  const active=document.activeElement;
+  const controls=panels.map(p=>[...p.querySelectorAll('select,input')].map(e=>[e.value,e===active]));
+  for(const panel of panels)panel.replaceChildren();
+  renderGames(groups);
+  panels.forEach((p,i)=>{
+   const fields=[...p.querySelectorAll('select,input')];
+   controls[i].forEach(([value,focused],j)=>{
+    const e=fields[j];
+    if(!e)return;
+    if(e.value!==value){
+     e.value=value;
+     if(e.tagName==='SELECT'&&e.selectedIndex<0)e.selectedIndex=0;
+     e.onchange?.();
+    }
+    if(focused)e.focus({preventScroll:true});
+   });
+   p.querySelectorAll('details').forEach((e,j)=>{e.open=expanded[i][j]??e.open});
+   p.querySelectorAll(scrollAreas).forEach((e,j)=>{if(offsets[i][j])e.scrollTo(...offsets[i][j])});
+  });
+ }
+ async function updateEvent(){
+  if(id!==lookup||busy||document.hidden||($('competition').hidden&&!alerts.checked))return;
+  busy=true;
+  try{
+   if(!$('competition').hidden)updateSkills();
+   const next=await loadGroups();
+   if(id!==lookup)return;
+   next.forEach((g,i)=>{
+    if(g[3]||(!g[1].length&&current[i][1].length)){
+     g[1]=current[i][1];g[3]=true;
+    }
+    if(g[4])g[2]=current[i][2];
+   });
+   const sig=signature(next);
+   if(sig!==previous){
+    redraw(next);
+    previous=sig;current=next;
+   }
+   checked();alertTeam();
+  }catch{if(id===lookup)status.textContent='Update failed. Retrying soon.'}
+  finally{busy=false}
+ }
+ renderGames(initial);
+ if(restoredEvent?.section&&tabs[restoredEvent.section])tabs.select(restoredEvent.section);
+ else if(numbers.length)tabs.select('schedule');
+ checked();alertTeam();
+ eventTimer=setInterval(updateEvent,65000);
+ function renderGames(groups){
+ const all=groups.flatMap(g=>g[1]);
+ const played=all.filter(g=>g.played);
  eventInfo(ev,code,tabs.overview);
  cards(tabs.overview,{'Divisions':groups.length,'Registered':teams?.length??'—','Matches played':all.length?played.length+' / '+all.length:'—','High score':played.length?Math.max(...played.flatMap(g=>[g.r,g.b])):'—'});
- const names=new Map((teams||[]).map(t=>[t.number?.toUpperCase(),t.team_name]));
+
  teamDashboard(tabs.overview,ev,groups,names);
  tabs.overview.prepend(tabs.overview.lastElementChild);
  eventSnapshot(tabs.overview,teams,groups,played,names);
- rememberCompetition({sku:code,name:ev.name||code});
  eliminationPanel(tabs.bracket,ev,groups,names);
- eventSkills(tabs.skills,teams,ev.id);
- rosterPanel(teams,numbers,tabs.teams);
- if(restoredEvent?.section&&tabs[restoredEvent.section])tabs.select(restoredEvent.section);
  if(!all.length){
   add(tabs.schedule,'p','No schedule available yet.');
   add(tabs.ratings,'p','Ratings appear after qualification results are available.');
  }else if(!played.some(g=>g.round===2))add(tabs.ratings,'p','Waiting for qualification results.');
  const incomplete=groups.some(g=>g[3]);
- if(incomplete)add(board,'p','Some match schedules could not be loaded.');
- if(!all.length){if(!incomplete)add(board,'p','The match schedule has not been posted yet.');return}
- if(numbers.length&&!restoredEvent?.section)tabs.select('schedule');
- const schedules=[],selectedTeams=new Set(numbers);
- let home=homeNumber(),personal=false;
+ if(incomplete)add(tabs.schedule,'p','Some match schedules could not be loaded.');
+ if(!all.length)return;
+ const schedules=[];
  refreshSchedules=()=>{
   if(!tabs.schedule.isConnected||home===homeNumber())return;
   home=homeNumber();personal=false;
@@ -1580,6 +1659,7 @@ comp.onsubmit=async e=>{
  stage.onchange=draw;renderChips();draw();
  }
  if(!tabs.ratings.childElementCount)add(tabs.ratings,'p','No ratings available for these teams.');
+ }
  }catch(err){if(id===lookup)cs.textContent=err.message}
 };
 })();
