@@ -155,3 +155,19 @@ input[role=combobox]:focus,textarea[role=combobox]:focus,.rc-leader button:focus
 #compBoard .schedule-chip button{background:transparent;border:0;color:inherit;font:20px/1 system-ui;width:30px;height:30px;min-height:0;padding:0;border-radius:50%}
 #compBoard .schedule-chip button:hover{background:#ffbb59;color:#291900}
 .schedule-team{background:#ffbb59;color:#291900;border-radius:4px;padding:2px 4px;font-weight:700}
+
+.match-desk{border-block:1px solid #414247;margin:0 0 20px;padding:14px 0;display:grid;gap:14px;font-size:14px;color:#c9c9cb;font-variant-numeric:tabular-nums}
+.desk-head,.desk-past,.desk-return:not([hidden]):not(:empty){display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+.desk-head strong{font-size:17px;color:#faf8f5}
+.desk-head span{margin-left:auto}
+.desk-body{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:20px}
+.desk-body>div{display:grid;align-content:start;gap:6px;min-width:0}
+.match-desk small,.desk-return small{font-size:11px;letter-spacing:.08em;font-weight:700;color:#b9b9bd}
+.desk-body .desk-match{font-size:23px;font-weight:750;color:#ffbb59;background:none;padding:0;border:0;text-align:left;justify-self:start}
+.desk-team{font-size:16px;font-weight:700;text-decoration:none;overflow-wrap:anywhere}
+.desk-team span{margin-left:8px;font-size:13px;color:#c9c9cb;font-weight:400}
+.desk-red a{color:#ffa09b}.desk-blue a{color:#86cbff}
+.desk-team:hover,.desk-match:hover{text-decoration:underline}
+.desk-past button{padding:6px 9px;font-size:13px}
+.desk-return:not(:empty){margin-bottom:16px}
+@media(max-width:730px){.desk-body{grid-template-columns:1fr 1fr}.desk-body>div:first-child{grid-column:1/-1}.desk-head span{width:100%;margin:0}.desk-team span{display:block;margin:0}}

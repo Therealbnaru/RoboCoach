@@ -357,6 +357,92 @@ function eventSkills(panel,teams,id){
  panel.addEventListener('sectionopen',load);
 }
 
+let deskTimer,refreshDesk;
+$('compView').addEventListener('click',()=>refreshDesk?.());
+function teamDashboard(parent,ev,groups,names){
+ const box=add(parent,'section',null,'match-desk');
+ box.setAttribute('aria-label','Competition dashboard');
+ function render(){
+  clearInterval(deskTimer);
+  box.replaceChildren();
+  let team='';
+  try{team=JSON.parse(localStorage.getItem('robocoach.profile')||'{}').team?.trim().toUpperCase()||''}catch{}
+  const head=add(box,'div',null,'desk-head');
+  add(head,'strong',team?team+'   /   My matches':'My matches');
+  const edit=add(head,'button',team?'Edit team':'Set home team','rc-link');
+  edit.onclick=()=>{$('profileView').click();$('profileForm').elements.team.focus()};
+  if(!team){
+   add(box,'span','Save your team number in Profile to see your next match, rank and results here.');
+   return;
+  }
+  const list=[];
+  for(const [division,games,ranks] of groups){
+   for(const g of games){
+    const red=g.red.includes(team);
+    if(red||g.blue.includes(team))list.push({g,division,games,ranks,red});
+   }
+  }
+  const missing=groups.some(group=>group[3]);
+  if(!list.length){
+   add(box,'span',missing?'Some divisions are unavailable. Check again later.':
+    names.size&&!names.has(team)?team+' is missing from the posted roster.':
+    'Waiting for a schedule that includes '+team+'.');
+   return;
+  }
+  list.sort((a,b)=>Date.parse(a.g.time)-Date.parse(b.g.time)||a.g.round-b.g.round||a.g.order-b.g.order||a.g.id-b.g.id);
+  const results=list.filter(m=>m.g.played);
+  const next=list.find(m=>!m.g.played);
+  const current=next||results.at(-1);
+  const {g,division,ranks,red}=current;
+  const rank=ranks.get(team)?.rank;
+  const record=api.stats(current.games.filter(m=>m.round===2),team).record;
+  add(head,'span',[division,rank?'Rank #'+rank:'Unranked',record+' qual.'].filter(Boolean).join('  /  '));
+  const body=add(box,'div',null,'desk-body');
+  const when=add(body,'div');
+  function open(m){matchDetails(m.g,m.games,m.division,names)}
+  if(next){
+   add(when,'small',g.actual?'RESULT PENDING':'UP NEXT');
+   const link=add(when,'button',g.name,'desk-match');
+   link.onclick=()=>open(next);
+   const start=Date.parse(g.time);
+   const line=add(when,'span');
+   const tick=()=>{
+    if(!box.isConnected){clearInterval(deskTimer);return}
+    const secs=Math.ceil((start-Date.now())/1000);
+    if(!Number.isFinite(start)){line.textContent='Time pending';return}
+    const date=new Date(start).toLocaleString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+    const countdown=[Math.floor(secs/3600),Math.floor(secs/60)%60,secs%60].map(v=>String(v).padStart(2,'0')).join(':');
+    line.textContent=g.actual?'Started '+date:date+(secs>0?'   /   in '+countdown:'   /   Check field status');
+   };
+   tick();
+   if(!g.actual&&start>Date.now())deskTimer=setInterval(tick,1000);
+   function side(label,numbers,color){
+    const block=add(body,'div',null,'desk-'+color);
+    add(block,'small',label);
+    if(!numbers.length)add(block,'strong','TBD');
+    for(const n of numbers){
+     const a=profileLink(block,n,'desk-team');
+     a.title=names.get(n)||n;
+     if(names.get(n))add(a,'span',names.get(n));
+    }
+   }
+   side((red?'RED':'BLUE')+' PARTNER',(red?g.red:g.blue).filter(n=>n!==team),red?'red':'blue');
+   side('OPPONENTS',red?g.blue:g.red,red?'blue':'red');
+  }else add(when,'strong','No further matches posted');
+  if(results.length){
+   const past=add(box,'div',null,'desk-past');
+   add(past,'small','RECENT / OUR SCORE FIRST');
+   for(const m of results.slice(-3).reverse()){
+    const own=m.red?m.g.r:m.g.b,other=m.red?m.g.b:m.g.r;
+    const result=own===other?'T':own>other?'W':'L';
+    add(past,'button',m.g.name+'   '+result+' '+own+'-'+other).onclick=()=>open(m);
+   }
+  }
+  if(missing)add(box,'span','Some divisions are unavailable.');
+ }
+ render();
+ refreshDesk=()=>{if(box.isConnected)render()};
+}
 function eventSnapshot(parent,teams,groups,played,names){
  const grid=add(parent,'div',null,'event-snapshot');
  const summary=add(grid,'section',null,'rc-panel');
@@ -869,6 +955,18 @@ let lookup=0;
 const directory=$('eventDirectory'),listing=$('eventList'),modes=$('eventModes');
 let savedEvents=[],mode='Upcoming',limit=12,calendarId=0;
 try{const list=JSON.parse(localStorage.getItem('rc.events')||'[]');if(Array.isArray(list))savedEvents=list}catch{}
+// Return to the last opened competition without changing the saved events list.
+const currentCompetition=document.createElement('div');
+currentCompetition.className='desk-return';
+directory.before(currentCompetition);
+function rememberCompetition(event){
+ currentCompetition.replaceChildren();
+ if(!event?.sku)return;
+ try{localStorage.setItem('rc.lastCompetition',JSON.stringify(event))}catch{}
+ add(currentCompetition,'small','LAST COMPETITION');
+ eventLink(currentCompetition,event);
+}
+try{rememberCompetition(JSON.parse(localStorage.getItem('rc.lastCompetition')))}catch{}
 function bookmark(parent,code){
  const b=add(parent,'button',null,'rc-star');
  function paint(){const yes=savedEvents.includes(code);b.textContent=yes?'★ Saved':'☆ Save';b.setAttribute('aria-pressed',String(yes));b.setAttribute('aria-label','Save event '+code)}
@@ -934,6 +1032,7 @@ async function browse(){
  }catch(err){if(id===calendarId)listing.textContent=err.message||'Calendar unavailable. Enter an event code above to open it directly.'}
 }
 function calendarView(){
+ currentCompetition.hidden=false;
  rememberPanel(board.id,null);
  lookup++;cs.textContent='';board.replaceChildren();directory.hidden=false;limit=12;browse();
 }
@@ -1045,6 +1144,7 @@ comp.onsubmit=async e=>{
  if(!code){mode='All';calendarView();return}
  const restoredEvent=resumeEvent;resumeEvent=null;
  rememberPanel(board.id,{code,teams:numbers.join(', '),section:restoredEvent?.section});
+ currentCompetition.hidden=true;
  directory.hidden=true;calendarId++;board.replaceChildren();cs.textContent='Loading divisions…';
  try{
  if(!/^(RE-V5RC|VE-V5)-\d{2}-\d{4,6}$/.test(code)){
@@ -1076,7 +1176,10 @@ comp.onsubmit=async e=>{
  eventInfo(ev,code,tabs.overview);
  cards(tabs.overview,{'Divisions':groups.length,'Registered':teams?.length??'—','Matches played':all.length?played.length+' / '+all.length:'—','High score':played.length?Math.max(...played.flatMap(g=>[g.r,g.b])):'—'});
  const names=new Map((teams||[]).map(t=>[t.number?.toUpperCase(),t.team_name]));
+ teamDashboard(tabs.overview,ev,groups,names);
+ tabs.overview.prepend(tabs.overview.lastElementChild);
  eventSnapshot(tabs.overview,teams,groups,played,names);
+ rememberCompetition({sku:code,name:ev.name||code});
  eventSkills(tabs.skills,teams,ev.id);
  rosterPanel(teams,numbers,tabs.teams);
  if(restoredEvent?.section&&tabs[restoredEvent.section])tabs.select(restoredEvent.section);
