@@ -19,12 +19,31 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    }}
   };
   let offline=false;
-  await p.route('**/*',r=>{
+  let release;
+  const gate=new Promise(resolve=>release=resolve);
+  await p.route('**/*',async r=>{
    const u=new URL(r.request().url()),key=u.pathname.split('/').pop();
    if(u.host==='rc.test')return r.fulfill({path:key});
+   if(process.argv[2]&&u.origin===new URL(process.argv[2]).origin)return r.continue();
+   if(data[key])await gate;
    if(offline||!data[key])return r.abort();
    return r.fulfill({body:(key.endsWith('.js')?'window.data=':'')+JSON.stringify(data[key])});
   });
+  await p.setViewportSize({width:1887,height:913});
+  await p.goto(process.argv[2]||'https://rc.test/index.html',{waitUntil:'domcontentloaded'});
+  await p.click('#videosView');
+  const loading=p.getByText(/Loading videos/);
+  await loading.waitFor();
+  const positions=()=>p.locator('#videos h1,#videos form').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().top));
+  const before=await positions();
+  assert(before.length>=2&&before[0]<160,JSON.stringify(before));
+  release();
+  await loading.waitFor({state:'hidden'});
+  await p.waitForSelector('#videos article');
+  assert.deepEqual(await positions(),before);
+  console.log(await p.locator('#appVersion').innerText(),'Loading and loaded positions',before);
+  if(process.argv[2])return;
+  await p.setViewportSize({width:390,height:844});
   await p.goto('https://rc.test/index.html?view=videos&team=2862b%201a&join=All');
   const wait=s=>p.waitForFunction(s=>document.getElementById('videos').innerText.includes(s),s);
   await wait('1 recording · 1 match clip');
