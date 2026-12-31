@@ -1,4 +1,4 @@
-.rc-search,.rc-grid,.rc-profiles,.rc-bar,.rc-chart{display:grid;gap:12px}
+.rc-search,.rc-grid,.rc-profiles,.rc-bar{display:grid;gap:12px}
 .rc-search{grid-template-columns:minmax(200px,1fr) auto auto;align-items:end}
 .rc-search label{display:grid;gap:7px;color:#cacbce}
 .rc-search input,.rc-search button{min-height:44px}
@@ -20,11 +20,6 @@
 .rc-scroll tr:hover{background:#2a2b2e}
 .rc-bar{align-items:center;grid-template-columns:95px 1fr 38px;font-size:14px;margin:9px 0}
 .rc-bar div,.rc-bar i{height:8px;border-radius:6px;display:block;background:#3e3f42}
-.rc-chart{grid-auto-flow:column;grid-auto-columns:1fr;height:154px;gap:4px;margin-bottom:32px;background:repeating-linear-gradient(to top,#39393c 0 1px,transparent 1px 25%)}
-.rc-chart div{display:flex;justify-content:center;align-items:end;gap:2px;position:relative}
-.rc-chart i{width:40%;max-width:24px;background:#ffbb59;border-radius:3px 3px 0 0}
-.rc-chart i+i{background:#77bcff}
-.rc-chart small{position:absolute;bottom:-23px}
 .rc-choice{display:block;width:100%;text-align:left;padding:12px;margin-bottom:5px}
 .rc-panel summary{cursor:pointer;padding:10px 0;color:#ffbb59}
 #insights,#compBoard,#scoutStats{min-width:0;max-width:100%}
@@ -231,3 +226,22 @@ input[role=combobox]:focus,textarea[role=combobox]:focus,.rc-leader button:focus
 
 .match-score .match-adjustment{font-size:13px;color:#c5c7cb;font-variant-numeric:tabular-nums;margin-top:4px}
 .match-score>small{display:block;color:#ffbd59;margin-block:8px}
+
+.team-trend{margin-top:22px;border-top:1px solid #404145;padding-top:16px;font-variant-numeric:tabular-nums}
+.team-trend h4{margin:0}
+.team-trend select{max-width:100%;min-width:0;width:180px}
+.trend-modes{display:flex;gap:4px;flex-wrap:wrap;margin-top:12px}
+.trend-modes button{font-size:13px;padding:6px 10px}
+.trend-modes button[aria-pressed=true]{background:#362b1b;border-color:#785729;color:#ffbd59}
+.trend-key,.trend-ends,.trend-detail{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:#bcbfc6}
+.trend-key{margin-bottom:24px}
+.rc-chart{height:150px;position:relative;margin-inline:44px 8px;cursor:crosshair;touch-action:pan-y}
+.rc-chart svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.rc-chart polyline{fill:none;stroke-width:2.25;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.rc-chart i{position:absolute;width:7px;height:7px;transform:translate(-50%,-50%);border-radius:50%}
+.rc-chart:after{content:"";position:absolute;left:var(--cursor);height:100%;border-left:1px dashed #ddd9;pointer-events:none}
+.trend-tick{position:absolute;width:100%;border-top:1px solid #404247;text-indent:-43px;line-height:0;color:#bec1c7;font-size:12px}
+.trend-ends{justify-content:space-between;margin:12px 4px 14px 42px}
+.trend-detail{align-items:baseline;border-top:1px solid #404145;padding-top:12px;overflow-wrap:anywhere}
+.trend-detail strong{color:#f5f5f6}
+.rc-chart .trend-marker{width:11px;height:11px;border:2px solid #fff;z-index:1;box-shadow:0 0 0 2px #202124}

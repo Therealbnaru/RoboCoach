@@ -1050,6 +1050,102 @@ async function robotPhoto(parent,n,brief=false){
   }
  }catch{}
 }
+function performanceChart(panel,n,rows,groups){
+ const box=add(panel,'section',null,'team-trend');
+ const head=add(box,'div',null,'rc-head');
+ add(head,'h4','Match performance');
+ const range=add(head,'select');
+ range.setAttribute('aria-label','Match range for '+n);
+ const periods=[rows.slice(-12),rows,...[...groups.values()].reverse()];
+ add(range,'option','Last 12 matches');
+ add(range,'option','Full season');
+ const events=add(range,'optgroup');events.label='By event';
+ for(const games of periods.slice(2))add(events,'option',games[0].event||games[0].code||'Unknown event');
+ const modes=add(box,'div',null,'trend-modes');
+ const summary=add(box,'p'),legend=add(box,'div',null,'trend-key');
+ const chart=add(box,'div',null,'rc-chart');
+ chart.tabIndex=0;chart.setAttribute('role','slider');
+ chart.setAttribute('aria-label','Inspect matches for '+n);
+ chart.setAttribute('aria-valuemin','1');
+ const ends=add(box,'div',null,'trend-ends');
+ const detail=add(box,'div',null,'trend-detail');
+ const date=g=>window.RCReplays?.matchDate(g)||g.time?.slice(0,10)||'';
+ const signed=v=>(v>0?'+':'')+fmt(v);
+ let mode=0,index,games,rates,markers;
+ const labels=['Scores','Margin','Win rate'];
+ labels.forEach((name,i)=>{
+  const b=add(modes,'button',name);b.type='button';
+  b.onclick=()=>{mode=i;draw()};
+ });
+ function inspect(i){
+  index=Math.max(0,Math.min(games.length-1,i));
+  const g=games[index];
+  const x=games.length===1?50:100*index/(games.length-1);
+  chart.style.setProperty('--cursor',x+'%');
+  for(const {marker,positions} of markers){
+   marker.style.left=x+'%';marker.style.top=positions[index]+'%';
+  }
+  const value=g.outcome+'  '+g.own+' - '+g.opp+'  /  '+(mode===2?fmt(rates[index])+'% wins':signed(g.diff)+' pts');
+  detail.replaceChildren();
+  add(detail,'strong',value);
+  add(detail,'span',[g.name,date(g),g.event].filter(Boolean).join(' \u00b7 '));
+  chart.setAttribute('aria-valuenow',String(index+1));
+  chart.setAttribute('aria-valuetext',detail.innerText||detail.textContent);
+ }
+ function draw(){
+  games=periods[range.selectedIndex];
+  const stats=api.stats(games,n);
+  rates=games.map((_,i)=>{
+   const sample=games.slice(Math.max(0,i-4),i+1);
+   return 100*sample.filter(g=>g.diff>0).length/sample.length;
+  });
+  [...modes.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(mode===i)));
+  summary.textContent=stats.record+' W-L-T   /   '+[fmt(stats.avg)+' avg scored',signed(stats.margin)+' avg margin',fmt(stats.win)+'% wins'][mode];
+  legend.replaceChildren();chart.replaceChildren();ends.replaceChildren();
+  const series=mode===0?[games.map(g=>g.own),games.map(g=>g.opp)]:[mode===1?games.map(g=>g.diff):rates];
+  const top=mode===2?100:Math.max(10,Math.ceil(Math.max(...series.flat().map(Math.abs))/10)*10);
+  const bottom=mode===1?-top:0;
+  const y=v=>100*(top-v)/(top-bottom);
+  const suffix=mode===2?'%':'';
+  for(const tick of [top,(top+bottom)/2,bottom]){
+   const line=add(chart,'div',tick+suffix,'trend-tick');
+   line.style.top=y(tick)+'%';
+  }
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 100 100');svg.setAttribute('preserveAspectRatio','none');
+  svg.setAttribute('aria-hidden','true');chart.append(svg);
+  markers=[];
+  series.forEach((values,i)=>{
+   const color=i?'#86bfff':'#ffbd59';
+   const marker=add(chart,'i',null,'trend-marker');marker.style.background=color;
+   markers.push({marker,positions:values.map(y)});
+   const key=add(legend,'span',mode===0?(i?'Opponent':n+' alliance'):mode===1?'Alliance score minus opponent':'Wins over up to five matches in this range');
+   key.style.color=color;
+   const path=document.createElementNS(svg.namespaceURI,'polyline');
+   path.setAttribute('points',values.map((v,j)=>(values.length===1?50:j*100/(values.length-1))+','+y(v)).join(' '));
+   path.setAttribute('stroke',color);svg.append(path);
+   if(values.length<=24)values.forEach((v,j)=>{
+    const dot=add(chart,'i');
+    dot.style.cssText='background:'+color+';top:'+y(v)+'%;left:'+(values.length===1?50:j*100/(values.length-1))+'%';
+   });
+  });
+  add(ends,'span',games[0].name||'First');
+  if(games.length>1)add(ends,'span',games.at(-1).name||'Latest');
+  chart.setAttribute('aria-valuemax',String(games.length));
+  inspect(index??games.length-1);
+ }
+ chart.onpointerdown=chart.onpointermove=e=>{
+  if(e.type==='pointermove'&&e.pointerType==='touch'&&!e.buttons)return;
+  const rect=chart.getBoundingClientRect();
+  inspect(Math.round((e.clientX-rect.left)*(games.length-1)/rect.width));
+ };
+ chart.onkeydown=e=>{
+  const target={Home:0,End:games.length-1,ArrowLeft:index-1,ArrowRight:index+1,ArrowDown:index-1,ArrowUp:index+1}[e.key];
+  if(typeof target==='number'){e.preventDefault();inspect(target)}
+ };
+ range.onchange=()=>{index=null;draw()};
+ draw();
+}
 function profile(parent,n,s,p,compact=false,views){
  let panel=add(parent,'article',null,'rc-panel');
  if(!compact&&(s||p)){
@@ -1086,20 +1182,9 @@ function profile(parent,n,s,p,compact=false,views){
  if(compact)return;
  const videoPanel=teamPanel('videos');
  views.videos.parentElement.addEventListener('sectionopen',()=>window.RCReplays?.mount(videoPanel,n,p.rows),{once:true});
- const recent=p.rows.slice(-12);
- add(panel,'h4','Last '+recent.length+' matches · oldest first');
- const chart=add(panel,'div',null,'rc-chart');
- const max=Math.max(1,...recent.flatMap(g=>[g.own,g.opp]));
- for(const g of recent){
-  const col=add(chart,'div');col.title=[g.event,g.name,g.own+' – '+g.opp].join(' · ');col.tabIndex=0;col.setAttribute('aria-label',col.title);
-  for(const v of [g.own,g.opp])add(col,'i').style.height=100*v/max+'%';
-  add(col,'small',g.outcome);
- }
- add(panel,'small','Amber · team alliance     Blue · opposing alliance');
- const last=api.stats(p.rows.slice(-5),n);
- add(panel,'p','Last five or fewer · '+last.record+'   /   '+fmt(last.margin)+' average margin');
  const groups=new Map();
  for(const g of p.rows){const key=g.code||g.event;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(g)}
+ performanceChart(panel,n,p.rows,groups);
  panel=eventsPanel;
  add(panel,'h4','By competition');
  const past=add(panel,'div',null,'visit-history');
