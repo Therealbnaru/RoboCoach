@@ -245,3 +245,50 @@ main.scouting-active .review label{font-weight:500}
 .match-team .route-preview{width:100%;max-width:360px;height:auto}
 @media(max-width:830px){.brief-lineup{grid-template-columns:minmax(0,1fr);gap:12px}}
 @media(max-width:450px){.match-team{grid-template-columns:60px minmax(0,1fr);column-gap:8px}.brief-photo img{max-width:60px}.brief-stats{font-size:13px}.brief-stats small{font-size:11px}}
+
+/* Shared navigation */
+main>header.hub{
+ display:flex;align-items:center;flex-wrap:nowrap;gap:10px;
+ width:min(1400px,calc(100% - 32px));min-width:0;margin:10px auto;
+ padding:9px 13px;border:1px solid #323337;border-radius:12px;background:#17181a;
+}
+main>header.hub .app-brand{font-size:18px;gap:7px;margin-right:9px;white-space:nowrap}
+main>header.hub nav.tools{display:flex;flex-wrap:nowrap;gap:2px;justify-content:start;margin:0}
+main>header.hub nav.tools svg{display:none}
+main>header.hub nav.tools button{
+ flex:none;white-space:nowrap;font:600 13px/1.2 system-ui,sans-serif;letter-spacing:-.015em;
+ color:#b9bbc2;min-height:32px;padding:7px 10px;border:1px solid transparent;border-radius:6px;
+}
+main>header.hub nav.tools button:hover{color:white;background:#222327}
+main>header.hub nav.tools button[aria-pressed=true],.hub #profileView[aria-pressed=true]{
+ color:#fff;background:#242529;border-color:#3b3c40;box-shadow:none;border-radius:6px
+}
+#hubSearch{margin:0 0 0 auto;display:flex;align-items:center;gap:7px;padding:0 8px;min-width:0;width:clamp(230px,22vw,310px);height:33px;border:1px solid transparent;background:#202125;border-radius:7px;color:#a6a9b1}
+#hubSearch:focus-within{border-color:#ffbb59;color:#ffbb59}
+#hubQuery{min-width:0;flex:1;width:100%;padding:0;font:400 13px system-ui,sans-serif;background:none;color:white;border:none;outline:none;box-shadow:none}
+#hubQuery::placeholder{color:#a6a9b1}
+#hubSearch kbd{font:600 11px system-ui,sans-serif;background:#17181a;padding:2px 5px;border-radius:4px;white-space:nowrap}
+#hubSearch svg,#profileView svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;flex:none}
+.hub #profileView{display:grid;place-items:center;background:transparent;color:#dedfe3;border:1px solid #343539;border-radius:7px;padding:0;min-height:33px;width:33px;flex:none}
+.hub #profileView:hover{color:#ffbb59;border-color:#ffbb59}
+#profile .app-version{font-size:12px;color:#a6a9b1}
+@media(max-width:1110px){
+ main>header.hub nav.tools button{padding-inline:6px}
+ #hubSearch kbd{display:none}
+}
+@media(max-width:990px){
+ main>header.hub{flex-wrap:wrap;gap:7px;padding:8px;width:calc(100% - 16px);margin:8px auto}
+ main>header.hub nav.tools{order:3;flex:1 0 100%;justify-content:space-between}
+ main>header.hub nav.tools button{flex:1;min-height:36px}
+ #hubSearch{width:min(50vw,350px)}
+}
+@media(max-width:640px){
+ main>header.hub nav.tools{display:grid;grid-template-columns:repeat(8,minmax(0,1fr))}
+ main>header.hub nav.tools button:nth-child(5){grid-column-start:2;grid-column-end:4}
+ main>header.hub nav.tools button{grid-column:span 2;font-size:12px;padding:5px 0}
+ main>header.hub .app-brand{font-size:16px;margin:0;gap:5px}
+ #hubSearch{flex:1}
+ #hubQuery{font-size:16px}
+ #hubQuery::placeholder{font-size:12px}
+}
+@media(max-width:450px){main>header.hub .app-brand{font-size:0;gap:0}}

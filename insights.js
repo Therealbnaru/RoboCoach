@@ -1215,7 +1215,7 @@ function position(){
 window.addEventListener('resize',position);
 window.addEventListener('scroll',position,true);
 function suggest(input,kind,multiple=false,scheduled=null){
- const event=kind==='event';
+ const event=kind==='event',globalSearch=kind==='hub';
  input.autocomplete='off';input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-controls',results.id);input.setAttribute('aria-expanded','false');
  let choosing=false;
  async function update(){
@@ -1226,27 +1226,29 @@ function suggest(input,kind,multiple=false,scheduled=null){
  const id=epoch;owner=input;results.hidden=false;position();input.setAttribute('aria-expanded','true');results.textContent='Searching…';
  try{
  const prior=scheduled?.selected;
- const source=scheduled?.teams|| (event?(input.form===comp?await filteredCalendar():await api.calendar()):[...(await api.skills()).values()]);
+ const source=globalSearch?await hubOptions():scheduled?.teams|| (event?(input.form===comp?await filteredCalendar():await api.calendar()):[...(await api.skills()).values()]);
  if(id!==epoch||value!==input.value)return;
  const options=[];
  for(const t of source){
+ const event=kind==='event'||(globalSearch&&!!t.sku);
  const code=event?t.sku:t.number,location=event?[t.city,t.region,t.country].filter(Boolean).join(', '):'';
  const key=simplify(code),name=simplify(t.name),text=key+' '+name+' '+simplify(location);
  if(scheduled){
   if(prior.has(code)||!(key.startsWith(q)||(!/^\d/.test(q)&&name.includes(q))))continue;
  }else if(!q.split(/\s+/).every(word=>text.includes(word)))continue;
  const priority=key===q?0:key.startsWith(q)?1:name.startsWith(q)?2:3;
- options.push({code,t,location,priority});
+ options.push({code,t,location,priority,event});
  }
  results.replaceChildren();
- if(!options.length){results.textContent=scheduled?'No matching teams in this schedule.':event?'No match. Try another city or enter a code.':'No Skills match. You can still enter a team number.';return}
+ if(!options.length){results.textContent=globalSearch?'No match. Enter a team number or event code.':scheduled?'No matching teams in this schedule.':event?'No match. Try another city or enter a code.':'No Skills match. You can still enter a team number.';return}
  options.sort((a,b)=>a.priority-b.priority||String(b.t.date||'').localeCompare(String(a.t.date||'')));
- for(const {code,t,location} of options.slice(0,8)){
+ for(const {code,t,location,event} of options.slice(0,8)){
  const row=add(results,'div');row.setAttribute('role','option');row.id='rc-opt-'+actions.length;
  add(row,'strong',event?t.name:[code,t.name].filter(Boolean).join(' · '));
  if(!scheduled)add(row,'small',event?[code,t.date,location].filter(Boolean).join(' · '):[t.grade,t.score+' Skills points'].filter(Boolean).join(' · '));
  const select=()=>{
  closeMenu();choosing=true;
+ if(globalSearch){choosing=false;openHub(code,event);return}
  if(scheduled){scheduled.choose(code);choosing=false;return}
  input.value=multiple?[...new Set([...split(parts.join(',')),code])].join(', '):code;
  input.dispatchEvent(new Event('input',{bubbles:true}));choosing=false;
@@ -1270,6 +1272,36 @@ function suggest(input,kind,multiple=false,scheduled=null){
  const chosen=results.children[active];input.setAttribute('aria-activedescendant',chosen.id);chosen.scrollIntoView?.({block:'nearest'});
  });
 }
+const hub=$('hubQuery');
+async function hubOptions(){
+ const [teams,events]=await Promise.allSettled([api.skills(),api.calendar()]);
+ if(teams.status==='rejected'&&events.status==='rejected')throw Error();
+ return [...(teams.value?.values()||[]),...(events.value||[])];
+}
+function openHub(code,event){
+ closeMenu();hub.value='';hub.blur();
+ if(event){
+  $('compView').click();
+  comp.elements.teams.value='';
+  comp.elements.event.value=code;comp.requestSubmit();
+ }else teamLink(code.toUpperCase());
+}
+suggest(hub,'hub');
+hub.form.onsubmit=e=>{
+ e.preventDefault();
+ const q=hub.value.trim();
+ if(!q)return;
+ if(/^(RE-V5RC|VE-V5)-/i.test(q))openHub(q,true);
+ else if(/^\d+[a-z]*$/i.test(q))openHub(q,false);
+ else if(owner===hub&&actions.length)actions[0]();
+ else openHub(q,true);
+};
+if(/Mac/.test(navigator.platform))hub.form.querySelector('kbd').textContent='Cmd K';
+document.addEventListener('keydown',e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!e.altKey&&!document.querySelector('dialog[open]')){
+  e.preventDefault();hub.focus();hub.select();
+ }
+},true);
 suggest(query,'team',true);
 suggest($('eventSearch').elements.event,'event');
 suggest($('newScoutEvent'),'event');
