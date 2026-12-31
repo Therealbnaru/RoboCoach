@@ -245,3 +245,20 @@ input[role=combobox]:focus,textarea[role=combobox]:focus,.rc-leader button:focus
 .trend-detail{align-items:baseline;border-top:1px solid #404145;padding-top:12px;overflow-wrap:anywhere}
 .trend-detail strong{color:#f5f5f6}
 .rc-chart .trend-marker{width:11px;height:11px;border:2px solid #fff;z-index:1;box-shadow:0 0 0 2px #202124}
+
+.event-roster .pick-add{display:block;font-size:12px;padding:4px 8px;margin-top:4px;color:#ffbd59}
+.pick-list ol{list-style:none;padding:0;margin-bottom:0}
+.pick-row{display:grid;grid-template-columns:2ch minmax(110px,1fr) minmax(140px,2fr) auto;align-items:center;gap:14px;padding:14px 0;border-top:1px solid #39393c}
+.pick-row>strong{color:#ffbd59;font-variant-numeric:tabular-nums}
+.pick-team small{display:block;overflow-wrap:anywhere}
+.pick-controls{display:flex;gap:5px}
+.pick-controls button{min-height:34px;padding:6px 10px}
+.pick-row input{width:100%;min-width:0;background:#141517;border:1px solid #44464a;border-radius:6px;color:white;font:inherit;padding:9px}
+.pick-row.is-taken .pick-team{opacity:.65;text-decoration:line-through}
+.pick-controls button[aria-pressed=true]{color:#ffbb59;border-color:#956f39}
+.pick-list{container-type:inline-size}
+@container (max-width:640px){
+ .pick-row{grid-template-columns:2ch 1fr;gap:8px}
+ .pick-row input,.pick-controls{grid-column:1/-1}
+ .pick-controls button[aria-pressed]{flex:1}
+}

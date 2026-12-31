@@ -145,6 +145,7 @@ function sections(parent,label,items){
  rail.setAttribute('role','tablist');rail.setAttribute('aria-label',label);
  const views={},tabs=[];
  const paths={
+  picks:'M3 6l2 2 4-5 M12 6h9 M3 14l2 2 4-5 M12 14h9 M12 21h9',
   predictions:'M3 17l6-7 4 4 8-10 M15 4h6v6 M3 21h18',
   bracket:'M2 4h5v6H2 M2 14h5v6H2 M7 7h5v10H7 M12 12h9',
   overview:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
@@ -899,7 +900,97 @@ function scoreDetails(panel,p,s){
  if(p.historyMissing)add(box,'p','Some match history is missing.','hint');
 }
 const scoreMethod='Unofficial season rating. World Skills compares teams in the same grade. Each played non-practice match counts equally. Ties count as half a win. Point share is your alliance score divided by both scores combined. Five neutral matches pull both match measures toward 50. Partners and opponents affect the rating.';
-function rosterPanel(teams,numbers,board){
+function pickList(tabs,code,names){
+ const key='robocoach.picks.v1.'+code;
+ const box=add(tabs.picks,'section',null,'rc-panel pick-list');
+ const head=add(box,'div',null,'rc-head');
+ const title=add(head,'h3','Alliance pick list');
+ const actions=add(head,'div',null,'rc-actions');
+ const compare=add(actions,'button','Compare available');
+ const browse=add(actions,'button','Add teams');
+ browse.onclick=()=>$('compBoard-teams-tab').click();
+ const status=add(box,'p',null,'hint');status.setAttribute('role','status');
+ const guide=add(box,'p','Use the arrows to rank teams. Select Available to mark a team taken and skip it in comparisons.','hint');
+ const list=add(box,'ol');
+ let picks=[],writable=true;
+ try{
+  const data=JSON.parse(localStorage.getItem(key)||'[]');
+  if(!Array.isArray(data)||!data.every(t=>typeof t?.number==='string'&&typeof t.note==='string'))throw Error();
+  picks=data;
+ }catch{writable=false}
+ function save(){
+  try{
+   if(!writable)throw Error();
+   localStorage.setItem(key,JSON.stringify(picks));
+   status.textContent='Saved in this browser for '+code+'.';return true;
+  }catch{status.textContent='Changes are only in memory. Browser storage unavailable.'}
+ }
+ function paint(b){
+  const selected=picks.some(t=>t.number===b.dataset.pick);
+  b.textContent=selected?'On list':'+ Pick';
+  b.setAttribute('aria-label',(selected?'View pick list for ':'Add to pick list ')+b.dataset.pick);
+ }
+ function draw(){
+  guide.hidden=!picks.length;
+  const available=picks.filter(t=>!t.taken);
+  title.textContent='Alliance pick list ('+available.length+' available)';
+  compare.hidden=available.length<2;
+  compare.textContent=available.length>8?'Compare top 8':'Compare available';
+  compare.onclick=()=>{$('teamsView').click();openTeams(available.slice(0,8).map(t=>t.number))};
+  for(const b of tabs.teams.querySelectorAll('[data-pick]'))paint(b);
+  list.replaceChildren();
+  if(!picks.length){
+   add(list,'li','Choose + Pick in Registered teams to rank potential partners here.','hint');
+   return;
+  }
+  picks.forEach((item,i)=>{
+   const n=item.number;
+   const row=add(list,'li',null,'pick-row');
+   row.classList.toggle('is-taken',!!item.taken);
+   add(row,'strong',String(i+1));
+   const team=add(row,'div',null,'pick-team');profileLink(team,n);
+   add(team,'small',names.get(n)||'');
+   const note=add(row,'input');note.placeholder='Strategy notes';note.value=item.note;
+   note.setAttribute('aria-label','Notes for '+n);
+   note.oninput=()=>{item.note=note.value;save()};
+   const controls=add(row,'div',null,'pick-controls');
+   function move(delta){
+    const target=i+delta;
+    if(!picks[target])return;
+    picks.splice(target,0,...picks.splice(i,1));
+    save();draw();
+    const buttons=list.children[target].querySelectorAll('.pick-controls button');
+    const next=buttons[delta<0?0:1];
+    (next.disabled?buttons[delta<0?1:0]:next).focus();
+   }
+   for(const delta of [-1,1]){
+    const b=add(controls,'button',delta<0?'\u2191':'\u2193');
+    b.setAttribute('aria-label','Move '+n+(delta<0?' up':' down'));
+    b.disabled=!picks[i+delta];b.onclick=()=>move(delta);
+   }
+   const taken=add(controls,'button',item.taken?'Taken':'Available');
+   taken.setAttribute('aria-pressed',String(!!item.taken));
+   taken.title=item.taken?'Mark available':'Mark taken';
+   taken.onclick=()=>{item.taken=!item.taken;save();draw();list.children[i].querySelector('.pick-controls [aria-pressed]').focus()};
+   const remove=add(controls,'button','\u00d7');remove.setAttribute('aria-label','Remove '+n);
+   remove.onclick=()=>{
+    if(item.note&&!confirm('Remove '+n+' and its pick list note?'))return;
+    picks.splice(i,1);save();draw();
+   };
+  });
+ }
+ status.textContent=writable?'This list stays in this browser for '+code+'.':'Saved list unavailable. Changes will only last until you leave.';
+ draw();
+ return (parent,n)=>{
+  const b=add(parent,'button',null,'pick-add');b.dataset.pick=n;paint(b);
+  b.onclick=()=>{
+   if(picks.some(t=>t.number===n)){$('compBoard-picks-tab').click();return}
+   picks.push({number:n,note:'',taken:false});const saved=save();draw();
+   if(!saved)$('compBoard-picks-tab').click();
+  };
+ };
+}
+function rosterPanel(teams,numbers,board,addPick){
  const wrap=add(board,'section',null,'rc-panel event-roster');
  const head=add(wrap,'div',null,'rc-head');
  add(head,'h3','Registered teams');
@@ -951,7 +1042,9 @@ function rosterPanel(teams,numbers,board){
   for(const t of shown.slice(page*15,page*15+15)){
    const row=add(body,'div',null,'rank-line');
    const identity=add(row,'div',null,'rank-identity');
-   profileLink(identity,t.number);
+   const numberCell=add(identity,'div');
+   profileLink(numberCell,t.number);
+   addPick(numberCell,t.number);
    const name=add(identity,'div');add(name,'strong',t.team_name||t.organization||'—');
    add(name,'small',[t.team_name&&t.organization,t.location].filter(Boolean).join(' · '));
    const score=add(row,'div',null,'rank-score');
@@ -1684,14 +1777,14 @@ comp.onsubmit=async e=>{
  const heading=add(board,'div',null,'rc-head');
  const title=add(heading,'div');add(title,'small',code);add(title,'h2',ev.name);bookmark(heading,code);
  const tabs=sections(board,'Event sections',[
-  ['overview','Overview'],['teams','Registered teams'],['schedule','Match schedule'],['bracket','Bracket'],['predictions','Predictions'],['ratings','Ratings'],['skills','Skills']
+  ['overview','Overview'],['teams','Registered teams'],['picks','Pick list'],['schedule','Match schedule'],['bracket','Bracket'],['predictions','Predictions'],['ratings','Ratings'],['skills','Skills']
  ]);
 
  const names=new Map((teams||[]).map(t=>[t.number?.toUpperCase(),t.team_name]));
  rememberCompetition({sku:code,name:ev.name||code});
  const trackPredictions=predictionTracker(tabs.predictions,ev,names);
  const updateSkills=eventSkills(tabs.skills,teams,ev.id);
- rosterPanel(teams,numbers,tabs.teams);
+ rosterPanel(teams,numbers,tabs.teams,pickList(tabs,code,names));
  const selectedTeams=new Set(numbers);
  let home=homeNumber(),personal=false;
  const live=add(title,'div',null,'event-watch');
