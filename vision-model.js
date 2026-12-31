@@ -83,16 +83,18 @@
   const controls = document.createElement('details');
   controls.className = 'toggle-model';
   controls.open = true;
-  controls.innerHTML = `<summary>Vision model — one ONNX file</summary>
-    <p class="hint">Combined model class order: 0 Toggle, 1 PIN, 2 Goals, 3 Matchloader (optional). Supports raw OBB exports at 640 or 960 with end2end=False and nms=False. Older Toggle-only or pins/goals models can be loaded individually.</p>
-    <label>Vision ONNX model <input type="file" accept=".onnx"></label>
+  controls.innerHTML = `<summary>Vision model · RoboCoach V3</summary>
+    <p class="hint">V3 loads automatically for analysis. Choose a different model below if needed. Combined model class order: 0 Toggle, 1 PIN, 2 Goals, 3 Matchloader (optional). Supports raw OBB exports at 640 or 960 with end2end=False and nms=False. Older Toggle-only or pins/goals models can be loaded individually.</p>
+    <label>Optional custom ONNX model <input type="file" accept=".onnx"></label>
     <label class="toggle-dev"><input type="checkbox" checked> Show pin, goal, and matchloader boxes</label>
     <label>Confidence <input type="range" min="0.05" max="0.9" step="0.05" value="0.25"></label>
     <label class="toggle-dev"><input type="checkbox" checked> Show stack matching</label>
     <p class="hint">Stack links are estimates. Dashed pin boxes are unmatched; ? means unclear color. Goal IDs apply to the current frame.</p>
     <div class="stack-summary" aria-label="Estimated stacks"></div>
     <button type="button" disabled>Unload model</button>
-    <p class="hint" role="status">No vision model loaded.</p>
+    <button type="button" class="vision-default">Use RoboCoach V3</button>
+    <button type="button" class="vision-saved" hidden>Use saved model</button>
+    <p class="hint" role="status">V3 ready to load when you analyze a video.</p>
     <fieldset><legend>Use detections for scoring</legend>
     <label class="toggle-dev"><input type="checkbox" class="vision-auto-assign" checked> Auto-assign goals from field layout</label>
     <p class="hint">Assign each real goal base to a scoring area. Assign both goals in a quadrant. Reassign after camera movement. Only assigned stacks with known colors update counts; missing/empty detections keep previous counts.</p>
@@ -117,6 +119,17 @@
   const undo=controls.querySelector('.vision-undo'), visionStatus=controls.querySelector('.vision-status');
   const areaNames=['Left','Right','Top','Bottom','Midfield'];
   let anchors=[],picking=false,pendingAreas=new Map(),undoCounts;
+  const useDefault = controls.querySelector('.vision-default');
+  const useSaved = controls.querySelector('.vision-saved');
+  let autoLoad = true;
+  const bundled = {
+    name: 'RoboCoach V3',
+    async arrayBuffer() {
+      const response = await fetch(new URL('./models/robocoach-v3.onnx', document.baseURI));
+      if (!response.ok) throw new Error('V3 download failed ('+response.status+'). Select Use RoboCoach V3 to retry.');
+      return response.arrayBuffer();
+    }
+  };
   const modelKey = 'robocoach-vision-onnx';
   const badge = byId('videoScoreBadge');
   let automaticToggles = false;
@@ -233,7 +246,7 @@
       updateBadge();
       anchors=[];undoCounts=undefined;undo.disabled=true;
       setAutomaticGoals(true);
-      automatic.checked = true;
+      automatic.checked = !!model && !model.builtin;
       visionStatus.textContent = 'Finding field layout for estimated scoring.';
     });
     for (const event of ['loadeddata','emptied','error']) source.addEventListener(event,updateBadge);
@@ -335,8 +348,9 @@
   }
   async function loadVisionModel(selected, remember=false) {
     if (!selected || loading) return;
-    loading = true; file.disabled = stop.disabled = true;
-    status.textContent = 'Loading vision model…';
+    autoLoad = false;
+    loading = true; file.disabled = stop.disabled = useDefault.disabled = useSaved.disabled = true;
+    status.textContent = 'Loading '+selected.name+'…';
     let session;
     try {
       const runtime = await loadToggleRuntime();
@@ -350,27 +364,31 @@
       if(!probe)throw lastError;
       const kind=probe.dims[1]>=8?'combined':probe.dims[1]===7?'pins-goals':'toggle-only';
       const old = model;
-      model = {session,runtime,size,kind}; session = undefined; generation++; clear(); lastRun=-Infinity;
+      model = {session,runtime,size,kind,builtin:selected===bundled}; session = undefined; generation++; clear(); lastRun=-Infinity;
       input.width=input.height=size;
       window.RoboCoachVision.loaded(kind);
       anchors=[];
       setAutomaticGoals(true);
-      automatic.checked = true;
-      if (remember) write([['videos',selected,modelKey]]).catch(console.warn);
+      automatic.checked = !model.builtin;
+      if (model.builtin) pauseAutomatic('V3 preview active. Enable live updates to change scoring counts.');
+      if (remember) write([['videos',selected,modelKey]]).then(() => offerSaved(selected)).catch(console.warn);
       // An old inference may still be finishing. Dispose after it releases its lock.
       if (old) retire(old);
       status.textContent = selected.name+' loaded · '+kind+' · '+size+'×'+size+'. Open a video or share a tab to preview.';
     } catch (error) { status.textContent = 'Could not load: '+String(error.message).slice(0,250); }
-    finally { if (session) await session.release(); loading = false; file.disabled = false; stop.disabled = !model; check(); }
+    finally { if (session) await session.release(); loading = false; file.disabled = useDefault.disabled = useSaved.disabled = false; stop.disabled = !model; check(); }
   }
   file.onchange = () => {
     const selected = file.files[0];
     file.value = '';
     return loadVisionModel(selected, true);
   };
-  read('videos','get',modelKey).then(saved => {
-    if (!model && !loading && saved) return loadVisionModel(saved);
-  }).catch(console.warn);
+  useDefault.onclick = () => loadVisionModel(bundled);
+  function offerSaved(saved) {
+    useSaved.hidden = !saved;
+    useSaved.onclick = () => loadVisionModel(saved);
+  }
+  read('videos','get',modelKey).then(offerSaved).catch(console.warn);
   function retire(old) {
     if (busy) { setTimeout(() => retire(old),100); return; }
     old.session.release().catch(console.error);
@@ -379,7 +397,7 @@
     pauseAutomatic('Model unloaded; counts kept for manual review.');
     const old = model; model = undefined; generation++; clear(); stop.disabled = true;
     window.RoboCoachVision.unload();
-    write([['videos',undefined,modelKey]]).catch(console.warn);
+    if (!old?.builtin) write([['videos',undefined,modelKey]]).then(() => offerSaved(null)).catch(console.warn);
     status.textContent = 'Vision model unloaded.'; if (old) retire(old);
   };
   visible.onchange = () => { generation++; clear(); draw(); check(); };
@@ -399,6 +417,8 @@
   }
   async function check() {
     const source = scoringVideo();
+    if (autoLoad && !model && !loading && !scorePanel.hidden && source?.readyState >= 2)
+      return loadVisionModel(bundled);
     if (busy || loading || !model || (scorePanel.hidden && !automatic.checked) || document.hidden ||
         !frozenLiveFrame.hidden || !source || source.readyState < 2 || source.seeking || performance.now()-lastRun < 1000) return;
     busy = true; lastRun = performance.now();
@@ -496,7 +516,7 @@
       describeStacks();
       if(automatic.checked && layoutReady)useCounts(true);
       draw();
-      status.textContent = active.kind+' · '+displayedToggles.length+' Toggles · '+boxes.filter(b=>b.classId===0).length+' pin halves · '+boxes.filter(b=>b.classId===1).length+
+      status.textContent = (active.builtin ? 'V3' : active.kind)+' · '+displayedToggles.length+' Toggles · '+boxes.filter(b=>b.classId===0).length+' pin halves · '+boxes.filter(b=>b.classId===1).length+
         ' goals'+(classCount===4?' · '+boxes.filter(b=>b.classId===2).length+' Matchloaders':'')+' · Confidence '+Number(threshold.value).toFixed(2)+'. Assigned stacks can update counts using the controls below.';
     } catch (error) {
       if (token === generation) { clear(); status.textContent = 'Preview failed: '+String(error.message).slice(0,200); }
@@ -540,9 +560,7 @@
     visible.checked = true;
     controls.open = true;
     if (!model && !loading) {
-      status.textContent = 'Choose a vision ONNX model to analyze this frame.';
-      file.click();
-      return;
+      return loadVisionModel(bundled);
     }
     lastRun = -Infinity;
     check();
