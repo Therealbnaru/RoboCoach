@@ -900,7 +900,77 @@ function scoreDetails(panel,p,s){
  if(p.historyMissing)add(box,'p','Some match history is missing.','hint');
 }
 const scoreMethod='Unofficial season rating. World Skills compares teams in the same grade. Each played non-practice match counts equally. Ties count as half a win. Point share is your alliance score divided by both scores combined. Five neutral matches pull both match measures toward 50. Partners and opponents affect the rating.';
-function pickList(tabs,code,names){
+function partnerRatings(tabs,ev,code,getGroups){
+ let observations,request=0;
+ const eventKeys=new Set([code,ev.name].filter(Boolean).map(simplify));
+ const teamOf=t=>String(t||'').trim().toUpperCase();
+ function paint(details){
+  const n=details.dataset.partner,home=homeNumber();
+  details.replaceChildren();
+  if(home===n){
+   details.open=false;
+   add(details,'summary','Your team');
+   add(details,'p','Your profile team is '+home+'.');
+   return;
+  }
+  const rated=(observations||[]).filter(e=>{
+   const score=Number(scoutRating(e,'compatibility'));
+   return teamOf(e.team)===n&&score>=1&&score<=10;
+  });
+  const local=rated.filter(e=>eventKeys.has(simplify(e.event)));
+  const sample=local.length?local:rated;
+  const source=local.length?'this event':'all scouting';
+  const score=sample.length?average(sample,'compatibility'):null;
+  const summary=add(details,'summary');
+  add(summary,'strong',score!=null?'Compatibility '+fmt(score)+'/10':
+   observations===undefined?'Checking scouting...':observations===null?'Scouting unavailable':'Compatibility unrated');
+  if(sample.length)add(summary,'span',sample.length+(sample.length===1?' rating':' ratings')+' / '+source);
+  const groups=getGroups();
+  if(home){
+   const paired=groups.flatMap(group=>group[1]).filter(g=>g.played&&g.round!==1&&
+    [g.red,g.blue].some(side=>side.includes(n)&&side.includes(home)));
+   const record=api.stats(paired,home);
+   add(summary,'span',record.count?record.record+' with '+home:'No shared results with '+home);
+   if(record.count)add(details,'p','Together at this event: '+record.record+' W-L-T, '+fmt(record.margin)+' average margin over '+record.count+(record.count===1?' match.':' matches.'));
+   if(groups.some(group=>group[3]))add(details,'p','Some division results are unavailable.');
+  }else add(details,'p','Set your team in Profile to see results together at this event.');
+  if(sample.length){
+   add(details,'p',local.length?'Average of compatibility ratings for this event.':'No ratings matched this event. Showing all saved compatibility ratings for this team.');
+   for(const e of sample){
+    const line=add(details,'div',null,'fit-entry');
+    add(line,'strong',scoutRating(e,'compatibility')+'/10');
+    add(line,'span',[e.event||'No event',e.match,e.scout].filter(Boolean).join(' / '));
+    if(e.notes)add(line,'small',e.notes);
+   }
+  }else if(observations)add(details,'p','Rate this team in Scouting to add a compatibility score.');
+  add(details,'button','Open Scouting','rc-link').onclick=()=>{
+   $('scoutView').click();
+   if(!scout.value.trim()&&!$('scoutForm').elements.notes.value.trim()){
+    scout.value=n;scout.dispatchEvent(new Event('input',{bubbles:true}));
+   }
+  };
+ }
+ function refresh(){
+  if(tabs.picks.isConnected&&!tabs.picks.hidden)tabs.picks.querySelectorAll('[data-partner]').forEach(paint);
+ }
+ async function load(){
+  if(tabs.picks.hidden||!tabs.picks.isConnected)return;
+  const id=++request;
+  let entries;
+  try{entries=await read('scouting','getAll')}catch{entries=null}
+  if(id!==request)return;
+  observations=entries;refresh();
+ }
+ tabs.picks.addEventListener('sectionopen',load);
+ const onReturn=()=>{if(!tabs.picks.isConnected)$('compView').removeEventListener('click',onReturn);else load()};
+ $('compView').addEventListener('click',onReturn);
+ return {refresh,attach(row,n){
+  const details=add(row,'details',null,'partner-fit');
+  details.dataset.partner=n;
+  paint(details);
+ }};
+}
+function pickList(tabs,code,names,partners){
  const key='robocoach.picks.v1.'+code;
  const box=add(tabs.picks,'section',null,'rc-panel pick-list');
  const head=add(box,'div',null,'rc-head');
@@ -972,6 +1042,7 @@ function pickList(tabs,code,names){
    taken.setAttribute('aria-pressed',String(!!item.taken));
    taken.title=item.taken?'Mark available':'Mark taken';
    taken.onclick=()=>{item.taken=!item.taken;save();draw();list.children[i].querySelector('.pick-controls [aria-pressed]').focus()};
+   partners.attach(row,n);
    const remove=add(controls,'button','\u00d7');remove.setAttribute('aria-label','Remove '+n);
    remove.onclick=()=>{
     if(item.note&&!confirm('Remove '+n+' and its pick list note?'))return;
@@ -1784,7 +1855,9 @@ comp.onsubmit=async e=>{
  rememberCompetition({sku:code,name:ev.name||code});
  const trackPredictions=predictionTracker(tabs.predictions,ev,names);
  const updateSkills=eventSkills(tabs.skills,teams,ev.id);
- rosterPanel(teams,numbers,tabs.teams,pickList(tabs,code,names));
+ let current=initial;
+ const partners=partnerRatings(tabs,ev,code,()=>current);
+ rosterPanel(teams,numbers,tabs.teams,pickList(tabs,code,names,partners));
  const selectedTeams=new Set(numbers);
  let home=homeNumber(),personal=false;
  const live=add(title,'div',null,'event-watch');
@@ -1794,7 +1867,7 @@ comp.onsubmit=async e=>{
  const caption=add(label,'span');
  const hint=add(live,'span');
  hint.textContent='Checks every 65s while visible';
- let current=initial,busy=false,dismissed='';
+ let busy=false,dismissed='';
  const signature=data=>JSON.stringify(data,(_,value)=>value instanceof Map?[...value]:value);
  let previous=signature(initial);
  function alertTeam(){
@@ -1866,7 +1939,7 @@ comp.onsubmit=async e=>{
    const sig=signature(next);
    if(sig!==previous){
     redraw(next);
-    previous=sig;current=next;
+    previous=sig;current=next;partners.refresh();
    }
    checked();alertTeam();
   }catch{if(id===lookup)status.textContent='Update failed. Retrying soon.'}

@@ -27,10 +27,27 @@ async function test(){
   await p.click('#compBoard-picks-tab');
  }
  const rows=p.locator('.pick-row');
+ await p.evaluate(async()=>{
+  localStorage.setItem('robocoach.profile',JSON.stringify({team:'1A'}));
+  const entries=[
+   {team:'2B',event:'RE-V5RC-26-4498',compatibility:'9',notes:'Left lane'},
+   {team:'2b',event:'Test event',compatibility:'7'},
+   {team:'2B',event:'Other',compatibility:'1'},
+   {team:'3C',event:'Other',fit:3}
+  ];
+  await write(entries.map((e,i)=>['scouting',{id:'fit-'+i,...e}]));
+ });
  await event('RE-V5RC-26-4498');
  await p.getByText('Add teams',{exact:true}).click();
  for(const n of ['1A','2B','3C'])await p.locator('[data-pick="'+n+'"]').click();
  await p.click('#compBoard-picks-tab');
+ const fit=p.locator('[data-partner="2B"]');
+ await fit.getByText('Compatibility 8/10',{exact:true}).waitFor();
+ assert.match(await fit.innerText(),/2 ratings.*this event/);
+ assert.match(await fit.innerText(),/1.1.0 with 1A/);
+ assert.match(await rows.last().innerText(),/6\/10.*1 rating.*all scouting/s);
+ await fit.locator('summary').click();
+ assert.match(await fit.innerText(),/Left lane/);
  await p.getByLabel('Notes for 2B').fill('Strong defense');
  await p.getByLabel('Move 2B up').click();
  await rows.last().getByText('Available').click();
