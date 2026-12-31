@@ -382,7 +382,7 @@ function briefingTeam(parent,t,g,names,scouting,profile,home){
  });
 }
 const savedPredictions=new WeakMap();
-function predictionTracker(panel,ev,names){
+function predictionTracker(panel,ev,names,offline){
  const box=add(panel,'section',null,'rc-panel prediction-log');
  const header=add(box,'div',null,'rc-head');
  add(header,'h3','Prediction accuracy');
@@ -460,7 +460,7 @@ function predictionTracker(panel,ev,names){
       row.snapshot=prior;savedPredictions.set(g,prior);
      }
     }
-    if(missing||failed||g.played||g.actual||!(start>Date.now())||remaining<=0)continue;
+    if(offline||missing||failed||g.played||g.actual||!(start>Date.now())||remaining<=0)continue;
     remaining--;
     if(prior)continue;
     const pair=matchup(g,games).projection,at=Date.now();
@@ -549,7 +549,7 @@ async function localStandings(id){
  }
  return scores;
 }
-function eventSkills(panel,teams,id){
+function eventSkills(panel,teams,id,snapshot){
  const box=add(panel,'section',null,'rc-panel');
  const title=add(box,'h3','Event Skills'),note=add(box,'p');
  const tools=add(box,'div',null,'rc-actions');
@@ -566,6 +566,7 @@ function eventSkills(panel,teams,id){
  const info=add(box,'p');info.setAttribute('role','status');
  const list=add(box,'div');
  let run=0;
+ if(snapshot){source.disabled=true;refresh.hidden=true}
  async function load(background){
   const token=++run,local=source.selectedIndex===0;
   title.textContent=source.value;
@@ -576,7 +577,8 @@ function eventSkills(panel,teams,id){
   search.oninput=sort.onchange=grade.onchange=null;
   }
   try{
-   const scores=local?await localStandings(id):await api.skills();
+   if(snapshot&&!snapshot.skills){info.textContent="Skills were unavailable when saved.";return}
+   const scores=snapshot?new Map(snapshot.skills):local?await localStandings(id):await api.skills();
    if(token!==run)return;
    const roster=new Map((teams||[]).filter(t=>t.number).map(t=>[t.number.toUpperCase(),t]));
    if(local)for(const n of scores.keys())if(!roster.has(n))roster.set(n,{});
@@ -1061,7 +1063,7 @@ function pickList(tabs,code,names,partners){
   };
  };
 }
-function rosterPanel(teams,numbers,board,addPick){
+function rosterPanel(teams,numbers,board,addPick,offline){
  const wrap=add(board,'section',null,'rc-panel event-roster');
  const head=add(wrap,'div',null,'rc-head');
  add(head,'h3','Registered teams');
@@ -1176,7 +1178,8 @@ function rosterPanel(teams,numbers,board,addPick){
    add(status,'button','Retry').onclick=()=>load();
   }
  }
- board.addEventListener('sectionopen',load,{once:true});
+ if(offline){select.value='number';select.onchange();status.textContent='Season ratings require a live lookup.'}
+ else board.addEventListener('sectionopen',load,{once:true});
 }
 function validDay(day){
  return typeof day==='string' && /^20\d\d-\d\d-\d\d$/.test(day) && Number.isFinite(Date.parse(day)) && new Date(day).toISOString().slice(0,10)===day
@@ -1801,7 +1804,76 @@ async function browse(){
  if(events.length>limit)add(listing,'button','Show more events').onclick=()=>{limit+=12;browse()};
  }catch(err){if(id===calendarId)listing.textContent=err.message||'Calendar unavailable. Enter an event code above to open it directly.'}
 }
+const copies=()=>caches.open('robocoach-events-v1');
+const copyKey=sku=>'./offline-events/'+encodeURIComponent(sku);
+let requestedCopy=null;
+const shelf=document.createElement('section');
+directory.prepend(shelf);
+async function showCopies(){
+ if(!('caches' in window))return;
+ try{
+  const cache=await copies(),keys=await cache.keys();
+  const events=await Promise.all(keys.map(async key=>(await cache.match(key))?.json()));
+  shelf.replaceChildren();
+  if(events.length)add(shelf,'h3','Offline events');
+  for(const item of events.filter(Boolean).sort((a,b)=>b.saved-a.saved)){
+   const row=add(shelf,'div',null,'rc-head');
+   add(row,'button',item.ev.name).onclick=()=>{
+    requestedCopy=item;
+    comp.elements.event.value=item.ev.sku;
+    comp.elements.teams.value='';
+    comp.requestSubmit();
+   };
+   add(row,'small',new Date(item.saved).toLocaleString());
+   add(row,'button','Remove').onclick=async()=>{
+    await cache.delete(copyKey(item.ev.sku));
+    showCopies();
+   };
+  }
+ }catch{ shelf.replaceChildren() }
+}
+async function saveShell(){
+ await navigator.serviceWorker.register('./offline-worker.js');
+ await navigator.serviceWorker.ready;
+ const html=await fetch('./index.html',{cache:'reload'});
+ if(!html.ok)throw Error('Page unavailable');
+ const source=await html.clone().text();
+ const assets=[...source.matchAll(/(?:src|href)="(\.\/[\w.-]+\.(?:css|js)\?[^"]+)"/g)].map(m=>m[1]);
+ if(!assets.some(path=>path.startsWith('./insights.js?')))throw Error('Missing event app');
+ const cache=await caches.open('robocoach-shell-v1');
+ await cache.addAll(assets.map(path=>new Request(new URL(path,location.href),{cache:'reload'})));
+ await cache.put('./index.html',html);
+}
+function offlineActions(heading,snapshot,ev,teams,getGroups){
+ if(!('serviceWorker' in navigator)||!('caches' in window))return;
+ const tools=add(heading,'div',null,'rc-head');
+ const note=add(tools,'small');
+ note.setAttribute('role','status');
+ if(snapshot){
+  note.textContent='Offline copy \u00b7 '+new Date(snapshot.saved).toLocaleString()+' \u00b7 Updates paused';
+  add(tools,'button','Open live').onclick=()=>{if(navigator.onLine)comp.requestSubmit();else note.textContent='Still offline. Saved '+new Date(snapshot.saved).toLocaleString()};
+  return;
+ }
+ const save=add(tools,'button','Save offline');
+ save.onclick=async()=>{
+  const groups=getGroups();
+  if(!teams||groups.some(g=>g[3]||g[4])){note.textContent='Incomplete event. Retry once all divisions load.';return}
+  save.disabled=true;note.textContent='Saving on this device...';
+  try{
+   const saved=Date.now();
+   const [skills]=await Promise.all([localStandings(ev.id).catch(()=>null),saveShell()]);
+   const payload=JSON.stringify({ev,teams,groups,skills,saved},(_,v)=>v instanceof Map?[...v]:v);
+   await (await copies()).put(copyKey(ev.sku),new Response(payload));
+   note.textContent=skills?'Saved on this device':'Saved without Skills';
+   save.textContent='Update offline copy';
+   showCopies();
+  }catch{note.textContent='Could not save. Check connection and browser storage.'}
+  finally{save.disabled=false}
+ };
+}
+showCopies();
 function calendarView(){
+ showCopies();
  currentCompetition.hidden=false;
  rememberPanel(board.id,null);
  stopUpdates();lookup++;cs.textContent='';board.replaceChildren();directory.hidden=false;limit=12;browse();
@@ -1915,6 +1987,7 @@ comp.onsubmit=async e=>{
  const restoredEvent=resumeEvent;resumeEvent=null;
  rememberPanel(board.id,{code,teams:numbers.join(', '),section:restoredEvent?.section});
  currentCompetition.hidden=true;
+ const explicit=requestedCopy;requestedCopy=null;
  directory.hidden=true;calendarId++;board.replaceChildren();cs.textContent='Loading divisions…';
  try{
  if(!/^(RE-V5RC|VE-V5)-\d{2}-\d{4,6}$/.test(code)){
@@ -1922,18 +1995,24 @@ comp.onsubmit=async e=>{
   if(matches.length!==1)throw Error('Choose a competition from the suggestions or enter its full code.');
   code=matches[0].sku;if(id!==lookup)return;comp.elements.event.value=code;
  }
- if(numbers.length){
+ let snapshot=explicit;
+ if(!snapshot&&!navigator.onLine){
+  const cache=await copies();
+  snapshot=await (await cache.match(copyKey(code)))?.json();
+  if(!snapshot)throw Error('Offline. Clear search to view saved events.');
+ }
+ if(numbers.length&&!snapshot){
   const shared=await sharedEvents();if(id!==lookup)return;
   if(!shared.has(code)){directory.hidden=false;cs.textContent='This event is not listed for every selected team.';browse();return}
  }
- const ev=(await api.get('events?sku='+encodeURIComponent(code))).data.find(t=>t.sku===code);
+ const ev=snapshot?.ev||(await api.get('events?sku='+encodeURIComponent(code))).data.find(t=>t.sku===code);
  if(!ev)throw Error('Event not found. Check the event code.');
  const loadGroups=()=>Promise.all((ev.divisions||[]).map(async d=>{
  const path='events/'+ev.id+'/divisions/'+d.id;
  const [matches,rankings]=await Promise.all([api.pages(path+'/matches').catch(()=>null),api.pages(path+'/rankings').catch(()=>null)]);
  return [d.name,(matches||[]).map(api.game).filter(g=>g.round!==1),new Map((rankings||[]).filter(r=>r.team?.name).map(r=>[r.team.name.toUpperCase(),r])),matches===null,rankings===null];
  }));
- const [teams,initial]=await Promise.all([api.pages('events/'+ev.id+'/teams').catch(()=>null),loadGroups()]);
+ const [teams,initial]=snapshot?[snapshot.teams,snapshot.groups.map(([name,games,ranks,...flags])=>[name,games,new Map(ranks),...flags])]:await Promise.all([api.pages('events/'+ev.id+'/teams').catch(()=>null),loadGroups()]);
  if(id!==lookup)return;
  cs.textContent='';
  const heading=add(board,'div',null,'rc-head');
@@ -1944,11 +2023,12 @@ comp.onsubmit=async e=>{
 
  const names=new Map((teams||[]).map(t=>[t.number?.toUpperCase(),t.team_name]));
  rememberCompetition({sku:code,name:ev.name||code});
- const trackPredictions=predictionTracker(tabs.predictions,ev,names);
- const updateSkills=eventSkills(tabs.skills,teams,ev.id);
+ const trackPredictions=predictionTracker(tabs.predictions,ev,names,!!snapshot);
+ const updateSkills=eventSkills(tabs.skills,teams,ev.id,snapshot);
  let current=initial;
+ offlineActions(heading,snapshot,ev,teams,()=>current);
  const partners=partnerRatings(tabs,ev,code,()=>current);
- rosterPanel(teams,numbers,tabs.teams,pickList(tabs,code,names,partners));
+ rosterPanel(teams,numbers,tabs.teams,pickList(tabs,code,names,partners),!!snapshot);
  const selectedTeams=new Set(numbers);
  let home=homeNumber(),personal=false;
  const live=add(title,'div',null,'event-watch');
@@ -1984,7 +2064,7 @@ comp.onsubmit=async e=>{
    return;
   }
  }
- refreshAlerts=alertTeam;
+ if(snapshot)live.remove();else refreshAlerts=alertTeam;
  alerts.onchange=()=>{dismissed='';alertTeam()};
  function checked(){
   status.textContent=current.some(g=>g[3]||g[4])?'Partial update. Retrying soon.':'Checked '+new Date().toLocaleTimeString();
@@ -2039,8 +2119,7 @@ comp.onsubmit=async e=>{
  renderGames(initial);
  if(restoredEvent?.section&&tabs[restoredEvent.section])tabs.select(restoredEvent.section);
  else if(numbers.length)tabs.select('schedule');
- checked();alertTeam();
- eventTimer=setInterval(updateEvent,65000);
+ if(!snapshot){checked();alertTeam();eventTimer=setInterval(updateEvent,65000)}
  function renderGames(groups){
  trackPredictions(groups);
  const all=groups.flatMap(g=>g[1]);
