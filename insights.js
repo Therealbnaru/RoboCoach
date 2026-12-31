@@ -236,6 +236,50 @@ async function upcoming(panel,p){
  }catch{message.textContent='Could not load registrations. Try the team lookup again.'}
 }
 // Reconstruct from this division only. Never use final rankings or the target score.
+function scheduleStrength(games){
+ const schedules=new Map();
+ for(const g of games){
+  const lineup=[...g.red,...g.blue];
+  if(g.round!==2||g.red.length!==2||g.blue.length!==2||!lineup.every(Boolean)||new Set(lineup).size!==4)continue;
+  for(const n of lineup){
+   if(!schedules.has(n))schedules.set(n,[]);
+   schedules.get(n).push(g);
+  }
+ }
+ const ratings=new Map();
+ for(const [n,schedule] of schedules){
+  // A team's own matches cannot influence the ratings of its partners or opponents.
+  const shared=new Set(schedule),cache=new Map();
+  let known=0;
+  function rate(other){
+   if(!cache.has(other)){
+    let count=0,wins=0;
+    for(const g of schedules.get(other)){
+     if(!g.played||shared.has(g))continue;
+     count++;
+     const margin=g.red.includes(other)?g.r-g.b:g.b-g.r;
+     wins+=margin>0?1:margin===0?0.5:0;
+    }
+    cache.set(other,{count,value:100*(wins+1)/(count+2)});
+   }
+   const stat=cache.get(other);
+   if(stat.count)known++;
+   return stat.value;
+  }
+  let partners=0,opponents=0;
+  for(const g of schedule){
+   const red=g.red.includes(n);
+   partners+=rate((red?g.red:g.blue).find(t=>t!==n));
+   const [a,b]=red?g.blue:g.red;
+   opponents+=(rate(a)+rate(b))/2;
+  }
+  partners/=schedule.length;
+  opponents/=schedule.length;
+  ratings.set(n,{n,partners,opponents,known,slots:3*schedule.length,games:schedule.length,
+   strength:known?opponents-partners:null});
+ }
+ return ratings;
+}
 function matchup(g,games){
  const start=Date.parse(g.actual||g.time||g.scheduled);
  const complete=m=>m.red.length===2&&m.blue.length===2&&
@@ -1671,27 +1715,58 @@ comp.onsubmit=async e=>{
  }
  if(!rows.length)continue;
  add(tabs.schedule,'h3',name+' · '+rows.length+' matches');
+ const strength=scheduleStrength(games);
  const ranks=api.ratings(games).filter(r=>!numbers.length||numbers.includes(r.n));
- if(ranks.length){
+ const field=[...strength.values()].filter(r=>!numbers.length||numbers.includes(r.n));
+ if(ranks.length||field.length){
   const detail=add(tabs.ratings,'details');detail.open=true;
-  add(detail,'summary',name+' · Qualification ratings · '+ranks.length+' teams');
-  add(detail,'p','Estimates from two-team alliances. OPR estimates points scored, DPR estimates opponent points, and CCWM is their difference. Early results can be noisy.','hint');
+  add(detail,'summary',name+' · Qualification ratings · '+field.length+' teams');
+  const ratingHelp=add(detail,'p','Estimates from two-team alliances. OPR estimates points scored, DPR estimates opponent points, and CCWM is their difference. Early results can be noisy.','hint');
   const standings=add(detail,'div');
   const sort=add(detail,'select');sort.setAttribute('aria-label','Sort division standings');
-  for(const key of ['Rank','CCWM','OPR','DPR','WP'])add(sort,'option',key);
+  const difficulty='Schedule strength';
+  for(const key of ['Rank',difficulty,'CCWM','OPR','DPR','WP'])add(sort,'option',key);
+  if(!ranks.length){
+   sort.value=difficulty;
+   for(const opt of sort.options)opt.disabled=opt.value!==difficulty;
+  }
+  const help=add(detail,'details');
+  add(help,'summary','How schedule strength works');
+  add(help,'p','Across all posted two-on-two qualifiers, subtract average partner win rate from average opponent win rate. Positive means a harder draw. The gap is in percentage points, not a prediction of your score.');
+  add(help,'p','Only completed qualifiers in this division count toward win rates. For each team, we exclude all games it played in. Ties count half. We add one win and one loss per partner or opponent to temper short records.');
+  add(help,'p','Coverage counts partner and opponent slots with independent results, including repeat appearances. Unknown slots use 50%. No coverage means no rating. Early estimates may change substantially.');
+  detail.insertBefore(help,standings);
+  const gap=r=>r?.strength==null?null:(r.strength>=0.05?'+':'')+fmt(Math.abs(r.strength)<0.05?0:r.strength)+' pp';
   const showRanks=()=>{
   standings.replaceChildren();
+  const byStrength=sort.value===difficulty;
+  ratingHelp.hidden=byStrength;
+  if(byStrength){
+   add(standings,'p','Hardest draw first. Positive gaps mean stronger opponents than partners. Check coverage before comparing teams.','hint');
+   const ordered=field.slice().sort((a,b)=>(b.strength??-Infinity)-(a.strength??-Infinity)||a.n.localeCompare(b.n,'en',{numeric:true}));
+   table(standings,['Team','Strength','Opponents','Partners','Coverage','Qualifiers','Rank'],ordered.map(r=>[
+    r.n,gap(r),r.known?fmt(r.opponents)+'%':null,r.known?fmt(r.partners)+'%':null,
+    r.known+' / '+r.slots,r.games,ranking.get(r.n)?.rank
+   ]));
+  }else{
   const value=r=>({Rank:ranking.get(r.n)?.rank??Infinity,WP:ranking.get(r.n)?.wp??-1,OPR:r.opr,DPR:r.dpr,CCWM:r.ccwm})[sort.value];
   const ordered=ranks.slice().sort((a,b)=>(['Rank','DPR'].includes(sort.value)?1:-1)*(value(a)-value(b)));
-  table(standings,['Team','Rank','W–L–T','WP','AP','SP','OPR','DPR','CCWM'],ordered.map(r=>{
+  table(standings,['Team','Rank','W–L–T','Strength','WP','AP','SP','OPR','DPR','CCWM'],ordered.map(r=>{
     const official=ranking.get(r.n);
-    return [r.n,official?.rank,official?[official.wins,official.losses,official.ties].join('–'):record(r.n),official?.wp,official?.ap,official?.sp,fmt(r.opr),fmt(r.dpr),fmt(r.ccwm)];
+    return [r.n,official?.rank,official?[official.wins,official.losses,official.ties].join('–'):record(r.n),gap(strength.get(r.n)),official?.wp,official?.ap,official?.sp,fmt(r.opr),fmt(r.dpr),fmt(r.ccwm)];
   }));
+  }
+  if(!byStrength){
+   const th=standings.querySelector('th:nth-child(4)');
+   th.replaceChildren();
+   const button=add(th,'button','Schedule strength','rc-link');
+   button.onclick=()=>{sort.value=difficulty;showRanks();sort.focus({preventScroll:true})};
+  }
   for(const td of standings.querySelectorAll('tbody td:first-child')){
    const n=td.textContent;td.replaceChildren();profileLink(td,n);
   }
   };
-  sort.onchange=showRanks;showRanks();detail.insertBefore(sort,standings);
+  sort.onchange=showRanks;showRanks();detail.insertBefore(sort,help);
   const leaders=ranks.filter(r=>r.opr>0).sort((a,b)=>b.opr-a.opr).slice(0,5);
   if(leaders.length){
    add(detail,'h4','Top offensive ratings');
