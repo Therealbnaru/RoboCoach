@@ -70,3 +70,12 @@
 #scoutPlanner h2{margin-bottom:14px}
 #scoutFeedback:empty{display:none}
 #scoutFeedback{color:#ffbb59}
+
+.scout-results-actions{flex-wrap:wrap}
+dialog.scout-exchange{box-sizing:border-box;width:min(470px,94vw);max-height:85dvh;overflow:auto;overflow-wrap:anywhere;padding:22px}
+.scout-exchange h2{font-size:21px;margin:0 0 16px}
+.scout-exchange label{display:flex;align-items:center;gap:10px;font-size:14px}
+.scout-exchange select{min-width:0;flex:1}
+.scout-exchange p{font-size:14px;line-height:1.5;color:#ced0d5}
+.scout-exchange .rc-actions{justify-content:flex-end;flex-wrap:wrap}
+.scout-exchange .rc-actions button:not(:first-child):enabled{background:#ffbd59;color:#141416}

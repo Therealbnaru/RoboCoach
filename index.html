@@ -5,7 +5,7 @@
 <title>RoboCoach · Match review and scouting</title>
 <link rel="stylesheet" href="./styles.css?v=graphite-2">
 <link rel="stylesheet" href="./insights.css?v=compare-1">
-<link rel="stylesheet" href="./workspace.css?v=graphite-1">
+<link rel="stylesheet" href="./workspace.css?v=share-1">
 <link rel="stylesheet" href="./replays.css?v=graphite-1">
 <style>
 #videoReview.clip-review :is(#video,#empty,.volume-control,#analyzeVideo,#videoScoreBadge,#shareLiveTab,#openYouTube){display:none}
@@ -132,7 +132,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#b9babd); f
 <input id="hubQuery" type="search" aria-label="Search teams or events" placeholder="Search teams or events" maxlength="120" aria-keyshortcuts="Control+k Meta+k">
 <kbd>Ctrl K</kbd>
 </form>
-<span id="appVersion" class="app-version" aria-label="RoboCoach version 2026.12.23.72">v2026.12.23.72</span>
+<span id="appVersion" class="app-version" aria-label="RoboCoach version 2026.12.23.73">v2026.12.23.73</span>
 <button id="profileView" aria-label="Robot Profile" title="Robot Profile" aria-pressed="false"><svg viewBox="0 0 28 28" aria-hidden="true">
 <path d="M3 9 9 4h10l6 5v11l-6 4H9l-6-4Z" fill="#ffbb59" stroke="none"/>
 <path d="M6 11 9 9h10l3 2v6l-3 2H9l-3-2Z" fill="#17181b" stroke="none"/>
@@ -257,20 +257,20 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#b9babd); f
 <div class="scout-results-heading">
 <h2>Scouting results</h2>
 <div class="scout-results-actions">
+<button type="button" id="exportScout">Share reports</button>
+<button type="button" id="loadReports">Import reports</button>
 <details id="scoutDataMenu"><summary>Data</summary>
 <div class="scout-data-options">
 <button type="button" data-picker="importSkills">Import World Skills CSV</button>
-<button type="button" data-picker="importScout">Import scouting entries</button>
-<button type="button" id="exportScout">Export scouting entries</button>
 </div></details>
 <button type="button" id="scoutFullscreen" aria-pressed="false">Fullscreen</button>
 </div></div>
 <div class="scout-filters"><label>Event <select id="scoutEvent"></select></label>
 <label>Sort by <select id="scoutSort"><option value="autonomous">Average autonomous</option><option value="scoring">Average scoring</option><option value="driving">Average game sense / driving</option><option value="compatibility">Average compatibility</option><option value="skillsRank">World Skills rank</option><option value="team">Team number</option></select></label></div>
 <input id="importSkills" type="file" accept=".csv,text/csv" hidden>
-<input id="importScout" type="file" accept=".json,application/json" hidden>
+<input id="importScout" multiple type="file" accept=".json,application/json" hidden>
 </div>
-<p id="scoutStatus" class="hint" role="status">Entries are saved in this browser. Use export and import to combine scouts’ entries across devices.</p>
+<p id="scoutStatus" class="hint" role="status">Entries are saved in this browser. Share reports or import files from your teammates.</p>
 <div class="scout-results" tabindex="0" role="region" aria-label="Scouting results"><table><thead><tr><th>Team</th><th>Scoring / 10</th><th>Driving / 10</th><th>Autonomous / 10</th><th>Compatibility / 10</th><th>World Skills rank</th><th>World Skills score</th><th>Entries</th></tr></thead><tbody id="scoutRows"></tbody></table></div></section>
 </div>
 <section class="route-planner" id="scoutPlanner" aria-label="Field path planner">
@@ -397,7 +397,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#b9babd); f
 <script src="./override-scoring.js?v=allpins-v3-1"></script>
 <script src="./match-archive.js?v=1"></script>
 <script src="./rules.js?v=1"></script>
-<script src="./app.js?v=27"></script>
+<script src="./app.js?v=28"></script>
 <script src="./teams.js?v=1"></script><script src="./competition.js?v=2"></script><script src="./replays.js?v=16"></script><script src="./insights.js?v=36"></script>
 <script src="./scrim.js?v=3"></script>
 <script>

@@ -2866,53 +2866,168 @@ scoutForm.onsubmit = async event => {
     resetScoutForm();
   }
 };
+function cleanScoutReport(item) {
+  if (!item || typeof item.id !== 'string' || !item.id || typeof item.team !== 'string' || !item.team.trim() ||
+      !['Match observation', 'Pit interview'].includes(item.kind)) throw new Error('The export contains an invalid scouting entry.');
+  const entry = {id: item.id};
+  for (const key of ['fit','points','partner','result','alliance','short','tall','yellow','toggles','loads','midfield','backup','attempts','claim','auton','driver','role']) {
+    if (typeof item[key] === 'string') entry[key] = item[key];
+  }
+  if (!/^[1-5]$/.test(entry.fit ?? '')) delete entry.fit;
+  for (const control of scoutControls) {
+    const value = item[control.name];
+    if (typeof value !== 'string') continue;
+    if (control.type === 'number' && value !== '' && (!Number.isSafeInteger(Number(value)) || Number(value) < 1 || Number(value) > 10)) continue;
+    if (control.tagName === 'SELECT' && control.name !== 'event' && ![...control.options].some(option => option.value === value)) continue;
+    entry[control.name] = value.trim();
+  }
+  entry.team = item.team.trim().toUpperCase();
+  if (entry.kind === 'Pit interview') delete entry.points;
+  entry.route = validateRoute(item.route);
+  entry.autonRoutes = normalizeScoutRoutes(item.autonRoutes);
+  for (const id of Object.keys(autoFields)) entry[id] = cleanAutos(item[id]);
+  return entry;
+}
+
+function reportCount(value, singular) {
+  return value+' '+singular+(value===1?'':'s');
+}
+
+function scoutExchange(title) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'scout-exchange';
+  dialog.setAttribute('aria-label',title);
+  document.body.append(dialog);
+  const append = (tag,text,parent=dialog) => {
+    const el = document.createElement(tag);
+    if (text != null) el.textContent = text;
+    parent.append(el);
+    return el;
+  };
+  append('h2',title);
+  const body = append('div');
+  const status = append('p');
+  status.setAttribute('role','status');
+  const actions = append('div',null);
+  actions.className = 'rc-actions';
+  append('button','Cancel',actions).onclick = () => dialog.close();
+  dialog.onclose = () => dialog.remove();
+  return {dialog,append,body,status,actions};
+}
+
 byId('exportScout').onclick = async () => {
   try {
-    const entries = await read('scouting', 'getAll');
-    const objectUrl = URL.createObjectURL(new Blob([JSON.stringify({version: 1, entries}, null, 2)], {type: 'application/json'}));
-    const link = document.createElement('a');
-    link.href = objectUrl;
-    link.download = 'robocoach-scouting.json';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-  } catch (error) { reportScoutError(error); }
-};
-byId('importScout').onchange = async event => {
-  const input = event.target;
-  const source = input.files[0];
-  input.value = '';
-  if (!source) return;
-  try {
-    const data = JSON.parse(await source.text());
-    if (data.version !== 1 || !Array.isArray(data.entries)) throw new Error('Choose a RoboCoach scouting export.');
-    const ids = new Set((await read('scouting', 'getAll')).map(entry => entry.id));
-    const entries = [];
-    for (const item of data.entries) {
-      if (!item || typeof item.id !== 'string' || !item.id || typeof item.team !== 'string' || !item.team.trim() ||
-          !['Match observation', 'Pit interview'].includes(item.kind)) throw new Error('The export contains an invalid scouting entry.');
-      if (ids.has(item.id)) continue;
-      ids.add(item.id);
-      const entry = {id: item.id};
-      for (const key of ['fit','points','partner','result','alliance','short','tall','yellow','toggles','loads','midfield','backup','attempts','claim','auton','driver','role']) {
-        if (typeof item[key] === 'string') entry[key] = item[key];
-      }
-      if (!/^[1-5]$/.test(entry.fit ?? '')) delete entry.fit;
-      for (const control of scoutControls) {
-        const value = item[control.name];
-        if (typeof value !== 'string') continue;
-        if (control.type === 'number' && value !== '' && (!Number.isSafeInteger(Number(value)) || Number(value) < 1 || Number(value) > 10)) continue;
-        if (control.tagName === 'SELECT' && control.name !== 'event' && ![...control.options].some(option => option.value === value)) continue;
-        entry[control.name] = value.trim();
-      }
-      entry.team = item.team.trim().toUpperCase();
-      if (entry.kind === 'Pit interview') delete entry.points;
-      entry.route = validateRoute(item.route);
-      entry.autonRoutes = normalizeScoutRoutes(item.autonRoutes);
-      for (const id of Object.keys(autoFields)) entry[id] = cleanAutos(item[id]);
-      entries.push(entry);
+    const entries = await read('scouting','getAll');
+    if (!entries.length) { scoutStatus.textContent = 'Save a scouting report before sharing.'; return; }
+    const {dialog,append,body,status,actions} = scoutExchange('Share scouting reports');
+    const label = append('label','Event',body);
+    const scope = append('select',null,label);
+    const names = [...new Set(entries.map(e=>e.event||''))].sort();
+    scope.add(new Option('All events','all'));
+    names.forEach((name,i)=>scope.add(new Option(name||'No event',String(i))));
+    if (scoutEvent.value && names.includes(scoutEvent.value)) scope.value = String(names.indexOf(scoutEvent.value));
+    else if (names.length===1) scope.value = '0';
+    const count = append('p',null,body);
+    const option = append('label',null,body);
+    const files = append('input',null,option);
+    files.type = 'checkbox';
+    option.append(' Include attached route files');
+    append('p','Includes scout names, match notes, ratings and drawn routes. Only send to people you trust.',body);
+    const download = append('button','Download JSON',actions);
+    const share = append('button','Share file',actions);
+    let file;
+    function preview() {
+      const all = scope.value==='all';
+      const selected = entries.filter(e=>all||(e.event||'')===names[+scope.value]);
+      const reports = selected.map(e=>files.checked?e:{...e,autonRoutes:e.autonRoutes?.map(route=>({...route,file:null}))});
+      const teams = new Set(selected.map(e=>e.team));
+      count.textContent = reportCount(reports.length,'report')+' / '+reportCount(teams.size,'team');
+      option.hidden = !selected.some(e=>e.autonRoutes?.some(r=>r.file));
+      const name = (all?'all-events':names[+scope.value]||'no-event').replace(/[^a-z0-9_-]+/gi,'-').slice(0,60);
+      file = new File([JSON.stringify({version:1,entries:reports})],'robocoach-scouting-'+name+'.json',{type:'application/json'});
+      share.hidden = !navigator.share || !navigator.canShare?.({files:[file]});
+      status.textContent = 'Teammates can load this file in Scouting > Results > Import reports.';
     }
-    await saveScoutEntries(entries, 'Imported ' + entries.length + ' new entries.');
-  } catch (error) { reportScoutError(error); }
+    scope.onchange = files.onchange = preview;
+    preview();
+    download.onclick = () => {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(file);link.download = file.name;link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),5000);
+      dialog.close();
+    };
+    share.onclick = async () => {
+      try { await navigator.share({files:[file],title:'RoboCoach scouting'});dialog.close(); }
+      catch(error){ if(error.name!=='AbortError') status.textContent='Sharing unavailable. Download the file instead.'; }
+    };
+    dialog.showModal();
+  } catch(error) { reportScoutError(error); }
+};
+
+byId('loadReports').onclick = () => byId('importScout').click();
+byId('importScout').onchange = async event => {
+  const sources = [...event.target.files];
+  event.target.value = '';
+  if (!sources.length) return;
+  try {
+    const local = new Map((await read('scouting','getAll')).map(e=>[e.id,e]));
+    const incoming = new Map(), conflicts = new Map();
+    let duplicates = 0;
+    for (const source of sources) {
+      const data = JSON.parse(await source.text());
+      if (data.version!==1 || !Array.isArray(data.entries)) throw Error('Choose RoboCoach scouting files. Nothing imported.');
+      for (const item of data.entries) {
+        const entry = cleanScoutReport(item);
+        const previous = local.get(entry.id) || incoming.get(entry.id);
+        if (!previous) incoming.set(entry.id,entry);
+        else if (JSON.stringify(cleanScoutReport(previous))===JSON.stringify(entry)) duplicates++;
+        else conflicts.set(entry.id,entry);
+      }
+    }
+    const entries = [...incoming.values()].filter(e=>!conflicts.has(e.id));
+    const {dialog,append,body,status,actions} = scoutExchange('Review scouting import');
+    append('p',reportCount(sources.length,'file')+' / '+entries.length+' new / '+reportCount(duplicates,'duplicate')+' / '+reportCount(conflicts.size,'conflicting ID'),body);
+    const events = new Map();
+    for (const e of entries) {
+      const name = e.event||'No event';
+      if (!events.has(name)) events.set(name,[]);
+      events.get(name).push(e);
+    }
+    for (const [name,reports] of events) {
+      const details = append('details',null,body);
+      append('summary',name+' ('+reports.length+')',details);
+      for (const e of reports) append('p',[e.team,e.match||e.kind,e.scout].filter(Boolean).join(' / '),details);
+    }
+    if (conflicts.size) {
+      const details = append('details',null,body);
+      append('summary','Conflicting edits will be skipped',details);
+      for (const e of conflicts.values()) append('p',[e.team,e.event,e.match,e.scout].filter(Boolean).join(' / '),details);
+    }
+    status.textContent = entries.length?'Only new reports will be added. Existing reports stay unchanged.':'No new reports to import.';
+    const apply = append('button','Import new reports',actions);
+    apply.disabled = !entries.length;
+    apply.onclick = async () => {
+      if (scoutBusy) return;
+      scoutBusy = true;apply.disabled = true;
+      try {
+        const db = await database;
+        // Add only. A competing tab inserting the same ID aborts the whole batch.
+        await new Promise((resolve,reject)=>{
+          const tx = db.transaction('scouting','readwrite');
+          tx.oncomplete = resolve;
+          tx.onabort = () => reject(tx.error);
+          const store = tx.objectStore('scouting');
+          for (const entry of entries) store.add(entry);
+        });
+        await refreshScouting();
+        scoutStatus.textContent = 'Imported '+reportCount(entries.length,'new report')+'. Skipped '+reportCount(duplicates,'duplicate')+' and '+reportCount(conflicts.size,'conflicting ID')+'.';
+        dialog.close();
+      } catch(error) {
+        status.textContent = 'Could not finish import. Reopen the files to check for changes.';
+      } finally { scoutBusy = false; }
+    };
+    dialog.showModal();
+  } catch(error) { reportScoutError(error); }
 };
 let scoutRoutes = normalizeScoutRoutes();
 let selectedRoute = 0;
