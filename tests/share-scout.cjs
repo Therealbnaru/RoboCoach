@@ -17,7 +17,7 @@ async function test(){
  await results(p);
  console.log(await p.locator('#appVersion').innerText());
  await p.evaluate(async()=>{
-  const base={kind:'Match observation',team:'123A',scout:'Test',notes:'Keep left',event:'Test',autonRoutes:[{name:'Left',file:{name:'left.txt',data:'YQ=='}}]};
+  const base={videoMoments:[{name:'Private',id:'one',t:0}],kind:'Match observation',team:'123A',scout:'Test',notes:'Keep left',event:'Test',autonRoutes:[{name:'Left',file:{name:'left.txt',data:'YQ=='}}]};
   await write([['scouting',{...base,id:'one'}],['scouting',{...base,id:'two',event:'Other'}]]);
   await refreshScouting();
  });
@@ -28,6 +28,7 @@ async function test(){
  const [download]=await Promise.all([p.waitForEvent('download'),dlg.getByText('Download JSON').click()]);
  const payload=JSON.parse(fs.readFileSync(await download.path(),'utf8'));
  assert.equal(payload.entries.length,1);
+ assert(!('videoMoments' in payload.entries[0]));
  assert.equal(payload.entries[0].autonRoutes[0].file,null);
  await p.evaluate(()=>{
   Object.defineProperty(navigator,'canShare',{value:()=>true});

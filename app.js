@@ -823,12 +823,15 @@ function showHighlight(index) {
   byId('nextHighlight').disabled = index === highlights.length - 1;
   openSavedMatch(match,t);
 }
-byId('openFilm').onclick = async () => {
+byId('openFilm').onclick = () => openFilmRoom();
+async function openFilmRoom(pick) {
   const dialog = byId('filmRoom'), rows = byId('filmRows'), status = byId('filmStatus');
   const search = byId('filmSearch'), kind = byId('filmKind');
   dialog.showModal();
   const request = Symbol();
   dialog.filmRequest = request;
+  byId('filmTitle').textContent = pick ? 'Link a moment to this observation' : 'Film Room';
+  byId('reviewStars').hidden = !!pick;
   const only = byId('filmStars'), start = byId('reviewStars');
   start.disabled = true;
   function begin(list, index = 0) {
@@ -891,8 +894,15 @@ byId('openFilm').onclick = async () => {
         const button = document.createElement('button');
         const time = document.createElement('strong');
         time.textContent = frame ? 'Frame' : format(t);
-        button.append(time,label);
+        const linked = pick && draftMoments.some(item => item.id === match.id && item.t === t);
+        button.disabled = !!linked;
+        button.append(time,linked ? 'Linked \u00b7 ' + label : label);
         button.onclick = () => {
+          if (pick) {
+            dialog.close();
+            pick(match,t);
+            return;
+          }
           if (only.checked) {
             const at = selected.findIndex(item => item.match === match && item.t === t);
             return begin(selected,at);
@@ -2699,7 +2709,51 @@ function renderAutoChoices(entry) {
     }
   }
 }
+let draftMoments = [];
+function renderScoutMoments(parent, links, editable = false) {
+  for (const link of links) {
+    const match = savedMatches.find(m => m.id === link.id);
+    const label = (match?.name || link.name) + ' \u00b7 ' + (link.t == null ? 'Frame' : format(link.t));
+    const row = document.createElement('div');
+    row.className = 'scout-moment';
+    const action = document.createElement('button');
+    action.type = 'button';
+    if (editable) {
+      const caption = document.createElement('span');
+      caption.textContent = label + (match ? '' : ' (unavailable)');
+      row.append(caption);
+      action.textContent = 'Unlink';
+      action.setAttribute('aria-label','Unlink ' + label);
+      action.onclick = () => {
+        draftMoments = draftMoments.filter(item => item !== link);
+        renderDraftMoments();
+      };
+    } else {
+      action.textContent = (match ? 'Watch ' : 'Unavailable here \u00b7 ') + label;
+      action.disabled = !match;
+      action.onclick = () => {
+        if (liveTabStream && !confirm('Opening this moment will stop live sharing. Continue?')) return;
+        finishHighlights();
+        byId('reviewView').click();
+        openSavedMatch(match,link.t);
+      };
+    }
+    row.append(action);
+    parent.append(row);
+  }
+}
+function renderDraftMoments() {
+  const parent = byId('linkedMoments');
+  parent.replaceChildren();
+  renderScoutMoments(parent,draftMoments,true);
+}
+byId('linkMoment').onclick = () => openFilmRoom((match,t) => {
+  draftMoments.push({id:match.id,name:match.name,t});
+  renderDraftMoments();
+});
 function resetScoutForm() {
+  draftMoments = [];
+  renderDraftMoments();
   editingScoutId = undefined;
   const {event, scout} = scoutForm.elements;
   const context = [event.value, scout.value];
@@ -2951,6 +3005,8 @@ function renderScoutRows() {
       edit.textContent = 'Edit entry';
       edit.onclick = () => {
         editingScoutId = entry.id;
+        draftMoments = [...(entry.videoMoments || [])];
+        renderDraftMoments();
         setScoutRoutes(entry.autonRoutes);
         renderAutoChoices(entry);
 
@@ -2963,6 +3019,7 @@ function renderScoutRows() {
         scoutForm.elements.team.focus();
       };
       details.append(info);
+      renderScoutMoments(details,entry.videoMoments || []);
       appendScoutRoutes(details,entry);
       const remove = document.createElement('button');
       remove.textContent = 'Delete entry';
@@ -3015,6 +3072,7 @@ scoutForm.onsubmit = async event => {
     return;
   }
   const previous = scoutingEntries.find(item => item.id === editingScoutId);
+  entry.videoMoments = [...draftMoments];
   entry.autonRoutes = structuredClone(scoutRoutes);
   for (const id of Object.keys(autoFields)) entry[id] = selectedAutos(id);
   entry.id = editingScoutId ?? crypto.randomUUID();
@@ -3097,7 +3155,7 @@ byId('exportScout').onclick = async () => {
     function preview() {
       const all = scope.value==='all';
       const selected = entries.filter(e=>all||(e.event||'')===names[+scope.value]);
-      const reports = selected.map(e=>files.checked?e:{...e,autonRoutes:e.autonRoutes?.map(route=>({...route,file:null}))});
+      const reports = selected.map(({videoMoments,...e})=>files.checked?e:{...e,autonRoutes:e.autonRoutes?.map(route=>({...route,file:null}))});
       const teams = new Set(selected.map(e=>e.team));
       count.textContent = reportCount(reports.length,'report')+' / '+reportCount(teams.size,'team');
       option.hidden = !selected.some(e=>e.autonRoutes?.some(r=>r.file));

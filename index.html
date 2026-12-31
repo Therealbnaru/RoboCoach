@@ -5,7 +5,7 @@
 <title>RoboCoach · Match review and scouting</title>
 <link rel="stylesheet" href="./styles.css?v=graphite-2">
 <link rel="stylesheet" href="./insights.css?v=compare-1">
-<link rel="stylesheet" href="./workspace.css?v=film-2">
+<link rel="stylesheet" href="./workspace.css?v=evidence-1">
 <link rel="stylesheet" href="./replays.css?v=graphite-1">
 <style>
 #videoReview.clip-review :is(#video,#empty,.volume-control,#analyzeVideo,#videoScoreBadge,#shareLiveTab,#openYouTube){display:none}
@@ -132,7 +132,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#b9babd); f
 <input id="hubQuery" type="search" aria-label="Search teams or events" placeholder="Search teams or events" maxlength="120" aria-keyshortcuts="Control+k Meta+k">
 <kbd>Ctrl K</kbd>
 </form>
-<span id="appVersion" class="app-version" aria-label="RoboCoach version 2026.12.23.76">v2026.12.23.76</span>
+<span id="appVersion" class="app-version" aria-label="RoboCoach version 2026.12.23.77">v2026.12.23.77</span>
 <button id="profileView" aria-label="Robot Profile" title="Robot Profile" aria-pressed="false"><svg viewBox="0 0 28 28" aria-hidden="true">
 <path d="M3 9 9 4h10l6 5v11l-6 4H9l-6-4Z" fill="#ffbb59" stroke="none"/>
 <path d="M6 11 9 9h10l3 2v6l-3 2H9l-3-2Z" fill="#17181b" stroke="none"/>
@@ -255,7 +255,9 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#b9babd); f
 <fieldset class="scout-rating wide"><legend>Autonomous / 10</legend><select name="autonomous" hidden aria-label="Autonomous rating"><option value=""></option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select><div class="scout-rating-buttons"><button type="button" aria-pressed="false" aria-label="1 out of 10">1</button><button type="button" aria-pressed="false" aria-label="2 out of 10">2</button><button type="button" aria-pressed="false" aria-label="3 out of 10">3</button><button type="button" aria-pressed="false" aria-label="4 out of 10">4</button><button type="button" aria-pressed="false" aria-label="5 out of 10">5</button><button type="button" aria-pressed="false" aria-label="6 out of 10">6</button><button type="button" aria-pressed="false" aria-label="7 out of 10">7</button><button type="button" aria-pressed="false" aria-label="8 out of 10">8</button><button type="button" aria-pressed="false" aria-label="9 out of 10">9</button><button type="button" aria-pressed="false" aria-label="10 out of 10">10</button></div></fieldset>
 <fieldset class="scout-rating wide"><legend>Compatibility / 10</legend><select name="compatibility" hidden aria-label="Compatibility rating"><option value=""></option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select><div class="scout-rating-buttons"><button type="button" aria-pressed="false" aria-label="1 out of 10">1</button><button type="button" aria-pressed="false" aria-label="2 out of 10">2</button><button type="button" aria-pressed="false" aria-label="3 out of 10">3</button><button type="button" aria-pressed="false" aria-label="4 out of 10">4</button><button type="button" aria-pressed="false" aria-label="5 out of 10">5</button><button type="button" aria-pressed="false" aria-label="6 out of 10">6</button><button type="button" aria-pressed="false" aria-label="7 out of 10">7</button><button type="button" aria-pressed="false" aria-label="8 out of 10">8</button><button type="button" aria-pressed="false" aria-label="9 out of 10">9</button><button type="button" aria-pressed="false" aria-label="10 out of 10">10</button></div></fieldset>
 </div><label class="wide">Observation notes<textarea name="notes" placeholder="What changed the match? What would you try next?" rows="3"></textarea></label>
-
+<div class="wide scout-evidence"><button type="button" id="linkMoment">Link video moment</button>
+<small>Links stay in this browser and are excluded from shared reports.</small>
+<div id="linkedMoments" aria-live="polite"></div></div>
 <details class="auto-select"><summary>Autos to run with them</summary><div id="autosWith"></div></details>
 <details class="auto-select"><summary>Autos to run against them</summary><div id="autosAgainst"></div></details>
 <div class="tools wide"><button type="submit" id="saveScout">Save entry</button><button type="button" id="resetScout" hidden>Cancel edit</button></div>
@@ -411,7 +413,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#b9babd); f
 <div class="filmHead"><label id="onlyHighlights"><input type="checkbox" id="filmStars"> Highlights only</label><button id="reviewStars" disabled>Review highlights</button></div>
 <p id="filmStatus" role="status"></p><div id="filmRows"></div>
 </dialog>
-<script src="./app.js?v=30"></script>
+<script src="./app.js?v=31"></script>
 <script src="./teams.js?v=1"></script><script src="./competition.js?v=2"></script><script src="./replays.js?v=16"></script><script src="./insights.js?v=37"></script>
 <script src="./scrim.js?v=3"></script>
 <script>

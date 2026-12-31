@@ -104,3 +104,9 @@ dialog.scout-exchange{box-sizing:border-box;width:min(470px,94vw);max-height:85d
 #highlightBar:not([hidden]){display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;font-size:13px}
 #highlightTitle{flex:1 1 130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .review-expanded #highlightBar:not([hidden]){display:none}
+
+.scout-evidence small{color:var(--rc-muted,#bbb);display:inline-block;margin:6px}
+.scout-moment{display:flex;align-items:center;gap:8px;margin:6px 0;overflow-wrap:anywhere}
+.scout-moment span{min-width:0;flex:1;font-size:13px}
+.scout-moment button{white-space:normal;text-align:left;overflow-wrap:anywhere}
+.scout-moment button:not(:disabled){color:#ffbc59}
