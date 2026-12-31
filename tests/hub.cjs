@@ -22,10 +22,13 @@ async function test(){
 
 
 
+ await p.waitForSelector('#empty .replay-sketch');
+ if(!process.argv[2])await p.locator('#empty .replay-sketch').screenshot({path:'../review-sketch.png'});
  const bar=p.locator('header.hub');
- for(const width of [1920,1111,991,768,641,390,320]){
+ for(const width of [1920,1111,1061,991,768,641,390,320]){
   await p.setViewportSize({width,height:820});
   if(!process.argv[2]&&[1920,390,991].includes(width))await bar.screenshot({path:'../hub-'+width+'.png'});
+  assert(await bar.evaluate(e=>e.querySelector('#appVersion').getBoundingClientRect().right<=e.querySelector('#profileView').getBoundingClientRect().left));
   assert(await bar.evaluate(e=>e.scrollWidth<=e.clientWidth+1),String(width));
  }
  await p.setViewportSize({width:1300,height:800});
@@ -40,7 +43,7 @@ async function test(){
  await q.press('ArrowDown');await q.press('Enter');
  await p.waitForSelector('#compBoard-overview');
  await p.click('#profileView');
- await p.waitForSelector('#appVersion');
+ await p.waitForSelector('#profileTitle');
  assert.deepEqual(errors,[]);
  console.log('Hub width, shortcut, team and event routing, profile passed');
  }finally{await b.close()}
