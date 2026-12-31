@@ -25,10 +25,13 @@ async function test(){
  await p.waitForSelector('#empty .replay-sketch');
  if(!process.argv[2])await p.locator('#empty .replay-sketch').screenshot({path:'../review-sketch.png'});
  const bar=p.locator('header.hub');
- for(const width of [2560,1920,1111,1061,991,768,641,390,320]){
+ for(const width of [2560,1920,1271,1171,1111,1061,991,768,641,501,390,320]){
   await p.setViewportSize({width,height:820});
   if(!process.argv[2]&&[1920,390,991].includes(width))await bar.screenshot({path:'../hub-'+width+'.png'});
   assert(await bar.evaluate(e=>e.querySelector('#appVersion').getBoundingClientRect().right<=e.querySelector('#profileView').getBoundingClientRect().left));
+  const icons=bar.locator('nav button svg');
+  assert.equal(await icons.count(),7);
+  assert(await icons.evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().width>0&&n.parentElement.scrollWidth<=n.parentElement.clientWidth+1)),String(width));
   const rect=await bar.boundingBox();
   assert(Math.abs(rect.x)<1 && Math.abs(rect.width-await p.evaluate(()=>document.documentElement.clientWidth))<1,'Full width at '+width);
   if(width>=1111){

@@ -254,7 +254,7 @@ main>header.hub{
 }
 main>header.hub .app-brand{font-size:18px;gap:7px;margin-right:9px;white-space:nowrap}
 main>header.hub nav.tools{display:flex;flex-wrap:nowrap;gap:2px;justify-content:start;margin:0}
-main>header.hub nav.tools svg{display:none}
+main>header.hub nav.tools svg{display:block;flex:none;width:15px;height:15px}
 main>header.hub nav.tools button{
  flex:none;white-space:nowrap;font:600 13px/1.2 system-ui,sans-serif;letter-spacing:-.015em;
  color:#b9bbc2;min-height:32px;padding:7px 10px;border:1px solid transparent;border-radius:6px;
@@ -276,14 +276,14 @@ main>header.hub #appVersion{margin:0 0 0 3px;font:11px ui-monospace,monospace;co
 .hub #profileView{background:#27221c;border-color:#51412c;border-radius:10px}
 main>header.hub #profileView[aria-pressed=true]{border-color:#ffbb59;background:#362b1c;border-radius:10px}
 main>header.hub nav.tools button[aria-pressed=true]{color:#ffca80;background:#30281f;border-color:#54432d}
-@media(max-width:1110px){
+@media(max-width:1270px){
  main>header.hub nav.tools button{padding-inline:6px}
  #hubSearch kbd{display:none}
 }
-@media(max-width:1060px){
+@media(max-width:1170px){
  main>header.hub{flex-wrap:wrap;gap:7px;padding:8px}
  main>header.hub nav.tools{order:3;flex:1 0 100%;justify-content:space-between}
- main>header.hub nav.tools button{flex:1;min-height:36px}
+ main>header.hub nav.tools button{flex:auto;min-height:36px;gap:5px;padding-inline:3px}
  #hubSearch{width:min(50vw,350px)}
 }
 @media(max-width:640px){
@@ -306,4 +306,8 @@ main>header.hub nav.tools button[aria-pressed=true]{color:#ffca80;background:#30
 @media(max-width:385px){
  #hubQuery::placeholder{color:transparent}
  #hubSearch:focus-within #hubQuery::placeholder{color:#a6a9b1}
+}
+
+@media(max-width:500px){
+ main>header.hub nav.tools button{flex-direction:column;gap:4px;letter-spacing:-.025em}
 }
