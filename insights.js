@@ -1214,6 +1214,101 @@ async function robotPhoto(parent,n,brief=false){
   }
  }catch{}
 }
+function comparison(parent,nums,profiles,skills){
+ const box=add(parent,'section',null,'rc-panel team-compare');
+ const head=add(box,'div',null,'rc-head');
+ add(head,'h3','Team comparison');
+ function choice(parent,name,options){
+  const label=add(parent,'label',name);
+  const select=add(label,'select');select.setAttribute('aria-label',name);
+  for(const [key,title] of Object.entries(options))add(select,'option',title).value=key;
+  return select;
+ }
+ const range=choice(head,'Match range',{season:'Full season',last10:'Last 10 matches',last5:'Last 5 matches'});
+ const controls=add(box,'div',null,'compare-controls');
+ const metrics={score:'RoboScore',win:'Win rate',margin:'Average margin',avg:'Average scored',against:'Average allowed',best:'High score',skills:'World Skills',driving:'Driver Skills',programming:'Autonomous Skills',count:'Played'};
+ const metric=choice(controls,'Compare',metrics);
+ const order=choice(controls,'Order',{original:'As entered',best:'Best first',reverse:'Reverse ranking'});
+ const bars=add(box,'div',null,'compare-bars');
+ const summary=add(box,'p',null,'hint');
+ const grid=add(box,'div');
+ const headToHead=add(box,'div',null,'rc-head');
+ add(headToHead,'h3','Shared matches');
+ const reference=choice(headToHead,'From',Object.fromEntries(nums.map(n=>[n,n])));
+ reference.value=nums.includes(homeNumber())?homeNumber():nums[0];
+ const shared=add(box,'div');
+ function meetings(){
+  const n=reference.value,p=profiles.get(n);
+  shared.replaceChildren();
+  if(!p||p.historyMissing){add(shared,'p','Match history unavailable for '+n+'.');return}
+  const rows=[];
+  for(const other of nums){
+   if(other===n)continue;
+   const together=[],versus=[];
+   for(const g of p.rows){
+    if(!g.red.includes(other)&&!g.blue.includes(other))continue;
+    (g.red.includes(n)===g.red.includes(other)?together:versus).push(g);
+   }
+   if(!together.length&&!versus.length)continue;
+   const record=games=>games.length?api.stats(games,n).record:null;
+   rows.push([other,record(versus),record(together),versus.length?fmt(api.stats(versus,n).margin):null]);
+  }
+  if(!rows.length){add(shared,'p','No shared matches found for '+n+' this season.');return}
+  add(shared,'p','Full season W-L-T for '+n+'. Only teams with shared matches appear.');
+  table(shared,['Team','Against','Together','Margin against'],rows);
+ }
+ function draw(){
+  const key=metric.value;
+  const data=nums.map(n=>{
+   const p=profiles.get(n),skill=skills.get(n),rating=roboScore(p,skill?.percentile);
+   const games=range.value==='season'?p?.rows:p?.rows.slice(range.value==='last5'?-5:-10);
+   const stats=p&&!p.historyMissing?api.stats(games,n):{};
+   return {n,...stats,score:rating?.total,provisional:rating?.provisional,skills:skill?.score,driving:skill?.driving==null?null:+skill.driving,programming:skill?.programming==null?null:+skill.programming};
+  });
+  const sign=key==='against'?1:-1;
+  if(order.value!=='original')data.sort((a,b)=>{
+   if(a[key]==null||b[key]==null)return Number(a[key]==null)-Number(b[key]==null);
+   return (a[key]-b[key])*sign*(order.value==='best'?1:-1);
+  });
+  const values=data.map(t=>t[key]).filter(Number.isFinite);
+  const low=Math.min(0,...values),high=Math.max(0,...values),span=high-low||1;
+  const best=sign===1?Math.min(...values):Math.max(...values);
+  const pretty=(k,v)=>v==null?'\u2014':fmt(v)+(k==='win'?'%':'');
+  bars.replaceChildren();grid.replaceChildren();
+  for(const t of data){
+   const row=add(bars,'div',null,'compare-line');
+   profileLink(row,t.n);
+   const track=add(row,'div',null,'compare-track');
+   const v=t[key];
+   track.style.setProperty('--zero',(-low/span*100)+'%');
+   if(v!=null){
+    const fill=add(track,'i');
+    fill.style.left=(Math.min(v,0)-low)/span*100+'%';
+    fill.style.width=Math.abs(v)/span*100+'%';
+    if(v<0)fill.className='below';
+   }
+   const label=add(row,'strong',pretty(key,v)+(key==='score'&&t.provisional?'*':''));
+   if(v===best&&values.length>1)label.className='compare-best';
+  }
+  summary.textContent=(key==='against'?'Lower is better. ':'')+'RoboScore and Skills cover the full season. * Provisional rating. A dash means unavailable.';
+  const keys=['score','count','record','win','avg','against','margin','best','skills','driving','programming'];
+  table(grid,['Team','RoboScore','Played','W-L-T','Win %','Avg scored','Avg allowed','Margin','High','Skills','Driver','Auto'],data.map(t=>[t.n,...keys.map(k=>k==='record'?t.record:pretty(k,t[k])+(k==='score'&&t.provisional?'*':''))]));
+  grid.querySelectorAll('th').forEach((th,i)=>{
+   const k=keys[i-1];if(!metrics[k])return;
+   const title=th.textContent;th.replaceChildren();
+   const button=add(th,'button',title,'rc-link');
+   if(key===k&&order.value!=='original')th.setAttribute('aria-sort',(order.value==='best')===(sign===1)?'ascending':'descending');
+   button.onclick=()=>{
+    order.value=metric.value===k&&order.value==='best'?'reverse':'best';
+    metric.value=k;draw();grid.querySelectorAll('th')[i].querySelector('button').focus();
+   };
+  });
+ }
+ metric.onchange=order.onchange=range.onchange=draw;
+ reference.onchange=meetings;
+ draw();meetings();
+ return box;
+}
 function performanceChart(panel,n,rows,groups){
  const box=add(panel,'section',null,'team-trend');
  const head=add(box,'div',null,'rc-head');
@@ -1588,12 +1683,8 @@ form.onsubmit=async e=>{
  const tabs=sections(out,'Team sections',[
   ['overview','Overview'],...(nums.length>1?[['ratings','Comparison']]:[]),['videos','Match videos'],['photos','Robot photos'],['schedule','Events'],['history','Match history']
  ]);
- if(nums.length>1)table(tabs.ratings,['Team','RoboScore','Skills','Played','W–L–T','Win %','Avg scored','Avg allowed','Margin'],nums.map(n=>{const p=ps.get(n);return [n,roboScore(p,s.get(n)?.percentile)?.total,s.get(n)?.score,p?.count,p?.record,fmt(p?.win),fmt(p?.avg),fmt(p?.against),fmt(p?.margin)]}));
  if(nums.length>1){
-  const chart=add(tabs.ratings,'div',null,'rc-panel');
-  add(chart,'h3','Average alliance score');
-  const max=Math.max(1,...nums.map(n=>ps.get(n)?.avg??0));
-  for(const n of nums)if(ps.get(n)?.count)bar(chart,n,ps.get(n).avg,max,'#77bcff');
+  const chart=comparison(tabs.ratings,nums,ps,s);
   if(nums.length>=4){
    const send=add(chart,'button','Use these teams in Scrim Maker');
    send.onclick=()=>{const f=$('scrimForm');f.elements.teams.value=nums.join(', ');f.elements.metric.value='skills';f.elements.metric.dispatchEvent(new Event('change'));$('scrimView').click();$('scrimLoad').click()};

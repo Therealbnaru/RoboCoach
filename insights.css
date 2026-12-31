@@ -272,3 +272,22 @@ input[role=combobox]:focus,textarea[role=combobox]:focus,.rc-leader button:focus
  .pick-row .partner-fit{grid-column:1/-1}
  .partner-fit summary span{display:block;margin:4px 0 0 16px}
 }
+
+.team-compare label,.compare-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:#ccced2}
+.compare-controls{margin:14px 0;gap:12px 20px}
+.team-compare .rc-head h3{margin:0}
+.compare-bars{display:grid;gap:8px;margin:20px 0}
+.compare-line{display:grid;grid-template-columns:80px minmax(0,1fr) 64px;align-items:center;gap:10px;font-size:14px}
+.compare-line .rc-link{justify-self:start}
+.compare-line strong{text-align:right;font-variant-numeric:tabular-nums}
+.compare-track{height:10px;background:#35363a;position:relative;border-radius:3px}
+.compare-track i{position:absolute;height:100%;background:#ffbd59;border-radius:3px}
+.compare-track .below{background:#86bfff}
+.compare-track:after{content:'';position:absolute;left:var(--zero);height:16px;top:-3px;border-left:1px solid #aaa}
+.compare-best{color:#ffbd59}
+.team-compare .rc-scroll tr>:first-child{position:sticky;left:0;background:#26272a;z-index:1}
+.team-compare .rc-scroll th:first-child{z-index:2}
+.team-compare th button.rc-link{color:inherit;font:inherit;padding:0}
+.team-compare th[aria-sort=ascending] button:after{content:' \2191'}
+.team-compare th[aria-sort=descending] button:after{content:' \2193'}
+.team-compare .rc-scroll{margin-bottom:24px}
