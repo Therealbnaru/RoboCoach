@@ -565,6 +565,7 @@ byId('folderForm').onsubmit = async event => {
 };
 let openingMoment;
 function loadMatch(match, blob, review, moment) {
+  if (moment == null) finishHighlights();
   openingMoment = moment;
   closeNote();
   stopYouTube();
@@ -716,6 +717,7 @@ function deleteVideo(match) {
       if (currentMatch?.id === match.id && match.kind === 'replay') stopYouTube();
       if (currentMatch?.id === match.id) {
         video.pause();
+        finishHighlights();
         currentMatch = undefined;
         closeNote();
         video.removeAttribute('src');
@@ -801,12 +803,40 @@ function jumpToMark(t) {
   else closeNote();
 }
 
+let highlights = [], highlightIndex = 0;
+function finishHighlights() {
+  highlights = [];
+  byId('highlightBar').hidden = true;
+}
+byId('endHighlights').onclick = finishHighlights;
+byId('prevHighlight').onclick = () => showHighlight(highlightIndex - 1);
+byId('nextHighlight').onclick = () => showHighlight(highlightIndex + 1);
+function showHighlight(index) {
+  if (switching || !highlights[index]) return;
+  const {match,t,label} = highlights[index];
+  highlightIndex = index;
+  byId('highlightBar').hidden = false;
+  byId('highlightCount').textContent = 'Highlight ' + (index + 1) + ' / ' + highlights.length;
+  const title = byId('highlightTitle');
+  title.textContent = title.title = match.name + ' \u00b7 ' + label;
+  byId('prevHighlight').disabled = index === 0;
+  byId('nextHighlight').disabled = index === highlights.length - 1;
+  openSavedMatch(match,t);
+}
 byId('openFilm').onclick = async () => {
   const dialog = byId('filmRoom'), rows = byId('filmRows'), status = byId('filmStatus');
   const search = byId('filmSearch'), kind = byId('filmKind');
   dialog.showModal();
   const request = Symbol();
   dialog.filmRequest = request;
+  const only = byId('filmStars'), start = byId('reviewStars');
+  start.disabled = true;
+  function begin(list, index = 0) {
+    if (liveTabStream && !confirm('Opening this moment will stop live sharing. Continue?')) return;
+    dialog.close();
+    highlights = list;
+    showHighlight(index);
+  }
   search.focus();
   rows.replaceChildren();
   status.textContent = 'Reading saved moments...';
@@ -835,6 +865,7 @@ byId('openFilm').onclick = async () => {
   function draw() {
     const terms = search.value.trim().toLowerCase().split(/\s+/);
     let total = 0;
+    const selected = [];
     rows.replaceChildren();
     for (const {match,moments} of groups) {
       const folder = folderLabel(match.folder);
@@ -844,6 +875,11 @@ byId('openFilm').onclick = async () => {
         const label = [text, ink && 'Drawing'].filter(Boolean).join(' \u00b7 ') || 'Saved frame';
         const haystack = [folder,match.name,label].join(' ').toLowerCase();
         if (!terms.every(term => haystack.includes(term))) continue;
+        const key = 'rc.highlight.v1.' + JSON.stringify([match.id,t]);
+        let starred = false;
+        try { starred = localStorage.getItem(key) === '1'; } catch {}
+        if (only.checked && !starred) continue;
+        if (starred) selected.push({match,t,label});
         if (first) {
           const name = document.createElement('h3');
           name.textContent = match.name;
@@ -857,22 +893,59 @@ byId('openFilm').onclick = async () => {
         time.textContent = frame ? 'Frame' : format(t);
         button.append(time,label);
         button.onclick = () => {
+          if (only.checked) {
+            const at = selected.findIndex(item => item.match === match && item.t === t);
+            return begin(selected,at);
+          }
           if (liveTabStream && !confirm('Opening this moment will stop live sharing. Continue?')) return;
           dialog.close();
+          finishHighlights();
           openSavedMatch(match,t);
         };
-        rows.append(button);
+        const row = document.createElement('div');
+        row.className = 'filmRow';
+        const star = document.createElement('label');
+        star.className = 'filmStar';
+        const check = document.createElement('input');
+        check.type = 'checkbox';
+        check.checked = starred;
+        check.setAttribute('aria-label','Highlight ' + match.name + ' ' + time.textContent);
+        const icon = document.createElement('span');
+        icon.textContent = starred ? '\u2605' : '\u2606';
+        star.title = starred ? 'Remove highlight' : 'Add highlight';
+        check.onchange = () => {
+          try {
+            if (check.checked) localStorage.setItem(key,'1');
+            else localStorage.removeItem(key);
+          } catch {
+            check.checked = starred;
+            status.textContent = 'Could not save highlights. Check browser storage.';
+            return;
+          }
+          const position = rows.scrollTop;
+          const index = [...rows.querySelectorAll('input')].indexOf(check);
+          draw();
+          rows.scrollTop = position;
+          const controls = rows.querySelectorAll('input');
+          (controls[Math.min(index,controls.length-1)] || only).focus({preventScroll:true});
+        };
+        star.append(check,icon);
+        row.append(button,star);
+        rows.append(row);
         total++;
       }
     }
-    status.textContent = total ? total + (total === 1 ? ' moment' : ' moments') + ' in your library'
+    start.disabled = !selected.length;
+    start.textContent = selected.length ? 'Review highlights (' + selected.length + ')' : 'Review highlights';
+    start.onclick = () => begin(selected);
+    status.textContent = !total && only.checked ? 'No highlights here. Turn off Highlights only to star moments.' : total ? total + (total === 1 ? ' moment' : ' moments') + ' in your library'
       : groups.some(g => g.moments.length) ? 'No matches. Try another search or filter.'
       : 'Add a note or drawing to a saved match to see it here.';
   }
-  search.oninput = kind.onchange = draw;
+  search.oninput = kind.onchange = only.onchange = draw;
   dialog.onclose = () => {
     rows.replaceChildren();
-    search.oninput = kind.onchange = null;
+    start.onclick = search.oninput = kind.onchange = only.onchange = null;
   };
   draw();
 };
@@ -2369,6 +2442,7 @@ function reviewDuration(){
 }
 function reviewClock(){return clipClock || video}
 window.openMatchReplay=async function(id,match,title,start,end,moment){
+ if(moment==null)finishHighlights();
  if(!/^[\w-]{11}$/.test(id))return;
  byId('reviewView').click();stopYouTube();stopLiveTab();video.pause();closeNote();setPen(false);
  const load=++youtubeLoad;
@@ -2521,6 +2595,7 @@ shareLiveTab.onclick = async () => {
       return;
     }
     stopYouTube();
+    finishHighlights();
     liveTabStream = stream;
     syncSharing();
     stream.getVideoTracks()[0].addEventListener('ended', () => {

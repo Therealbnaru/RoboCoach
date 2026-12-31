@@ -92,3 +92,15 @@ dialog.scout-exchange{box-sizing:border-box;width:min(470px,94vw);max-height:85d
 #filmRows button{display:grid;grid-template-columns:65px 1fr;gap:8px;width:100%;text-align:left;padding:10px 6px;white-space:normal;font-weight:400;background:transparent;border:0;border-bottom:1px solid var(--rc-border);border-radius:0}
 #filmRows button:hover,#filmRows button:focus-visible{background:#ffffff0c}
 #filmRows strong{font-variant-numeric:tabular-nums;color:#ffbc59}
+
+.filmRow{display:grid;grid-template-columns:minmax(0,1fr) 40px;align-items:center}
+.filmStar{display:grid;place-items:center;position:relative;cursor:pointer;font-size:22px;color:#bababe}
+.filmStar input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.filmStar:focus-within{outline:2px solid #ffbc59}
+.filmStar span{pointer-events:none}
+.filmStar input:checked+span,#highlightCount{color:#ffbc59}
+#onlyHighlights{cursor:pointer;font-size:14px}
+#filmStars{accent-color:#ffbc59}
+#highlightBar:not([hidden]){display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;font-size:13px}
+#highlightTitle{flex:1 1 130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.review-expanded #highlightBar:not([hidden]){display:none}
