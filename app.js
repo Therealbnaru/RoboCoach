@@ -113,11 +113,7 @@ function updateMarks() {
     dot.style.left = (100 * t / (reviewDuration() || 1)) + '%';
     dot.title = format(t) + (notes.has(t) ? ' — ' + notes.get(t) : ' — Drawing');
     dot.setAttribute('aria-label', dot.title);
-    dot.onclick = () => {
-      reviewClock().pause();
-      reviewClock().currentTime = t;
-      if (notes.has(t)) openNote(t);
-    };
+    dot.onclick = () => jumpToMark(t);
     timeline.append(dot);
   }
   marks.disabled = !timestamps().length;
@@ -567,7 +563,9 @@ byId('folderForm').onsubmit = async event => {
     byId('newFolder').focus();
   } catch (error) { storageError(error); }
 };
-function loadMatch(match, blob, review) {
+let openingMoment;
+function loadMatch(match, blob, review, moment) {
+  openingMoment = moment;
   closeNote();
   stopYouTube();
   stopLiveTab();
@@ -796,11 +794,93 @@ function bindFolderDrop(heading, name) {
     if (event.dataTransfer.files.length) libraryStatus.textContent = 'Drop a video file to import it.';
   };
 }
-function openSavedMatch(match) {
+function jumpToMark(t) {
+  reviewClock().pause();
+  reviewClock().currentTime = t;
+  if (notes.has(t)) openNote(t);
+  else closeNote();
+}
+
+byId('openFilm').onclick = async () => {
+  const dialog = byId('filmRoom'), rows = byId('filmRows'), status = byId('filmStatus');
+  const search = byId('filmSearch'), kind = byId('filmKind');
+  dialog.showModal();
+  const request = Symbol();
+  dialog.filmRequest = request;
+  search.focus();
+  rows.replaceChildren();
+  status.textContent = 'Reading saved moments...';
+  const groups = [];
+  try {
+    await pendingSave;
+    await Promise.all(savedMatches.map(async match => {
+      if (match.kind === 'live-frame') {
+        groups.push({match, moments: [{frame:true, text:match.liveNote}]});
+        return;
+      }
+      const review = await read('annotations','get',match.id);
+      if (!review) return;
+      const labels = new Map(review.notes);
+      const inkTimes = new Set((review.drawings || []).map(([t]) => t));
+      const times = [...new Set([...labels.keys(), ...inkTimes])].sort((a,b) => a-b);
+      groups.push({match, moments: times.map(t => ({t, text:labels.get(t), ink:inkTimes.has(t)}))});
+    }));
+  } catch {
+    if (dialog.filmRequest !== request) return;
+    status.textContent = 'Could not read saved reviews. Try reopening Film Room.';
+    return;
+  }
+  if (!dialog.open || dialog.filmRequest !== request) return;
+  groups.sort((a,b) => a.match.name.localeCompare(b.match.name,undefined,{numeric:true}));
+  function draw() {
+    const terms = search.value.trim().toLowerCase().split(/\s+/);
+    let total = 0;
+    rows.replaceChildren();
+    for (const {match,moments} of groups) {
+      const folder = folderLabel(match.folder);
+      let first = true;
+      for (const {t,text,ink,frame} of moments) {
+        if (![true,text,ink,frame][kind.selectedIndex]) continue;
+        const label = [text, ink && 'Drawing'].filter(Boolean).join(' \u00b7 ') || 'Saved frame';
+        const haystack = [folder,match.name,label].join(' ').toLowerCase();
+        if (!terms.every(term => haystack.includes(term))) continue;
+        if (first) {
+          const name = document.createElement('h3');
+          name.textContent = match.name;
+          const meta = document.createElement('small');
+          meta.textContent = folder + (match.kind === 'replay' ? ' \u00b7 YouTube requires internet' : '');
+          rows.append(name,meta);
+          first = false;
+        }
+        const button = document.createElement('button');
+        const time = document.createElement('strong');
+        time.textContent = frame ? 'Frame' : format(t);
+        button.append(time,label);
+        button.onclick = () => {
+          if (liveTabStream && !confirm('Opening this moment will stop live sharing. Continue?')) return;
+          dialog.close();
+          openSavedMatch(match,t);
+        };
+        rows.append(button);
+        total++;
+      }
+    }
+    status.textContent = total ? total + (total === 1 ? ' moment' : ' moments') + ' in your library'
+      : groups.some(g => g.moments.length) ? 'No matches. Try another search or filter.'
+      : 'Add a note or drawing to a saved match to see it here.';
+  }
+  search.oninput = kind.onchange = draw;
+  dialog.onclose = () => {
+    rows.replaceChildren();
+    search.oninput = kind.onchange = null;
+  };
+  draw();
+};
+function openSavedMatch(match, moment) {
   const id = match.id;
   if (match.kind === 'replay') {
     selectedFolder = match.folder;
-    return window.openMatchReplay(match.videoId,match.gameId,match.name,match.start,match.end);
+    return window.openMatchReplay(match.videoId,match.gameId,match.name,match.start,match.end,moment);
   }
   return changeMatch(async () => {
     const blob = await read('videos', 'get', id);
@@ -811,7 +891,7 @@ function openSavedMatch(match) {
     }
     const review = await read('annotations', 'get', id);
     selectedFolder = match.folder;
-    loadMatch(match, blob, review);
+    loadMatch(match, blob, review, moment);
     renderLibrary();
   });
 }
@@ -822,6 +902,8 @@ video.onloadedmetadata = () => {
   updateMarks();
   layout();
   sync();
+  if (openingMoment != null) jumpToMark(openingMoment);
+  openingMoment = undefined;
 };
 video.onerror = () => {
   empty.hidden = false;
@@ -2286,7 +2368,7 @@ function reviewDuration(){
   return !clipClock&&!Number.isFinite(d)&&currentMatch?.duration?currentMatch.duration:d;
 }
 function reviewClock(){return clipClock || video}
-window.openMatchReplay=async function(id,match,title,start,end){
+window.openMatchReplay=async function(id,match,title,start,end,moment){
  if(!/^[\w-]{11}$/.test(id))return;
  byId('reviewView').click();stopYouTube();stopLiveTab();video.pause();closeNote();setPen(false);
  const load=++youtubeLoad;
@@ -2348,6 +2430,7 @@ window.openMatchReplay=async function(id,match,title,start,end){
     if(load!==youtubeLoad)return;
     youtubePlayer=e.target;seek.max=clipClock.duration||1;controls(false);
     restore({...saved,currentMatch:{id:key,name:title}});
+    if(moment!=null)jumpToMark(moment);
     reviewStatus.textContent=title+' · Notes and drawings save on this device.';
     timer=setInterval(()=>{
      if(!youtubePlayer||!clipClock)return;

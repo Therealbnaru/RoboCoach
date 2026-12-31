@@ -79,3 +79,16 @@ dialog.scout-exchange{box-sizing:border-box;width:min(470px,94vw);max-height:85d
 .scout-exchange p{font-size:14px;line-height:1.5;color:#ced0d5}
 .scout-exchange .rc-actions{justify-content:flex-end;flex-wrap:wrap}
 .scout-exchange .rc-actions button:not(:first-child):enabled{background:#ffbd59;color:#141416}
+
+#filmRoom{box-sizing:border-box;width:min(640px,94vw);padding:18px;color:inherit;border:1px solid var(--rc-border);border-radius:12px}
+#filmRoom::backdrop{background:#0009}
+.filmHead{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.filmHead h2,#filmRoom p{margin:0}
+#filmSearch{flex:1 1 240px;min-width:0}
+.filmHead :is(input,select){padding:9px;background:#141517;border:1px solid var(--rc-border);color:inherit;border-radius:6px}
+#filmStatus,#filmRows small{font-size:12px;color:var(--rc-muted,#bbb)}
+#filmRows{max-height:50dvh;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
+#filmRows h3{margin:16px 0 3px;font-size:15px}
+#filmRows button{display:grid;grid-template-columns:65px 1fr;gap:8px;width:100%;text-align:left;padding:10px 6px;white-space:normal;font-weight:400;background:transparent;border:0;border-bottom:1px solid var(--rc-border);border-radius:0}
+#filmRows button:hover,#filmRows button:focus-visible{background:#ffffff0c}
+#filmRows strong{font-variant-numeric:tabular-nums;color:#ffbc59}
