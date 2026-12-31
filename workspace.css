@@ -110,3 +110,19 @@ dialog.scout-exchange{box-sizing:border-box;width:min(470px,94vw);max-height:85d
 .scout-moment span{min-width:0;flex:1;font-size:13px}
 .scout-moment button{white-space:normal;text-align:left;overflow-wrap:anywhere}
 .scout-moment button:not(:disabled){color:#ffbc59}
+
+#scoutModes{flex-wrap:wrap}
+#scoutWorkspace:not([data-mode=coach]) #coachDesk{display:none}
+#coachDesk{max-width:840px;margin:auto;overflow-wrap:anywhere}
+#coachDesk :is(input,select){padding:10px;border:1px solid #505156;background:#17181b;color:inherit;min-width:0;max-width:100%;border-radius:7px}
+.coachHead,#coachAsk{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.coachHead h2{margin:0 auto 0 0}
+#coachAsk input{flex:1}
+#coachAsk button{background:#ffbc59;color:#17181b}
+#coachBrief,#coachChat article{padding:16px;border-left:3px solid #ffbc59;background:var(--rc-surface);line-height:1.5;border-radius:4px}
+#coachDesk p{margin:6px 0;white-space:pre-wrap}
+#coachMode,#coachState,#coachDesk small{font-size:13px;color:#c1c2c8}
+#coachSources article{padding:12px 0;border-top:1px solid var(--rc-border)}
+#coachChat{max-height:40dvh;overflow:auto}
+#coachChat article{margin-top:8px;border-color:#525357}
+#coachDesk button{white-space:normal}

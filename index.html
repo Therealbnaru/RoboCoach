@@ -5,7 +5,7 @@
 <title>RoboCoach · Match review and scouting</title>
 <link rel="stylesheet" href="./styles.css?v=graphite-2">
 <link rel="stylesheet" href="./insights.css?v=compare-1">
-<link rel="stylesheet" href="./workspace.css?v=evidence-1">
+<link rel="stylesheet" href="./workspace.css?v=coach-1">
 <link rel="stylesheet" href="./replays.css?v=graphite-1">
 <style>
 #videoReview.clip-review :is(#video,#empty,.volume-control,#analyzeVideo,#videoScoreBadge,#shareLiveTab,#openYouTube){display:none}
@@ -132,7 +132,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#b9babd); f
 <input id="hubQuery" type="search" aria-label="Search teams or events" placeholder="Search teams or events" maxlength="120" aria-keyshortcuts="Control+k Meta+k">
 <kbd>Ctrl K</kbd>
 </form>
-<span id="appVersion" class="app-version" aria-label="RoboCoach version 2026.12.23.77">v2026.12.23.77</span>
+<span id="appVersion" class="app-version" aria-label="RoboCoach version 2026.12.23.78">v2026.12.23.78</span>
 <button id="profileView" aria-label="Robot Profile" title="Robot Profile" aria-pressed="false"><svg viewBox="0 0 28 28" aria-hidden="true">
 <path d="M3 9 9 4h10l6 5v11l-6 4H9l-6-4Z" fill="#ffbb59" stroke="none"/>
 <path d="M6 11 9 9h10l3 2v6l-3 2H9l-3-2Z" fill="#17181b" stroke="none"/>
@@ -243,8 +243,21 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#b9babd); f
 </section>
 <section id="scouting" class="review" hidden aria-label="Scouting View">
 <div class="rc-head"><div><small>V5RC · Override 2026–27</small><h1>Scouting</h1></div><button id="scoutLookup">View team stats</button></div>
-<div id="scoutModes" class="desk-switch" role="group" aria-label="Scouting workspace"><button data-mode="entry" aria-pressed="true">Observation</button><button data-mode="routes" aria-pressed="false">Field routes</button><button data-mode="results" aria-pressed="false">Results</button></div>
-<div class="scout-workspace" id="scoutWorkspace" data-mode="entry"><div class="scout-column"><div id="scoutStats" aria-live="polite"></div><form id="scoutForm" class="scout-form">
+<div id="scoutModes" class="desk-switch" role="group" aria-label="Scouting workspace"><button data-mode="entry" aria-pressed="true">Observation</button><button data-mode="routes" aria-pressed="false">Field routes</button><button data-mode="results" aria-pressed="false">Results</button><button id="coachTab" data-mode="coach" aria-pressed="false">Coach</button></div>
+<div class="scout-workspace" id="scoutWorkspace" data-mode="entry"><section id="coachDesk" aria-label="Scouting coach">
+<div class="coachHead"><h2>Scout brief</h2>
+<select id="coachTeam" aria-label="Scouted team"></select>
+<select id="coachEvent" aria-label="Scouted event"></select></div>
+<p id="coachState" role="status"></p>
+<div id="coachContent" hidden>
+<div id="coachBrief"></div>
+<div class="coachHead"><button id="coachAI">Enable on-device AI</button><button id="coachClear">Clear conversation</button></div>
+<p id="coachMode"></p>
+<div id="coachChat" role="log"></div>
+<form id="coachAsk"><input aria-label="Question about this team" placeholder="What should we practice?" maxlength="500" required><button>Ask</button></form>
+<div class="coachHead" id="coachIdeas"><button>Practice plan</button><button>Autonomous</button><button>Partner strategy</button></div>
+<h3>Source reports</h3><div id="coachSources"></div>
+</div></section><div class="scout-column"><div id="scoutStats" aria-live="polite"></div><form id="scoutForm" class="scout-form">
 <h2 class="wide">Entry details</h2><label>Entry type<select name="kind"><option>Match observation</option><option>Pit interview</option></select></label>
 <label>Team number<input name="team" required maxlength="30"></label>
 <label>Event<select name="event"><option value="">No event</option></select><input id="newScoutEvent" aria-label="New event name" placeholder="Find an event or type a custom name" maxlength="100" hidden></label>
@@ -414,6 +427,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#b9babd); f
 <p id="filmStatus" role="status"></p><div id="filmRows"></div>
 </dialog>
 <script src="./app.js?v=31"></script>
+<script src="./coach.js?v=1"></script>
 <script src="./teams.js?v=1"></script><script src="./competition.js?v=2"></script><script src="./replays.js?v=16"></script><script src="./insights.js?v=37"></script>
 <script src="./scrim.js?v=3"></script>
 <script>
