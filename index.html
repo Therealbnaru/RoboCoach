@@ -132,7 +132,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#b9babd); f
 <input id="hubQuery" type="search" aria-label="Search teams or events" placeholder="Search teams or events" maxlength="120" aria-keyshortcuts="Control+k Meta+k">
 <kbd>Ctrl K</kbd>
 </form>
-<span id="appVersion" class="app-version" aria-label="RoboCoach version 2026.12.23.79">v2026.12.23.79</span>
+<span id="appVersion" class="app-version" aria-label="RoboCoach version 2026.12.23.80">v2026.12.23.80</span>
 <button id="profileView" aria-label="Robot Profile" title="Robot Profile" aria-pressed="false"><svg viewBox="0 0 28 28" aria-hidden="true">
 <path d="M3 9 9 4h10l6 5v11l-6 4H9l-6-4Z" fill="#ffbb59" stroke="none"/>
 <path d="M6 11 9 9h10l3 2v6l-3 2H9l-3-2Z" fill="#17181b" stroke="none"/>
@@ -156,6 +156,9 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#b9babd); f
 <p class="hint" id="libraryStatus" role="status">Saved in this browser.</p>
 </aside>
 <section class="review" id="videoReview" aria-label="Video review">
+<div class="tools annotation-tools" role="group" aria-label="Annotations">
+<button id="pen" title="Pen" aria-label="Pen" aria-pressed="false" disabled><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="M4 20l4-1L20 7l-3-3L5 16z M14 7l3 3"/></svg></button><button id="eraser" title="Eraser" aria-label="Eraser" type="button" aria-pressed="false" disabled><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="M4 13L14 3l7 7-10 10H8l-5-5z M7 10l8 7 M11 20h10"/></svg></button><input id="color" type="color" aria-label="Pen color" value="#b9f47e"><button id="undo" title="Undo stroke" aria-label="Undo stroke" disabled><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="M4 10h10a6 6 0 0 1 0 12 M9 5l-5 5 5 5"/></svg></button><button id="clear" title="Clear frame" aria-label="Clear frame" disabled><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="M4 6h16M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7m4-7v7"/></svg></button><button id="note" title="Add note" aria-label="Add note" disabled><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="M4 4h16v12l-4 4H4z M8 10h8m-4-4v8"/></svg>Add note</button><select id="marks" aria-label="Jump to marked frame" disabled><option value="">Marked frames</option></select><button type="button" id="renderReview" title="Download annotated video" aria-label="Download annotated video"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="M12 3v12m-5-5 5 5 5-5 M4 15v5h16v-5"/></svg>Export video</button>
+</div>
 <div class="stage"><output id="videoScoreBadge" class="video-score-badge" aria-label="Estimated score" hidden></output><div class="review-media"><video id="video" playsinline preload="metadata"></video><video id="liveReplay" playsinline hidden aria-label="Recorded tab playback"></video><video id="liveTabVideo" playsinline autoplay hidden aria-label="Live tab feed"></video><canvas id="toggleDebugOverlay" aria-hidden="true" hidden></canvas><canvas id="frozenLiveFrame" aria-label="Frozen live frame" hidden></canvas><iframe id="youtubeVideo" title="YouTube match player" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen hidden></iframe><canvas id="ink" aria-label="Freehand drawing overlay"></canvas></div><div id="empty" class="empty"><button type="button" id="stageOpen">Open a match video</button></div></div>
 <div id="highlightBar" hidden>
 <strong id="highlightCount" role="status"></strong><span id="highlightTitle"></span>
@@ -164,31 +167,29 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#b9babd); f
 <button id="endHighlights">Finish</button>
 </div>
 <div class="tools playback-tools">
-<button id="play" disabled>Play</button><div class="track"><input class="seek" id="seek" aria-label="Video position" title="Left / Right arrow: skip 5 seconds" type="range" min="0" max="0" step="any" value="0" disabled><div id="timeline" class="timeline" aria-label="Annotation markers"></div></div><output id="time">0:00 / 0:00</output><label class="volume-control">Volume <input id="reviewVolume" type="range" min="0" max="100" value="100"></label><button id="openYouTube" type="button">Open YouTube</button><button id="pauseYouTube" type="button" hidden disabled>Pause YouTube</button><button id="closeYouTube" type="button" hidden>Close YouTube</button><input id="liveSourceLink" type="url" aria-label="Source video link" placeholder="Source video link (optional)" hidden><button id="liveScoreButton" type="button" aria-expanded="false">Live score</button><button id="drawLiveTab" type="button" hidden aria-pressed="false">Draw live</button><button id="saveLiveAnnotation" type="button" hidden>Save annotation</button><button id="recordTab" type="button" hidden>Record &amp; rewind</button>
+<button id="play" disabled>Play</button><div class="track"><input class="seek" id="seek" aria-label="Video position" title="Left / Right arrow: skip 5 seconds" type="range" min="0" max="0" step="any" value="0" disabled><div id="timeline" class="timeline" aria-label="Annotation markers"></div></div><output id="time">0:00 / 0:00</output><label class="volume-control">Volume <input id="reviewVolume" type="range" min="0" max="100" value="100"></label><button id="openYouTube" title="Open YouTube" aria-label="Open YouTube" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="M3 5h18v14H3z M10 9l5 3-5 3z"/></svg>YouTube</button><button id="pauseYouTube" type="button" hidden disabled>Pause YouTube</button><button id="closeYouTube" type="button" hidden>Close YouTube</button><input id="liveSourceLink" type="url" aria-label="Source video link" placeholder="Source video link (optional)" hidden><button id="liveScoreButton" type="button" aria-expanded="false">Live score</button><button id="drawLiveTab" type="button" hidden aria-pressed="false">Draw live</button><button id="saveLiveAnnotation" type="button" hidden>Save annotation</button><button id="recordTab" type="button" hidden>Record &amp; rewind</button>
 <div id="dvr" hidden>
 <button id="dvrPlay">Pause</button>
 <div class="dvrTrack"><input type="range" class="seek" id="dvrSeek" min="0" step="0.01" value="0" aria-label="Recording position"><div id="dvrMarks" class="timeline"></div></div>
 <output id="dvrTime"></output><button id="prevLive">Previous note</button><button id="nextLive">Next note</button><button id="goLive">Return to live</button>
 <div id="dvrText" hidden></div></div>
-<button id="addLiveNote" type="button" hidden>Add live note</button><button id="freezeLiveTab" type="button" hidden>Freeze &amp; Annotate</button><button id="startLivePreview" type="button" hidden>Start preview</button><button id="shareLiveTab" type="button">Share live tab</button><button id="analyzeVideo" type="button" title="Analyze this frame" disabled>Analyze</button><button id="notesSummary" type="button">Notes summary</button><button id="fullscreenReview" type="button" aria-pressed="false">Fullscreen</button>
+<button id="addLiveNote" type="button" hidden>Add live note</button><button id="freezeLiveTab" type="button" hidden>Freeze &amp; Annotate</button><button id="startLivePreview" type="button" hidden>Start preview</button><button id="shareLiveTab" type="button">Share live tab</button><button id="analyzeVideo" type="button" title="Analyze this frame" disabled>Analyze</button><button id="notesSummary" title="Notes summary" aria-label="Notes summary" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="M8 5h13M8 12h13M8 19h13M3 5h1M3 12h1M3 19h1"/></svg>Notes</button><button id="fullscreenReview" type="button" aria-pressed="false">Fullscreen</button>
 </div>
-<hr class="review-divider" style="border:0;border-top:1px solid #35404d;margin:16px 0">
-<div class="tools annotation-tools" role="group" aria-label="Annotations">
-<button id="pen" aria-pressed="false" disabled>Pen</button><button id="eraser" type="button" aria-pressed="false" disabled>Eraser</button><input id="color" type="color" aria-label="Pen color" value="#b9f47e"><button id="undo" disabled>Undo stroke</button><button id="clear" disabled>Clear frame</button><button id="note" disabled>Add note</button><select id="marks" aria-label="Jump to marked frame" disabled><option value="">Marked frames</option></select><button type="button" id="renderReview">Download annotated video</button>
-</div>
-<p class="hint" id="status" role="status">Turn on the pen to pause and draw. Click a timeline dot to revisit a drawing or note. Drawings and notes save automatically to your match library.</p>
+
+
+<p class="hint" id="status" role="status">Select a timeline dot to review a note or drawing. Changes save automatically.</p>
 <section id="scorePanel" hidden aria-label="Projected Override score">
-<div class="score-heading"><div><span class="score-eyebrow">MATCH CALCULATOR</span><h2>Live score</h2></div><button type="button" id="resetScore" class="score-reset" aria-label="Reset all scoring counts and bonuses">Reset</button></div>
-<div class="tools" style="margin-bottom:12px">
-<label>Scoring mode <select id="scoreMode"><option value="match">Match play</option><option value="skills">Skills (Driving / Autonomous)</option></select></label>
-<label>Evaluate <select id="scorePhase"><option value="match">Projected final score</option><option value="autonomous">Autonomous period only</option></select></label>
+<div class="score-heading"><div><h2>Live score <small>Estimate</small></h2></div><button type="button" id="resetScore" class="score-reset" aria-label="Reset all scoring counts and bonuses">Reset</button></div>
+<div class="score-modes">
+<label>Scoring mode <select id="scoreMode"><option value="match">Match play</option><option value="skills">Skills</option></select></label>
+<label>Evaluate <select id="scorePhase"><option value="match">Projected final</option><option value="autonomous">Autonomous</option></select></label>
 </div>
-<p class="hint" id="scoreRulesHint"></p>
-<p class="hint"><a href="https://manuals.vex.com/v5/override/v2.2/game/#scoring" target="_blank" rel="noopener">Match rules</a> · <a href="https://manuals.vex.com/v5/override/v2.2/skills/" target="_blank" rel="noopener">Skills rules</a> · V5RC v2.2 · Estimated live score; verify settled scoring status.</p>
+
 <output id="skillsTotal" class="scoreboard" hidden><span class="alliance-total"><span>Skills score</span><strong id="skillsScore">0</strong></span></output>
 <output id="scoreTotal" class="scoreboard" aria-live="polite" aria-atomic="true"><span class="alliance-total red"><span>Red alliance</span><strong id="redScore">0</strong></span><span class="score-versus" aria-hidden="true">VS</span><span class="alliance-total blue"><span>Blue alliance</span><strong id="blueScore">0</strong></span></output>
-<p class="score-instruction">Tap + or − to count scoring Pin halves. Select the settled color of each Toggle.</p>
+
 <div id="scoreGoals"></div>
+<div class="score-auton"><span>Autonomous bonus</span><select id="scoreAuton" hidden aria-label="Autonomous bonus"><option value="">Pending / none</option><option value="red">Red +12</option><option value="blue">Blue +12</option><option value="tie">Tie +6 each</option></select><div id="scoreAutonChoices" class="score-segments" role="group" aria-label="Autonomous bonus"></div></div>
 <div class="toggle-tracker">
 <label for="toggleTarget">Track a Toggle</label>
 <div class="toggle-controls">
@@ -198,7 +199,9 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#b9babd); f
 </div>
 <label class="toggle-dev"><input id="toggleDevMode" type="checkbox" checked> Show Toggle boxes</label><div class="toggle-model" id="toggleModelControls" hidden><p class="hint">RoboCoach V3 loads automatically for analysis. For each Toggle, use Pick on video and click its field-facing strip. A white dot marks the sample; two matching readings update ownership. Re-pick after camera changes.</p><p class="hint" id="toggleModelStatus" role="status">No model loaded. Fixed-point color sampling is available.</p></div><p class="hint" id="toggleTrackingStatus" role="status"></p>
 </div>
-<div class="score-auton"><span>Autonomous bonus</span><select id="scoreAuton" hidden aria-label="Autonomous bonus"><option value="">Pending / none</option><option value="red">Red +12</option><option value="blue">Blue +12</option><option value="tie">Tie +6 each</option></select><div id="scoreAutonChoices" class="score-segments" role="group" aria-label="Autonomous bonus"></div></div>
+
+<details class="score-guide"><summary>Scoring guide &amp; rules</summary><p class="hint">Count pin halves by color. Choose the settled color under each Toggle.</p><p class="hint" id="scoreRulesHint"></p>
+<p class="hint"><a href="https://manuals.vex.com/v5/override/v2.2/game/#scoring" target="_blank" rel="noopener">Match rules</a> · <a href="https://manuals.vex.com/v5/override/v2.2/skills/" target="_blank" rel="noopener">Skills rules</a> · V5RC v2.2 · Estimated live score; verify settled scoring status.</p></details>
 <p class="hint" id="scoreChange"></p></section>
 <dialog id="nameLiveAnnotation">
 <form id="saveLiveForm">
@@ -426,7 +429,7 @@ header .app-version { margin-inline-start:auto; color:var(--rc-muted,#b9babd); f
 <div class="filmHead"><label id="onlyHighlights"><input type="checkbox" id="filmStars"> Highlights only</label><button id="reviewStars" disabled>Review highlights</button></div>
 <p id="filmStatus" role="status"></p><div id="filmRows"></div>
 </dialog>
-<script src="./app.js?v=31"></script>
+<script src="./app.js?v=32"></script>
 <script src="./coach.js?v=1"></script>
 <script src="./teams.js?v=1"></script><script src="./competition.js?v=2"></script><script src="./replays.js?v=16"></script><script src="./insights.js?v=38"></script>
 <script src="./scrim.js?v=3"></script>
@@ -445,4 +448,5 @@ document.getElementById('fieldRun').onclick=()=>{
 <script src="./videos.js?v=6"></script>
 <script src="./annotated-video.js?v=1"></script>
 <link rel="stylesheet" href="./sections.css?v=13">
+<link rel="stylesheet" href="./review.css?v=1">
 </html>

@@ -48,6 +48,7 @@ function moveNotePanel(x, y) {
 let url, active, drawing = false;
 
 function format(seconds) {
+  if (!Number.isFinite(seconds)) return "--:--";
   return Math.floor(seconds / 60) + ':' + (seconds % 60).toFixed(2).padStart(5, '0');
 }
 const frozenLiveFrame = byId('frozenLiveFrame');
