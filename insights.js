@@ -145,6 +145,7 @@ function sections(parent,label,items){
  rail.setAttribute('role','tablist');rail.setAttribute('aria-label',label);
  const views={},tabs=[];
  const paths={
+  report:'M5 3h14v18H5z M9 8h6 M9 12h6 M9 16h4',
   picks:'M3 6l2 2 4-5 M12 6h9 M3 14l2 2 4-5 M12 14h9 M12 21h9',
   predictions:'M3 17l6-7 4 4 8-10 M15 4h6v6 M3 21h18',
   bracket:'M2 4h5v6H2 M2 14h5v6H2 M7 7h5v10H7 M12 12h9',
@@ -1889,12 +1890,92 @@ comp.elements.teams.addEventListener('input',()=>{
  board.replaceChildren();directory.hidden=false;listing.textContent='Checking registrations…';
  filterDelay=setTimeout(calendarView,400);
 });
-function schedulePDF(title,subtitle,rows){
+function eventReport(panel,ev,groups,names,preferred,snapshot){
+ const box=add(panel,'section',null,'rc-panel event-report');
+ const head=add(box,'div',null,'rc-head');
+ add(head,'h3','Post-event report');
+ const select=add(head,'select');
+ select.setAttribute('aria-label','Report team');
+ const download=add(head,'button','Download report PDF');
+ const body=add(box,'div');
+ const games=groups.flatMap(([division,list])=>list.map(g=>({...g,sourceGame:g,divisionName:division,divisionGames:list})));
+ const numbers=new Set([...names.keys(),...games.flatMap(g=>[...g.red,...g.blue])].filter(Boolean));
+ for(const n of [...numbers].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))){
+  select.add(new Option([n,names.get(n)].filter(Boolean).join(' / '),n));
+ }
+ if(numbers.has(preferred))select.value=preferred;
+ else if(numbers.has(homeNumber()))select.value=homeNumber();
+ const incomplete=groups.some(g=>g[3]);
+ function draw(){
+  body.replaceChildren();
+  download.disabled=true;
+  download.onclick=null;
+  const n=select.value;
+  const summary=api.stats(games,n);
+  const {rows,count}=summary;
+  const pending=games.filter(g=>!g.played&&(g.red.includes(n)||g.blue.includes(n))).length;
+  const status=[snapshot?'Saved '+new Date(snapshot.saved).toLocaleString():'',incomplete?'Partial division data':'',pending?pending+' pending for this team':''].filter(Boolean).join(' / ');
+  if(status)add(body,'p',status);
+  if(!count){
+   add(body,'p','No posted results for this team yet. The report will appear after a match is scored.');
+   return;
+  }
+  const qual=rows.filter(g=>g.round===2), playoffs=rows.filter(g=>g.round!==2);
+  const record=list=>list.length?api.stats(list,n).record:'\u2014';
+  const signed=value=>(value>0?'+':'')+fmt(value);
+  const totals={'W\u2013L\u2013T':summary.record,'Avg alliance score':fmt(summary.avg),'Avg against':fmt(summary.against),'Avg margin':signed(summary.margin)};
+  cards(body,totals);
+  const split='Qualifying '+record(qual)+'   /   Playoffs '+record(playoffs);
+  add(body,'p',split+'   /   '+count+' scored. Scores and margins are for the whole alliance.');
+  const closest=rows.reduce((a,b)=>Math.abs(a.diff)<=Math.abs(b.diff)?a:b);
+  const lowest=rows.reduce((a,b)=>a.diff<=b.diff?a:b);
+  const best=rows.reduce((a,b)=>a.own>=b.own?a:b);
+  const highlights=new Map();
+  function mark(g,label){highlights.set(g,[...(highlights.get(g)||[]),label])}
+  mark(closest,'Closest match');
+  if(lowest.diff<0)mark(lowest,'Largest loss');
+  mark(best,'High score');
+  add(body,'h4','Matches to review');
+  const review=[];
+  for(const [g,tags] of highlights){
+   const label=tags.join(' + ')+' / '+g.divisionName+' / '+g.name+' / '+g.outcome+' '+g.own+' - '+g.opp;
+   review.push(label);
+   add(body,'button',label,'report-game').onclick=()=>matchDetails(g.sourceGame,g.divisionGames,g.divisionName,names);
+  }
+  const columns=['Division','Match','Partners','Opponents','Score','Margin'];
+  const data=rows.map(g=>{
+   const red=g.red.includes(n);
+   return [g.divisionName,g.name,(red?g.red:g.blue).filter(t=>t!==n).join(' + ')||'-',(red?g.blue:g.red).join(' + '),g.outcome+' '+g.own+' - '+g.opp,signed(g.diff)];
+  });
+  add(body,'h4','Match log');
+  table(body,columns,data);
+  add(body,'p','Team score first. Practice and unscored matches are excluded.');
+  download.disabled=false;
+  download.onclick=()=>{
+   const metrics=Object.entries(totals).map(([k,v])=>k+' '+v).join('   /   ');
+   const lines=[metrics,split,...review];
+   const pdf=eventPDF(n+' / '+ev.name,[ev.sku,status,'Alliance scores, team first'].filter(Boolean).join(' / '),data,{columns,lines});
+   saveEventPDF(pdf,ev.sku+'-'+n+'-report.pdf');
+  };
+ }
+ select.onchange=draw;
+ draw();
+}
+function saveEventPDF(file,name){
+ const link=document.createElement('a');
+ link.href=URL.createObjectURL(file);
+ link.download=name;
+ link.click();
+ setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+}
+function eventPDF(title,subtitle,rows,report){
+ const perPage=report?24:30;
+ const offset=report?112:0;
  const canvas=document.createElement('canvas');
  canvas.width=1224;canvas.height=1584;
  const ctx=canvas.getContext('2d');
  ctx.scale(2,2);
- const pages=Math.ceil(rows.length/30),objects=['','<< /Type /Catalog /Pages 2 0 R >>',''];
+ const pages=Math.ceil(rows.length/perPage),objects=['','<< /Type /Catalog /Pages 2 0 R >>',''];
  const kids=[];
  for(let i=0;i<pages;i++){
   const rect=(y,h,color)=>{ctx.fillStyle=color;ctx.fillRect(24,y,564,h)};
@@ -1902,16 +1983,22 @@ function schedulePDF(title,subtitle,rows){
    ctx.fillStyle=color;ctx.font=(bold?'bold ':'')+size+'px Arial';ctx.fillText(v,x,y,w);
   };
   ctx.fillStyle='white';ctx.fillRect(0,0,612,792);
-  text('ROBOCOACH   /   MATCH SCHEDULE',24,31,420,10,'#925100',true);
+  text(report?'ROBOCOACH   /   POST-EVENT REPORT':'ROBOCOACH   /   MATCH SCHEDULE',24,31,420,10,'#925100',true);
   text((i+1)+' / '+pages,535,31,50);
   text(title,24,55,564,16,'#16181b',true);
   text(subtitle,24,74,564);
-  rect(86,22,'#20242a');
-  const cols=[31,121,202,275,391,462,581];
-  ['Match','Local time','Field','Red alliance','Score','Blue alliance'].forEach((v,j)=>text(v,cols[j],101,110,10,'white',true));
-  rows.slice(i*30,i*30+30).forEach(({g},k)=>{
-   const y=108+21*k;
+  if(report)report.lines.forEach((line,j)=>text(line,26,96+j*20,558,10,'#242830',j===0));
+  rect(86+offset,22,'#20242a');
+  const cols=report?[31,120,213,304,428,516,581]:[31,121,202,275,391,462,581];
+  (report?.columns||['Match','Local time','Field','Red alliance','Score','Blue alliance']).forEach((v,j)=>text(v,cols[j],101+offset,cols[j+1]-cols[j]-6,10,'white',true));
+  rows.slice(i*perPage,(i+1)*perPage).forEach((row,k)=>{
+   const y=108+offset+21*k;
    if(k%2===0)rect(y,21,'#f1f3f5');
+   if(report){
+    row.forEach((v,j)=>text(v,cols[j],y+14,cols[j+1]-cols[j]-6));
+    return;
+   }
+   const {g}=row;
    const date=new Date(g.scheduled||g.time);
    const when=g.time&&!isNaN(date)?date.toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'-';
    [g.name,when,g.field||'-',g.red.join(' + '),g.played?g.r+' - '+g.b:'Upcoming',g.blue.join(' + ')].forEach((v,j)=>
@@ -2018,7 +2105,7 @@ comp.onsubmit=async e=>{
  const heading=add(board,'div',null,'rc-head');
  const title=add(heading,'div');add(title,'small',code);add(title,'h2',ev.name);bookmark(heading,code);
  const tabs=sections(board,'Event sections',[
-  ['overview','Overview'],['teams','Registered teams'],['picks','Pick list'],['schedule','Match schedule'],['bracket','Bracket'],['predictions','Predictions'],['ratings','Ratings'],['skills','Skills']
+  ['overview','Overview'],['teams','Registered teams'],['picks','Pick list'],['schedule','Match schedule'],['bracket','Bracket'],['predictions','Predictions'],['ratings','Ratings'],['skills','Skills'],['report','Post-event report']
  ]);
 
  const names=new Map((teams||[]).map(t=>[t.number?.toUpperCase(),t.team_name]));
@@ -2070,7 +2157,7 @@ comp.onsubmit=async e=>{
   status.textContent=current.some(g=>g[3]||g[4])?'Partial update. Retrying soon.':'Checked '+new Date().toLocaleTimeString();
  }
  function redraw(groups){
-  const panels=[tabs.overview,tabs.schedule,tabs.ratings,tabs.bracket];
+  const panels=[tabs.overview,tabs.schedule,tabs.ratings,tabs.bracket,tabs.report];
   const scrollAreas='.rc-scroll,.bracket-rail';
   const offsets=panels.map(p=>Array.from(p.querySelectorAll(scrollAreas),e=>[e.scrollLeft,e.scrollTop]));
   const expanded=panels.map(p=>Array.from(p.querySelectorAll('details'),e=>e.open));
@@ -2122,6 +2209,7 @@ comp.onsubmit=async e=>{
  if(!snapshot){checked();alertTeam();eventTimer=setInterval(updateEvent,65000)}
  function renderGames(groups){
  trackPredictions(groups);
+ eventReport(tabs.report,ev,groups,names,numbers[0],snapshot);
  const all=groups.flatMap(g=>g[1]);
  const played=all.filter(g=>g.played);
  eventInfo(ev,code,tabs.overview);
@@ -2274,10 +2362,8 @@ comp.onsubmit=async e=>{
   pdf.disabled=!shown.length;
   pdf.onclick=()=>{
    const filters=[code,name,stage.value,personal?home:null,wanted.size?mode.selectedOptions[0].text+' '+[...wanted].join(', '):''].filter(Boolean);
-   const file=schedulePDF(ev.name||code,filters.join('   /   '),shown);
-   const link=document.createElement('a');
-   link.href=URL.createObjectURL(file);link.download=code+'-'+name+'-schedule.pdf';
-   link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+   const file=eventPDF(ev.name||code,filters.join('   /   '),shown);
+   saveEventPDF(file,code+'-'+name+'-schedule.pdf');
   };
   count.textContent=shown.length+' of '+rows.length+' matches';
   matches.replaceChildren();

@@ -38,6 +38,8 @@ async function test(){
  await p.click('#compView');
  if(await p.locator('#eventDirectory').isVisible())await p.getByText('Test event',{exact:true}).first().click();
  await p.getByText(/Offline copy .*Updates paused/).waitFor();
+ await p.click('#compBoard-report-tab');
+ assert.match(await p.locator('.event-report').innerText(),/Saved .*1 pending/);
  await p.click('#compBoard-schedule-tab');
  assert.match(await p.locator('#compBoard').innerText(),/Q1 .*20 .*10/);
  await p.click('#compBoard-skills-tab');

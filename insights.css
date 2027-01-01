@@ -291,3 +291,9 @@ input[role=combobox]:focus,textarea[role=combobox]:focus,.rc-leader button:focus
 .team-compare th[aria-sort=ascending] button:after{content:' \2191'}
 .team-compare th[aria-sort=descending] button:after{content:' \2193'}
 .team-compare .rc-scroll{margin-bottom:24px}
+
+.event-report select{min-width:0;max-width:min(100%,310px)}
+.event-report .rc-head{flex-wrap:wrap}
+.event-report h4{margin:22px 0 8px}
+.event-report .report-game{display:block;width:100%;text-align:left;white-space:normal;margin:5px 0;padding:10px 12px;color:#ffbf64}
+.event-report .rc-grid{margin-top:16px}
